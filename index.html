@@ -352,7 +352,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填（兩種模式皆可用）；狀態、排名僅標準模式。<br>λ 採「幾何平均融合」：先將賠率放大轉為進球率，與零封率/btss幾何平均，反解最終 λ，無任何人為常數。</p>
+  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填。<br>λ 採「無常數絕對下界」：強隊的 λ 絕不被防守數據壓低；0% 零封則以該隊基礎場均進球作自然平滑，防止無限大。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -405,7 +405,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ；有填零封則零封幾何融合</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ；有填零封則作為該隊期望入球的下界</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH">
       <input type="text" inputmode="decimal" class="num-input" id="oddD">
@@ -499,8 +499,7 @@ svg { width: 140px; height: 140px; }
 <script>
 const $ = id => document.getElementById(id);
 const MAXG = 10;
-const LAMBDA_CAP = 6.00;
-const LAMBDA_BASELINE = 0.001; 
+const LAMBDA_CAP = 6.00; // 泊松極限保護
 const BTTS_WARN_THRESHOLD = 0.15;
 
 let currentMode = 'standard';
@@ -885,9 +884,11 @@ function predict(skipScroll) {
 
   const showRating = !isSimple && hasStatus && hasRank && hasOdds;
 
+  /* 3. 基礎 λ */
   const baseLH = Math.min(Math.max((hGF + aGA) / 2, 0.05), LAMBDA_CAP);
   const baseLA = Math.min(Math.max((aGF + hGA) / 2, 0.05), LAMBDA_CAP);
 
+  /* 4. 賠率放大 λ */
   let oddsLH = baseLH, oddsLA = baseLA;
   if (hasOdds) {
     const base = ampMode === 'fixed' ? 3.50 : oddD;
@@ -897,47 +898,43 @@ function predict(skipScroll) {
     oddsLA = Math.min(Math.max(baseLA * ratioA, 0.05), LAMBDA_CAP);
   }
 
-  /* 🔀 幾何平均融合（無固定邊界） */
-  let lH = oddsLH, lA = oddsLA;
-  let fusionText = '';
-
-  const getSafeLambda = (p) => {
-    if (p >= 0.9999) return LAMBDA_CAP;
-    if (p <= 0.0001) return LAMBDA_BASELINE;
-    return -Math.log(1 - p);
-  };
-
+  /* 5. 零封與 BTTS 絕對下限（無常數平滑） */
+  let btLH = 0, btLA = 0;
+  let btSource = '';
   if (hasCSIn) {
-    const pOddsH = 1 - Math.exp(-oddsLH);
-    const pOddsA = 1 - Math.exp(-oddsLA);
-    const pCsH = 1 - aCSIn / 100;
-    const pCsA = 1 - hCSIn / 100;
-
-    const pGeoH = Math.sqrt(pOddsH * pCsH);
-    const pGeoA = Math.sqrt(pOddsA * pCsA);
-
-    lH = getSafeLambda(pGeoH);
-    lA = getSafeLambda(pGeoA);
-    fusionText = '🔀 零封與賠率幾何融合';
+    // 如果客隊零封率是 0%，主隊必定進球。為了不引發無限大，用主隊的基礎 λ 作為該情況下的保底。
+    // 如果客隊零封率 > 0%，直接用 -ln 反解。
+    btLH = aCSIn === 0 ? baseLH : -Math.log(aCSIn / 100);
+    // 如果主隊零封率是 0%，客隊必定進球。同理，用客隊基礎 λ 保底。
+    btLA = hCSIn === 0 ? baseLA : -Math.log(hCSIn / 100);
+    btSource = '🚫 零封反解（下界）';
   } else if (hasBTTSIn) {
-    const pOddsH = 1 - Math.exp(-oddsLH);
-    const pOddsA = 1 - Math.exp(-oddsLA);
-    const pOddsBTTS = pOddsH * pOddsA;
-    const pUserBTTS = (hBTTSIn + aBTTSIn) / 200;
-
-    const pGeoBTTS = Math.sqrt(pOddsBTTS * pUserBTTS);
-    const pGoal = Math.sqrt(pGeoBTTS); 
-
-    lH = getSafeLambda(pGoal);
-    lA = getSafeLambda(pGoal);
-    fusionText = '🔀 BTTS 與賠率幾何融合';
+    const bttsAvg = (hBTTSIn + aBTTSIn) / 200;
+    // 如果 BTTS 100%，也是無限大，用基礎 λ 做保底。
+    if (bttsAvg >= 1) {
+      btLH = baseLH;
+      btLA = baseLA;
+    } else {
+      const pGoal = Math.sqrt(bttsAvg);
+      const lCommon = -Math.log(1 - pGoal);
+      btLH = lCommon;
+      btLA = lCommon;
+    }
+    btSource = '🎯 BTTS 對稱反解';
   }
 
-  /* 數值防呆保護 */
+  /* 6. 絕對取 Max，強隊絕不被壓低，0% 絕不爆炸 */
+  let lH = oddsLH;
+  let lA = oddsLA;
+  if (btLH > 0 || btLA > 0) {
+    lH = Math.max(oddsLH, btLH);
+    lA = Math.max(oddsLA, btLA);
+  }
+  // 最後的泊松矩陣防護
   lH = Math.min(Math.max(lH, 0.05), LAMBDA_CAP);
   lA = Math.min(Math.max(lA, 0.05), LAMBDA_CAP);
 
-  /* BTTS 自洽性檢查 */
+  /* 7. BTTS 自洽性檢查 */
   let bttsWarning = '';
   if (hasCSIn && hasBTTSIn) {
     const pGoalH = 1 - aCSIn / 100;
@@ -956,10 +953,10 @@ function predict(skipScroll) {
   } else {
     lines.push(`📊 純數據 λ：主 ${oddsLH.toFixed(2)} / 客 ${oddsLA.toFixed(2)}`);
   }
-  if (fusionText) {
-    lines.push(fusionText);
+  if (btLH > 0 || btLA > 0) {
+    lines.push(`${btSource}：主 ${btLH.toFixed(2)} / 客 ${btLA.toFixed(2)}`);
   }
-  lines.push(`⚡ 最終 λ（上限 ${LAMBDA_CAP.toFixed(2)}）：主 ${lH.toFixed(2)} / 客 ${lA.toFixed(2)}`);
+  lines.push(`⚡ 最終 λ（取絕對最大值）：主 ${lH.toFixed(2)} / 客 ${lA.toFixed(2)}`);
   if (bttsWarning) lines.push(`<span class="warn-line">${bttsWarning}</span>`);
 
   const usePure = !hasOdds && !hasCSIn && !hasBTTSIn;
