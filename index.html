@@ -352,7 +352,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填（兩種模式皆可用）；狀態、排名僅標準模式。<br>λ 採「語義分層」：零封率當硬約束下界、賠率當先驗點估計，最終取 max；BTTS 只做自洽性驗證（不進 λ）。</p>
+  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填（兩種模式皆可用）；狀態、排名僅標準模式。<br>λ 採「幾何平均融合」：先將賠率放大轉為進球率，與零封率/btss幾何平均，反解最終 λ，無任何人為常數。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -405,7 +405,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ；有填零封則零封反解 λ 作為下界，最終取 max</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ；有填零封則零封幾何融合</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH">
       <input type="text" inputmode="decimal" class="num-input" id="oddD">
@@ -500,8 +500,7 @@ svg { width: 140px; height: 140px; }
 const $ = id => document.getElementById(id);
 const MAXG = 10;
 const LAMBDA_CAP = 6.00;
-const PROB_CLAMP_LO = 0.005;
-const PROB_CLAMP_HI = 0.995;
+const LAMBDA_BASELINE = 0.001; 
 const BTTS_WARN_THRESHOLD = 0.15;
 
 let currentMode = 'standard';
@@ -519,7 +518,6 @@ function setMode(mode) {
   });
 
   if (isSimple) {
-    /* 簡易模式只清空狀態與排名，BTTS / 零封保留 */
     ['hStatus','hRank','aStatus','aRank'].forEach(id => { $(id).value = ''; });
   }
 
@@ -536,12 +534,6 @@ function setAmpMode(mode) {
 const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
 const poisson = (k, l) => Math.exp(-l) * Math.pow(l, k) / fact(k);
 const pct = p => (p * 100).toFixed(1) + '%';
-
-/* 機率 → λ（反函數，clamp 只為防 ln(0)） */
-function probToLambda(p) {
-  const clamped = Math.min(Math.max(p, PROB_CLAMP_LO), PROB_CLAMP_HI);
-  return -Math.log(clamped);
-}
 
 function normalizeTo100(a, b, c) {
   const r = x => Math.round(x * 1000) / 10;
@@ -836,7 +828,6 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStat
 }
 
 function predict(skipScroll) {
-  /* 1. 必填驗證 */
   const requiredFields = ['hGF','hGA','aGF','aGA'];
   let missing = [];
   document.querySelectorAll('.num-input').forEach(el => el.classList.remove('invalid'));
@@ -858,7 +849,6 @@ function predict(skipScroll) {
     return;
   }
 
-  /* 2. 解析數值 */
   const hGF = parseFloat($('hGF').value);
   const hGA = parseFloat($('hGA').value);
   const aGF = parseFloat($('aGF').value);
@@ -870,7 +860,6 @@ function predict(skipScroll) {
   const hRankStr = isSimple ? '' : $('hRank').value.trim();
   const aRankStr = isSimple ? '' : $('aRank').value.trim();
 
-  /* BTTS / 零封率（百分比 0-100）：兩種模式都生效 */
   const hBTTSIn = parseFloat($('hBTTS').value);
   const aBTTSIn = parseFloat($('aBTTS').value);
   const hCSIn   = parseFloat($('hCS').value);
@@ -896,11 +885,9 @@ function predict(skipScroll) {
 
   const showRating = !isSimple && hasStatus && hasRank && hasOdds;
 
-  /* 3. 基礎 λ */
   const baseLH = Math.min(Math.max((hGF + aGA) / 2, 0.05), LAMBDA_CAP);
   const baseLA = Math.min(Math.max((aGF + hGA) / 2, 0.05), LAMBDA_CAP);
 
-  /* 4. 賠率 λ（先驗點估計） */
   let oddsLH = baseLH, oddsLA = baseLA;
   if (hasOdds) {
     const base = ampMode === 'fixed' ? 3.50 : oddD;
@@ -910,33 +897,47 @@ function predict(skipScroll) {
     oddsLA = Math.min(Math.max(baseLA * ratioA, 0.05), LAMBDA_CAP);
   }
 
-  /* 5. 入球率反解 λ（硬約束下界） */
-  let btLH = null, btLA = null;
-  let btSource = '';
+  /* 🔀 幾何平均融合（無固定邊界） */
+  let lH = oddsLH, lA = oddsLA;
+  let fusionText = '';
+
+  const getSafeLambda = (p) => {
+    if (p >= 0.9999) return LAMBDA_CAP;
+    if (p <= 0.0001) return LAMBDA_BASELINE;
+    return -Math.log(1 - p);
+  };
+
   if (hasCSIn) {
-    btLH = probToLambda(aCSIn / 100);
-    btLA = probToLambda(hCSIn / 100);
-    btSource = '🚫 零封反解（下界）';
+    const pOddsH = 1 - Math.exp(-oddsLH);
+    const pOddsA = 1 - Math.exp(-oddsLA);
+    const pCsH = 1 - aCSIn / 100;
+    const pCsA = 1 - hCSIn / 100;
+
+    const pGeoH = Math.sqrt(pOddsH * pCsH);
+    const pGeoA = Math.sqrt(pOddsA * pCsA);
+
+    lH = getSafeLambda(pGeoH);
+    lA = getSafeLambda(pGeoA);
+    fusionText = '🔀 零封與賠率幾何融合';
   } else if (hasBTTSIn) {
-    const bttsAvg = (hBTTSIn + aBTTSIn) / 200;
-    const pGoal = Math.sqrt(Math.min(Math.max(bttsAvg, 0.0001), 0.9999));
-    const lCommon = probToLambda(pGoal);
-    btLH = lCommon;
-    btLA = lCommon;
-    btSource = '🎯 BTTS 對稱反解';
+    const pOddsH = 1 - Math.exp(-oddsLH);
+    const pOddsA = 1 - Math.exp(-oddsLA);
+    const pOddsBTTS = pOddsH * pOddsA;
+    const pUserBTTS = (hBTTSIn + aBTTSIn) / 200;
+
+    const pGeoBTTS = Math.sqrt(pOddsBTTS * pUserBTTS);
+    const pGoal = Math.sqrt(pGeoBTTS); 
+
+    lH = getSafeLambda(pGoal);
+    lA = getSafeLambda(pGoal);
+    fusionText = '🔀 BTTS 與賠率幾何融合';
   }
 
-  /* 6. 語義分層：max(賠率, 零封下界)，再 cap */
-  let lH, lA;
-  if (btLH !== null) {
-    lH = Math.min(Math.max(oddsLH, btLH), LAMBDA_CAP);
-    lA = Math.min(Math.max(oddsLA, btLA), LAMBDA_CAP);
-  } else {
-    lH = oddsLH;
-    lA = oddsLA;
-  }
+  /* 數值防呆保護 */
+  lH = Math.min(Math.max(lH, 0.05), LAMBDA_CAP);
+  lA = Math.min(Math.max(lA, 0.05), LAMBDA_CAP);
 
-  /* 7. BTTS 自洽性檢查（不進 λ） */
+  /* BTTS 自洽性檢查 */
   let bttsWarning = '';
   if (hasCSIn && hasBTTSIn) {
     const pGoalH = 1 - aCSIn / 100;
@@ -948,7 +949,6 @@ function predict(skipScroll) {
     }
   }
 
-  /* 8. 顯示 λ 來源 */
   const ampTxt = ampMode === 'fixed' ? '固定 3.50' : `和賠 ${oddD.toFixed(2)}`;
   let lines = [];
   if (hasOdds) {
@@ -956,19 +956,18 @@ function predict(skipScroll) {
   } else {
     lines.push(`📊 純數據 λ：主 ${oddsLH.toFixed(2)} / 客 ${oddsLA.toFixed(2)}`);
   }
-  if (btLH !== null) {
-    lines.push(`${btSource}：主 ${btLH.toFixed(2)} / 客 ${btLA.toFixed(2)}`);
+  if (fusionText) {
+    lines.push(fusionText);
   }
-  lines.push(`⚡ 最終 λ（max，上限 ${LAMBDA_CAP.toFixed(2)}）：主 ${lH.toFixed(2)} / 客 ${lA.toFixed(2)}`);
+  lines.push(`⚡ 最終 λ（上限 ${LAMBDA_CAP.toFixed(2)}）：主 ${lH.toFixed(2)} / 客 ${lA.toFixed(2)}`);
   if (bttsWarning) lines.push(`<span class="warn-line">${bttsWarning}</span>`);
 
-  const usePure = !hasOdds && btLH === null;
+  const usePure = !hasOdds && !hasCSIn && !hasBTTSIn;
   $('modeStatus').innerHTML = `<span class="mode-badge${usePure ? ' pure' : ''}">${lines.join('<br>')}</span>`;
 
   const hLambdaRatio = lH / baseLH;
   const aLambdaRatio = lA / baseLA;
 
-  /* 9. Poisson 矩陣 */
   const m = [];
   let finalTotal = 0;
   for (let i = 0; i <= MAXG; i++) {
