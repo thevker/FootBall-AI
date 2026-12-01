@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 (Poisson + 能力值)</title>
+<title>專屬預測器 (Poisson 聯合擬合)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -36,7 +36,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px}
   -webkit-tap-highlight-color:transparent;transition:all .15s;white-space:nowrap;
 }
 .seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
-.seg button:active{transform:none}
 
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
@@ -76,7 +75,6 @@ input { font-size: 16px !important; outline: none; transition: border-color 0.15
 button{padding:14px;border:0;border-radius:14px;cursor:pointer;font-size:16px;font-weight:800;color:#06231a;background:linear-gradient(135deg,#3ddc97,#4da3ff);flex:1; -webkit-tap-highlight-color: transparent;}
 button:active{transform:translateY(1px)}
 button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:600;padding:14px 20px}
-button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba(77,163,255,.08)}
 
 #result{display:none;margin-top:26px}
 #result.show{display:block;animation:fade .3s ease}
@@ -96,20 +94,9 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   padding: 16px;
   margin-bottom: 16px;
 }
-.capture-block .panel {
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin-top: 14px;
-}
+.capture-block .panel { background: transparent; border: none; padding: 0; margin-top: 14px; }
 .capture-block .panel:first-child { margin-top: 0; }
-.capture-block .panel h3 {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 600;
-  letter-spacing: 1px;
-}
+.capture-block .panel h3 { margin: 0 0 12px; font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: 1px; }
 
 .mode-badge {
   display: inline-block;
@@ -122,13 +109,23 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   font-weight: 700;
   line-height: 1.7;
 }
-.mode-badge.pure {
-  background: rgba(143,163,196,.15);
+.mode-badge.pure { background: rgba(143,163,196,.15); color: var(--muted); }
+.src-cs { color: #3ddc97; font-weight: 800; }
+.src-btts { color: #4da3ff; font-weight: 800; }
+.src-odds { color: #ffb347; font-weight: 800; }
+.src-prior { color: #888; font-weight: 800; }
+
+.fit-diag {
+  background: #151515;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11px;
   color: var(--muted);
+  margin-bottom: 12px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
 }
-.mode-badge .src-cs { color: #3ddc97; font-weight: 800; }
-.mode-badge .src-btts { color: #4da3ff; font-weight: 800; }
-.mode-badge .src-prior { color: #ffb347; font-weight: 800; }
 
 .consistency-warn {
   background: rgba(255,77,77,.12);
@@ -146,11 +143,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 
 .score{position:relative;background:linear-gradient(160deg,#2e2e2e,#1e1e1e);border:1px solid var(--line);border-radius:18px;padding:24px 16px 16px;text-align:center}
 .score.one{border-color:rgba(61,220,151,.55);box-shadow:0 0 0 1px rgba(61,220,151,.15) inset,0 12px 30px -18px #3ddc97}
-
-#capture1.capturing .score.one{
-  border-color: var(--line) !important;
-  box-shadow: none !important;
-}
+#capture1.capturing .score.one{ border-color: var(--line) !important; box-shadow: none !important; }
 #capture1.capturing .one .big{ color: var(--txt) !important; }
 
 .tag{font-size:11px;letter-spacing:1px;color:var(--muted); margin-bottom: 6px;}
@@ -159,14 +152,8 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .pct{font-size:13px;color:var(--muted)}
 .pct b{color:var(--txt)}
 
-.tag-group {
-  position: absolute; top: 8px; left: 8px;
-  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
-}
-.badge {
-  font-size: 10px; padding: 2px 6px; border-radius: 4px;
-  font-weight: 800; line-height: 1.2; letter-spacing: 0.5px;
-}
+.tag-group { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 800; line-height: 1.2; letter-spacing: 0.5px; }
 .badge.over { background: rgba(255, 77, 77, 0.2); color: #ff6b6b; border: 1px solid rgba(255, 77, 77, 0.3); }
 .badge.under { background: rgba(77, 163, 255, 0.2); color: #7fc1ff; border: 1px solid rgba(77, 163, 255, 0.3); }
 .badge.btts { background: rgba(61, 220, 151, 0.2); color: #3ddc97; border: 1px solid rgba(61, 220, 151, 0.3); }
@@ -212,12 +199,6 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .lam{display:flex;justify-content:center;gap:22px;font-size:12px;color:var(--muted);margin-top:14px;flex-wrap:wrap}
 .lam b{color:var(--txt)}
 
-.bar{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px}
-.bar .nm{width:96px;flex:none;color:var(--muted)}
-.bar .tr{flex:1;height:8px;background:#151515;border-radius:99px;overflow:hidden}
-.bar .fl{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3ddc97,#4da3ff);transition:width .5s ease}
-.bar .vl{width:56px;text-align:right;font-variant-numeric:tabular-nums}
-
 .result-bar-wrap { position: relative; margin: 28px 0 8px; padding-top: 34px; }
 .result-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #151515; }
 .result-seg { height: 100%; transition: width .5s ease; display: block; }
@@ -236,7 +217,6 @@ th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);verti
 th{color:var(--muted);font-weight:500;font-size:12px;background:var(--card);position:sticky;top:0;z-index:1;box-shadow:0 1px 0 var(--line)}
 th:last-child,td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 tr:last-child td{border-bottom:0}
-tr:hover td { background: rgba(255,255,255,0.02); }
 .td-score { font-weight: 800; font-size: 14px; color: var(--txt); letter-spacing: 0.5px; }
 
 .radar-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px 15px; background: #151515; border-radius: 16px; border: 1px solid var(--line); }
@@ -282,27 +262,18 @@ svg { width: 140px; height: 140px; }
 #imageModal img { max-width: 100%; max-height: calc(100vh - 130px); object-fit: contain; border-radius: 12px; display: block; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
 .modal-hint { color: #fff; font-size: 13px; font-weight: 600; text-align: center; flex-shrink: 0; }
 .modal-close { flex: 0 0 auto !important; width: auto !important; min-width: 120px; max-width: 200px; padding: 10px 28px; background: linear-gradient(135deg,#3ddc97,#4da3ff); color: #06231a; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; flex-shrink: 0; transform: none !important; -webkit-tap-highlight-color: transparent; }
-.modal-close:active { transform: none !important; opacity: 0.9; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；近期數據（BTTS%／零封%）、賠率、狀態、排名皆為選填。填入近期數據則用 <b>λ = −ln(零封%)</b> 直接推導期望入球（數據優先），未填則用賠率放大。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細完全由 Poisson 矩陣機率判定（門檻 70%）。</p>
+  <p class="sub">兩種模式的共同核心：場均得失（必填）、近 10 場 BTTS%／零封%（選填）、1X2 賠率（選填）都會參與 λ 聯合擬合；標準模式額外支援狀態、排名、能力值與雷達圖。三類數據等權，衝突時透明顯示殘差。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
     <div class="seg">
       <button type="button" class="active" id="modeStandard" onclick="setMode('standard')">標準模式</button>
       <button type="button" id="modeSimple" onclick="setMode('simple')">簡易模式</button>
-    </div>
-  </div>
-
-  <div class="mode-switch">
-    <span class="label">放大基準</span>
-    <div class="seg">
-      <button type="button" class="active" id="ampDraw" onclick="setAmpMode('draw')">和賠</button>
-      <button type="button" id="ampFixed" onclick="setAmpMode('fixed')">固定 3.50</button>
     </div>
   </div>
 
@@ -333,7 +304,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；無近期數據時用作先驗</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">兩種模式都適用；去水後作為主/和/客概率約束</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH">
       <input type="text" inputmode="decimal" class="num-input" id="oddD">
@@ -342,7 +313,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="btts-panel">
-    <div class="panel-title"><span>近期數據（近 10 場，選填）</span><span class="pt-hint">填入優先於賠率；BTTS 可填 90 或 0.9</span></div>
+    <div class="panel-title"><span>近 10 場趨勢</span><span class="pt-hint">兩種模式都適用；可填 90 或 0.9；零封% = 對手入 0 球的比例</span></div>
     <div class="btts-cols">
       <div class="btts-col home">
         <div class="btts-col-title">🏠 主隊</div>
@@ -359,7 +330,7 @@ svg { width: 140px; height: 140px; }
         </div>
       </div>
     </div>
-    <div class="btts-note">零封 % 指該隊近 10 場「對手入 0 球」的比例；對本場來說，主隊零封% ≈ 客隊入 0 球機率 → 反解客隊 λ，客隊零封% ≈ 主隊入 0 球機率 → 反解主隊 λ。</div>
+    <div class="btts-note">主隊零封% → 客隊本場入 0 球概率；客隊零封% → 主隊本場入 0 球概率；BTTS% → 雙方都入球概率。三類數據等權擬合，衝突時透明顯示殘差。</div>
   </div>
 
   <div class="actions">
@@ -379,6 +350,7 @@ svg { width: 140px; height: 140px; }
 
     <div id="capture1" class="capture-block">
       <div id="modeStatus"></div>
+      <div id="fitDiag"></div>
       <div class="scores" id="scores"></div>
 
       <div class="extra-box">
@@ -448,43 +420,27 @@ svg { width: 140px; height: 140px; }
 <script>
 const $ = id => document.getElementById(id);
 const MAXG = 10;
+const FACT = [1,1,2,6,24,120,720,5040,40320,362880,3628800];
 const PERCENT_IDS = ['hBTTS','hCS','aBTTS','aCS'];
 const ODDS_IDS = ['oddH','oddD','oddA'];
 
 let currentMode = 'standard';
-let ampMode = 'draw';
 
-/* ===== 模式切換 ===== */
 function setMode(mode) {
   currentMode = mode;
   const isSimple = mode === 'simple';
-
   $('modeStandard').classList.toggle('active', !isSimple);
   $('modeSimple').classList.toggle('active', isSimple);
-
   document.querySelectorAll('.extra-inputs').forEach(el => {
     el.style.display = isSimple ? 'none' : 'flex';
   });
-  const bttsPanel = document.querySelector('.btts-panel');
-  if (bttsPanel) bttsPanel.style.display = isSimple ? 'none' : 'block';
-
   if (isSimple) {
-    ['hStatus','hRank','aStatus','aRank','hBTTS','hCS','aBTTS','aCS'].forEach(id => { $(id).value = ''; });
+    ['hStatus','hRank','aStatus','aRank'].forEach(id => { $(id).value = ''; });
   }
-
   if ($('result').classList.contains('show')) predict(true);
 }
 
-function setAmpMode(mode) {
-  ampMode = mode;
-  $('ampDraw').classList.toggle('active', mode === 'draw');
-  $('ampFixed').classList.toggle('active', mode === 'fixed');
-  if ($('result').classList.contains('show')) predict(true);
-}
-
-/* ===== 共用工具 ===== */
-const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
-const poisson = (k, l) => Math.exp(-l) * Math.pow(l, k) / fact(k);
+const poisson = (k, l) => Math.exp(-l) * Math.pow(l, k) / FACT[k];
 const pct = p => (p * 100).toFixed(1) + '%';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 
@@ -555,7 +511,6 @@ $('clear').addEventListener('click', () => {
 
 $('go').addEventListener('click', () => predict());
 
-/* ===== 截圖 ===== */
 function closeModal() { $('imageModal').classList.remove('show'); }
 
 function captureElement(targetId, btnElement) {
@@ -566,12 +521,8 @@ function captureElement(targetId, btnElement) {
   btnElement.disabled = true;
   target.classList.add('capturing');
   setTimeout(() => {
-    html2canvas(target, {
-      backgroundColor: '#222222',
-      scale: 2,
-      useCORS: true,
-      logging: false
-    }).then(canvas => {
+    html2canvas(target, { backgroundColor: '#222222', scale: 2, useCORS: true, logging: false })
+    .then(canvas => {
       target.classList.remove('capturing');
       $('previewImg').src = canvas.toDataURL('image/png');
       $('imageModal').classList.add('show');
@@ -595,7 +546,6 @@ function backToInput() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ===== 大細判定 ===== */
 function getTeamOUFromProbs(probs) {
   const p0 = probs[0] || 0;
   const p1 = probs[1] || 0;
@@ -624,7 +574,6 @@ function getTotalOUFromProbs(probs) {
   return { fuzzy: true };
 }
 
-/* ===== 評級 ===== */
 function getGradeByPercent(p) {
   if (p < 25) return { grade: 'E', color: '#ff4d4d' };
   if (p < 50) return { grade: 'D', color: '#cd7f32' };
@@ -687,16 +636,13 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(dataPolygon);
 }
 
-/* ===== 能力值 UI ===== */
 function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStatus, hasOdds, lambdaRatio) {
   const ratio = isFinite(lambdaRatio) && lambdaRatio > 0 ? lambdaRatio : 1;
   let attPct = Math.min(Math.max((gf / 3) * 100, 0), 100);
   let defPct = Math.min(Math.max(((3 - ga) / 3) * 100, 0), 100);
-  if (hasOdds) {
-    const soften = 0.5 + 0.5 * ratio;
-    attPct = Math.min(Math.max(attPct * soften, 0), 100);
-    defPct = Math.min(Math.max(defPct * soften, 0), 100);
-  }
+  const soften = 0.5 + 0.5 * ratio;
+  attPct = Math.min(Math.max(attPct * soften, 0), 100);
+  defPct = Math.min(Math.max(defPct * soften, 0), 100);
   let statPct = hasStatus ? Math.min(Math.max((status / 3.0) * 100, 0), 100) : 0;
 
   $(prefix + 'AttBar').style.width = Math.max(attPct, 1) + '%';
@@ -763,11 +709,8 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStat
     else if (status <= 2.5) { statusBadge.innerText = "狀態良好"; statusBadge.classList.add('status-glow-green'); }
     else { statusBadge.innerText = "狀態極好"; statusBadge.classList.add('status-glow-cyan'); }
   }
-
-  return overallPct;
 }
 
-/* ===== 解析百分比輸入（0~1） ===== */
 function parsePercent(str) {
   if (!str || !String(str).trim()) return NaN;
   const n = parseFloat(str);
@@ -776,98 +719,119 @@ function parsePercent(str) {
   return n;
 }
 
-/* ===== 核心：用零封%／BTTS% 推導 λ（數據優先，先驗只補空缺） =====
- *
- * 映射：
- *   主隊零封% → e^(-λA) → λA = -ln(主隊零封%)
- *   客隊零封% → e^(-λH) → λH = -ln(客隊零封%)
- *   BTTS    → (1-e^(-λH))(1-e^(-λA))
- *
- * 分支：
- *   1. 零封% 有效（>EPS 且 <1）→ 直接 -ln
- *   2. 某隊零封% ≈ 0（≤EPS）→ 該隊幾乎必入球，用 BTTS 反解另一隊
- *   3. 一隊 CS 已確定、另一隊未定 → BTTS 反解
- *   4. 兩隊都未定但有 BTTS → 用先驗比例分配
- *   5. 以上皆不適用 → 用先驗 λ（賠率放大後的結果）
- */
-function solveLambdas({ priorLH, priorLA, hBTTS, hCS, aBTTS, aCS }) {
-  const EPS = 0.02;   // 零封率 < 2% 視為「幾乎不會零封」
-  let lH = priorLH, lA = priorLA;
-  let srcH = 'prior', srcA = 'prior';
-
-  // 目標 BTTS（多隊取平均）
-  const bttsVals = [];
-  if (isFinite(hBTTS)) bttsVals.push(hBTTS);
-  if (isFinite(aBTTS)) bttsVals.push(aBTTS);
-  const targetBTTS = bttsVals.length > 0 ? bttsVals.reduce((s, v) => s + v, 0) / bttsVals.length : NaN;
-  const hasBTTS = isFinite(targetBTTS) && targetBTTS > 0 && targetBTTS < 1;
-
-  const hCSValid = isFinite(hCS) && hCS > EPS && hCS < 1;
-  const aCSValid = isFinite(aCS) && aCS > EPS && aCS < 1;
-  const hCSZero = isFinite(hCS) && hCS <= EPS;
-  const aCSZero = isFinite(aCS) && aCS <= EPS;
-
-  // Step 1：零封% 直接確定
-  if (hCSValid) { lA = -Math.log(hCS); srcA = 'cs'; }
-  if (aCSValid) { lH = -Math.log(aCS); srcH = 'cs'; }
-
-  // Step 2：一隊已由 CS 確定，另一隊用 BTTS 反解
-  if (hasBTTS) {
-    if (srcA === 'cs' && srcH !== 'cs') {
-      const q = 1 - Math.exp(-lA);           // = 1 − 主隊零封%
-      const target = targetBTTS / q;          // = 1 − e^(-λH)
-      if (target > 0.01 && target < 0.99) {
-        lH = -Math.log(1 - target);
-        srcH = 'btts';
-      }
-    }
-    if (srcH === 'cs' && srcA !== 'cs') {
-      const q = 1 - Math.exp(-lH);
-      const target = targetBTTS / q;
-      if (target > 0.01 && target < 0.99) {
-        lA = -Math.log(1 - target);
-        srcA = 'btts';
-      }
-    }
-  }
-
-  // Step 3：零封% ≈ 0 的特殊處理
-  //   aCS≈0：客隊幾乎不零封 → 主隊幾乎必入球 → e^(-λH)≈0
-  //   此時 BTTS ≈ 1 × (1-e^(-λA)) → λA = -ln(1-BTTS)
-  if (hasBTTS && aCSZero && srcA !== 'cs') {
-    const inner = 1 - targetBTTS;
-    if (inner > 0.02) { lA = -Math.log(inner); srcA = 'btts'; }
-  }
-  //   hCS≈0：主隊幾乎不零封 → 客隊幾乎必入球 → e^(-λA)≈0
-  //   BTTS ≈ (1-e^(-λH)) × 1 → λH = -ln(1-BTTS)
-  if (hasBTTS && hCSZero && srcH !== 'cs') {
-    const inner = 1 - targetBTTS;
-    if (inner > 0.02) { lH = -Math.log(inner); srcH = 'btts'; }
-  }
-
-  // Step 4：兩隊都還沒確定但有 BTTS → 用先驗比例分配總量
-  if (hasBTTS && srcH === 'prior' && srcA === 'prior') {
-    const r = priorLA / Math.max(priorLH, 0.01);
-    let lo = 0.02, hi = 12;
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      const p = (1 - Math.exp(-mid)) * (1 - Math.exp(-r * mid));
-      if (p < targetBTTS) lo = mid; else hi = mid;
-    }
-    const solvedH = (lo + hi) / 2;
-    if (isFinite(solvedH) && solvedH > 0) {
-      lH = solvedH;
-      lA = r * solvedH;
-      srcH = 'btts'; srcA = 'btts';
-    }
-  }
-
-  lH = clamp(lH, 0.02, 10);
-  lA = clamp(lA, 0.02, 10);
-  return { lH, lA, srcH, srcA, targetBTTS, hasBTTS };
+function deVig(oddH, oddD, oddA) {
+  if (!isFinite(oddH) || !isFinite(oddD) || !isFinite(oddA)) return null;
+  if (oddH < 1 || oddD < 1 || oddA < 1) return null;
+  const invH = 1/oddH, invD = 1/oddD, invA = 1/oddA;
+  const sum = invH + invD + invA;
+  if (sum <= 0) return null;
+  return { pHome: invH/sum, pDraw: invD/sum, pAway: invA/sum };
 }
 
-/* ===== 主流程 ===== */
+function calc1X2(lH, lA) {
+  const pH = [], pA = [];
+  for (let i = 0; i <= MAXG; i++) {
+    pH[i] = poisson(i, lH);
+    pA[i] = poisson(i, lA);
+  }
+  let ph = 0, pd = 0, pa = 0;
+  for (let i = 0; i <= MAXG; i++) {
+    for (let j = 0; j <= MAXG; j++) {
+      const p = pH[i] * pA[j];
+      if (i > j) ph += p;
+      else if (i === j) pd += p;
+      else pa += p;
+    }
+  }
+  const total = ph + pd + pa;
+  return { ph: ph/total, pd: pd/total, pa: pa/total };
+}
+
+function solveLambdas(params) {
+  const { baseLH, baseLA, hCS, aCS, hBTTS, aBTTS, pHome, pDraw, pAway } = params;
+  const EPS_CS = 0.005;
+  const useHCS = isFinite(hCS);
+  const useACS = isFinite(aCS);
+  const useHBTTS = isFinite(hBTTS);
+  const useABTTS = isFinite(aBTTS);
+  const useOdds = isFinite(pHome) && isFinite(pDraw) && isFinite(pAway);
+
+  const nCats = ((useHCS||useACS)?1:0) + ((useHBTTS||useABTTS)?1:0) + (useOdds?1:0);
+  if (nCats === 0) {
+    return { lH: baseLH, lA: baseLA, srcH: 'prior', srcA: 'prior', residuals: null };
+  }
+
+  const hCS_c = useHCS ? clamp(hCS, EPS_CS, 1 - EPS_CS) : null;
+  const aCS_c = useACS ? clamp(aCS, EPS_CS, 1 - EPS_CS) : null;
+
+  function loss(lH, lA) {
+    let lCS = 0, nCS = 0;
+    let lBTTS = 0, nBTTS = 0;
+    let lOdds = 0;
+
+    if (useHCS) { lCS += (Math.exp(-lA) - hCS_c) ** 2; nCS++; }
+    if (useACS) { lCS += (Math.exp(-lH) - aCS_c) ** 2; nCS++; }
+
+    if (useHBTTS || useABTTS) {
+      const pred = (1 - Math.exp(-lH)) * (1 - Math.exp(-lA));
+      if (useHBTTS) { lBTTS += (pred - hBTTS) ** 2; nBTTS++; }
+      if (useABTTS) { lBTTS += (pred - aBTTS) ** 2; nBTTS++; }
+    }
+
+    if (useOdds) {
+      const { ph, pd, pa } = calc1X2(lH, lA);
+      lOdds = ((ph - pHome) ** 2 + (pd - pDraw) ** 2 + (pa - pAway) ** 2) / 3;
+    }
+
+    let total = 0, wSum = 0;
+    if (nCS > 0)   { total += lCS / nCS;   wSum += 1; }
+    if (nBTTS > 0) { total += lBTTS / nBTTS; wSum += 1; }
+    if (useOdds)   { total += lOdds;       wSum += 1; }
+
+    const pw = 0.001;
+    const denom = (baseLH ** 2 + baseLA ** 2 + 1);
+    const priorLoss = ((lH - baseLH) ** 2 + (lA - baseLA) ** 2) / denom;
+
+    return total / wSum + pw * priorLoss;
+  }
+
+  let bestH = baseLH, bestA = baseLA, bestLoss = Infinity;
+  for (let h = 0.1; h <= 7.0; h += 0.1) {
+    for (let a = 0.1; a <= 7.0; a += 0.1) {
+      const l = loss(h, a);
+      if (l < bestLoss) { bestLoss = l; bestH = h; bestA = a; }
+    }
+  }
+  let step = 0.05;
+  for (let iter = 0; iter < 8; iter++) {
+    let improved = false;
+    for (let dh = -step; dh <= step + 1e-9; dh += step / 2) {
+      for (let da = -step; da <= step + 1e-9; da += step / 2) {
+        const h = bestH + dh, a = bestA + da;
+        if (h < 0.02 || a < 0.02 || h > 9 || a > 9) continue;
+        const l = loss(h, a);
+        if (l < bestLoss - 1e-10) { bestLoss = l; bestH = h; bestA = a; improved = true; }
+      }
+    }
+    if (!improved) step /= 2;
+  }
+
+  let srcH = 'fit', srcA = 'fit';
+  if (useACS && !useHBTTS && !useOdds) srcH = 'cs';
+  if (useHCS && !useABTTS && !useOdds) srcA = 'cs';
+  if (!useHCS && !useACS && !useHBTTS && !useABTTS && useOdds) { srcH = 'odds'; srcA = 'odds'; }
+  if (!useHCS && !useACS && (useHBTTS || useABTTS) && !useOdds) { srcH = 'btts'; srcA = 'btts'; }
+
+  const residuals = {
+    bttsPred: (1 - Math.exp(-bestH)) * (1 - Math.exp(-bestA)),
+    csHPred: Math.exp(-bestA),
+    csAPred: Math.exp(-bestH),
+    oddsPred: useOdds ? calc1X2(bestH, bestA) : null
+  };
+
+  return { lH: bestH, lA: bestA, srcH, srcA, residuals };
+}
+
 function predict(skipScroll) {
   const requiredFields = ['hGF','hGA','aGF','aGA'];
   let missing = [];
@@ -915,62 +879,106 @@ function predict(skipScroll) {
   const hasOdds = isFinite(oddH) && oddH >= 1 && isFinite(oddD) && oddD >= 1 && isFinite(oddA) && oddA >= 1;
   const showRating = !isSimple && hasStatus && hasRank && hasOdds;
 
-  /* 解析近期數據 */
-  const hBTTS = isSimple ? NaN : parsePercent($('hBTTS').value);
-  const hCS = isSimple ? NaN : parsePercent($('hCS').value);
-  const aBTTS = isSimple ? NaN : parsePercent($('aBTTS').value);
-  const aCS = isSimple ? NaN : parsePercent($('aCS').value);
-  const hasRecent = [hBTTS, hCS, aBTTS, aCS].some(v => isFinite(v));
+  /* BTTS / 零封：兩種模式都讀取 */
+  const hBTTS = parsePercent($('hBTTS').value);
+  const hCS = parsePercent($('hCS').value);
+  const aBTTS = parsePercent($('aBTTS').value);
+  const aCS = parsePercent($('aCS').value);
 
-  /* 基礎 λ */
   const baseLH = clamp((hGF + aGA) / 2, 0.05, 6);
   const baseLA = clamp((aGF + hGA) / 2, 0.05, 6);
 
-  /* 先驗 λ（賠率放大） */
-  let priorLH = baseLH, priorLA = baseLA;
-  if (hasOdds) {
-    const base = ampMode === 'fixed' ? 3.50 : oddD;
-    const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
-    const ratioA = Math.sqrt(base / Math.max(oddA, 1.01));
-    priorLH = clamp(baseLH * ratioH, 0.05, 6);
-    priorLA = clamp(baseLA * ratioA, 0.05, 6);
-  }
+  const deVigResult = hasOdds ? deVig(oddH, oddD, oddA) : null;
 
-  /* 求解 λ */
-  const solved = solveLambdas({ priorLH, priorLA, hBTTS, hCS, aBTTS, aCS });
+  const solved = solveLambdas({
+    baseLH, baseLA,
+    hCS, aCS, hBTTS, aBTTS,
+    pHome: deVigResult ? deVigResult.pHome : NaN,
+    pDraw: deVigResult ? deVigResult.pDraw : NaN,
+    pAway: deVigResult ? deVigResult.pAway : NaN
+  });
+
   const lH = solved.lH, lA = solved.lA;
   const hLambdaRatio = lH / baseLH;
   const aLambdaRatio = lA / baseLA;
 
-  /* 模式標籤 */
-  const srcLabel = { cs: '零封', btts: 'BTTS', prior: hasOdds ? '賠率' : '基礎' };
-  const srcClass = { cs: 'src-cs', btts: 'src-btts', prior: 'src-prior' };
-  const dataDriven = solved.srcH !== 'prior' || solved.srcA !== 'prior';
-  let statusHtml = '';
+  const srcLabel = { cs: '零封', btts: 'BTTS', odds: '賠率', fit: '聯合擬合', prior: '基礎' };
+  const srcClass = { cs: 'src-cs', btts: 'src-btts', odds: 'src-odds', fit: 'src-btts', prior: 'src-prior' };
+  const anyData = solved.srcH !== 'prior' || solved.srcA !== 'prior';
 
-  if (dataDriven) {
-    statusHtml = `<span class="mode-badge">⚡ 數據驅動 λ<br>` +
+  let statusHtml = '';
+  if (anyData) {
+    statusHtml = `<span class="mode-badge">λ 來源<br>` +
       `主: <b>${lH.toFixed(2)}</b> <span class="${srcClass[solved.srcH]}">(${srcLabel[solved.srcH]})</span> / ` +
       `客: <b>${lA.toFixed(2)}</b> <span class="${srcClass[solved.srcA]}">(${srcLabel[solved.srcA]})</span>`;
-    if (hasOdds) statusHtml += `<br>先驗：主 ${priorLH.toFixed(2)} / 客 ${priorLA.toFixed(2)}（${ampMode === 'fixed' ? '固定 3.50' : '和賠 ' + oddD.toFixed(2)}）`;
+    if (hasOdds && deVigResult) {
+      statusHtml += `<br>去水市場：主 ${(deVigResult.pHome*100).toFixed(1)}% / 和 ${(deVigResult.pDraw*100).toFixed(1)}% / 客 ${(deVigResult.pAway*100).toFixed(1)}%`;
+    }
     statusHtml += `</span>`;
-  } else if (hasOdds) {
-    statusHtml = `<span class="mode-badge">⚡ 賠率放大 λ（${ampMode === 'fixed' ? '固定 3.50' : '和賠 ' + oddD.toFixed(2)}）<br>主: ${lH.toFixed(2)} / 客: ${lA.toFixed(2)}</span>`;
   } else {
-    statusHtml = `<span class="mode-badge pure">ℹ️ 純數據模式 (主 λ: ${lH.toFixed(2)} / 客 λ: ${lA.toFixed(2)})</span>`;
+    statusHtml = `<span class="mode-badge pure">ℹ️ 純數據模式（無近期數據、無賠率）<br>主 λ: ${lH.toFixed(2)} / 客 λ: ${lA.toFixed(2)}</span>`;
   }
 
-  /* 一致性警告 */
-  if (solved.hasBTTS && isFinite(hCS) && hCS > 0.02 && isFinite(aCS) && aCS > 0.02) {
-    const predBTTS = (1 - Math.exp(-lH)) * (1 - Math.exp(-lA));
-    if (Math.abs(predBTTS - solved.targetBTTS) > 0.15) {
-      statusHtml += `<div class="consistency-warn">⚠️ 輸入 BTTS (${(solved.targetBTTS*100).toFixed(0)}%) 與零封率推導的 BTTS (${(predBTTS*100).toFixed(0)}%) 差異 >15%；本場以零封率為準，BTTS 僅作參考。</div>`;
+  let diagHtml = '';
+  if (solved.residuals) {
+    const items = [];
+    const f = v => (v * 100).toFixed(1) + '%';
+    const warn = d => d > 0.10 ? ' ⚠️' : '';
+    const r = solved.residuals;
+
+    if (isFinite(hCS)) {
+      const d = Math.abs(r.csHPred - hCS);
+      items.push(`主隊零封：輸入 ${f(hCS)} / 模型 ${f(r.csHPred)}${warn(d)}`);
     }
+    if (isFinite(aCS)) {
+      const d = Math.abs(r.csAPred - aCS);
+      items.push(`客隊零封：輸入 ${f(aCS)} / 模型 ${f(r.csAPred)}${warn(d)}`);
+    }
+    if (isFinite(hBTTS) || isFinite(aBTTS)) {
+      const obsList = [];
+      let obsSum = 0, obsN = 0;
+      if (isFinite(hBTTS)) { obsList.push(`主 ${f(hBTTS)}`); obsSum += hBTTS; obsN++; }
+      if (isFinite(aBTTS)) { obsList.push(`客 ${f(aBTTS)}`); obsSum += aBTTS; obsN++; }
+      const avg = obsSum / obsN;
+      const d = Math.abs(r.bttsPred - avg);
+      items.push(`BTTS：輸入 ${obsList.join(' / ')} / 模型 ${f(r.bttsPred)}${warn(d)}`);
+    }
+    if (r.oddsPred) {
+      const dMax = Math.max(
+        Math.abs(r.oddsPred.ph - deVigResult.pHome),
+        Math.abs(r.oddsPred.pd - deVigResult.pDraw),
+        Math.abs(r.oddsPred.pa - deVigResult.pAway)
+      );
+      items.push(`1X2：模型 ${f(r.oddsPred.ph)}/${f(r.oddsPred.pd)}/${f(r.oddsPred.pa)}（去水市場 ${f(deVigResult.pHome)}/${f(deVigResult.pDraw)}/${f(deVigResult.pAway)}）${warn(dMax)}`);
+    }
+    diagHtml = `<div class="fit-diag">${items.join('<br>')}</div>`;
+  }
+
+  const hasBigConflict = (() => {
+    if (!solved.residuals) return false;
+    const r = solved.residuals;
+    if (isFinite(hCS) && Math.abs(r.csHPred - hCS) > 0.10) return true;
+    if (isFinite(aCS) && Math.abs(r.csAPred - aCS) > 0.10) return true;
+    if (isFinite(hBTTS) && Math.abs(r.bttsPred - hBTTS) > 0.10) return true;
+    if (isFinite(aBTTS) && Math.abs(r.bttsPred - aBTTS) > 0.10) return true;
+    if (r.oddsPred && deVigResult) {
+      const dMax = Math.max(
+        Math.abs(r.oddsPred.ph - deVigResult.pHome),
+        Math.abs(r.oddsPred.pd - deVigResult.pDraw),
+        Math.abs(r.oddsPred.pa - deVigResult.pAway)
+      );
+      if (dMax > 0.10) return true;
+    }
+    return false;
+  })();
+
+  if (hasBigConflict) {
+    statusHtml += `<div class="consistency-warn">⚠️ 部分輸入數據互相衝突（標示 ⚠️ 的殘差 > 10%）。模型已按三類數據等權折中求出最自洽的 λ；如需偏向某一方，請減少另一類輸入。</div>`;
   }
 
   $('modeStatus').innerHTML = statusHtml;
+  $('fitDiag').innerHTML = diagHtml;
 
-  /* Poisson 矩陣 */
   const m = [];
   let finalTotal = 0;
   for (let i = 0; i <= MAXG; i++) {
@@ -1021,11 +1029,9 @@ function predict(skipScroll) {
   });
 
   const topScores = list.slice(0, 4);
-
   const big25 = over25 >= 0.70;
   const small25 = (1 - over25) >= 0.70;
   const bttsHot = btts >= 0.70;
-
   const labels = ['首選比分','次選比分','三選比分','四選比分'];
 
   function getTags(s) {
@@ -1036,7 +1042,6 @@ function predict(skipScroll) {
     if (tags.length === 0) return '';
     return `<div class="tag-group">${tags.join('')}</div>`;
   }
-
   function getTableTags(s) {
     let tags = [];
     if (big25 && (s.h + s.a) >= 3) tags.push('<span class="t-badge over">大</span>');
@@ -1045,14 +1050,12 @@ function predict(skipScroll) {
     if (tags.length === 0) return '';
     return `<span class="t-badges">${tags.join('')}</span>`;
   }
-
   function getStar(s) {
     if (s.p >= 0.20) return `<div class="star gold">★</div>`;
     if (s.p >= 0.15) return `<div class="star silver">★</div>`;
     if (s.p >= 0.10) return `<div class="star bronze">★</div>`;
     return '';
   }
-
   function getTableStar(s) {
     if (s.p >= 0.20) return `<span class="t-star gold">★</span>`;
     if (s.p >= 0.15) return `<span class="t-star silver">★</span>`;
@@ -1060,16 +1063,14 @@ function predict(skipScroll) {
     return '';
   }
 
-  $('scores').innerHTML = topScores.map((s, idx) => {
-    return `
+  $('scores').innerHTML = topScores.map((s, idx) => `
     <div class="score ${idx === 0 ? 'one' : ''}">
-      ${getTags(s)}
-      ${getStar(s)}
+      ${getTags(s)}${getStar(s)}
       <div class="tag">${labels[idx]}</div>
       <div class="big">${s.h} - ${s.a}</div>
       <div class="pct">機率 <b>${pct(s.p)}</b></div>
     </div>
-  `}).join('');
+  `).join('');
 
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(hGoalProbs);
@@ -1105,21 +1106,9 @@ function predict(skipScroll) {
   const hD = renderOU(hOU), aD = renderOU(aOU), tD = renderOU(tOU);
 
   $('ouCards').innerHTML = `
-    <div class="ou-card ${hD.cls}">
-      <div class="tag">主隊大細</div>
-      <div class="val">${hD.text}</div>
-      <div class="sub-pct">${hD.sub}</div>
-    </div>
-    <div class="ou-card ${tD.cls}">
-      <div class="tag">總入球大細</div>
-      <div class="val">${tD.text}</div>
-      <div class="sub-pct">${tD.sub}</div>
-    </div>
-    <div class="ou-card ${aD.cls}">
-      <div class="tag">客隊大細</div>
-      <div class="val">${aD.text}</div>
-      <div class="sub-pct">${aD.sub}</div>
-    </div>
+    <div class="ou-card ${hD.cls}"><div class="tag">主隊大細</div><div class="val">${hD.text}</div><div class="sub-pct">${hD.sub}</div></div>
+    <div class="ou-card ${tD.cls}"><div class="tag">總入球大細</div><div class="val">${tD.text}</div><div class="sub-pct">${tD.sub}</div></div>
+    <div class="ou-card ${aD.cls}"><div class="tag">客隊大細</div><div class="val">${aD.text}</div><div class="sub-pct">${aD.sub}</div></div>
   `;
 
   $('lam').innerHTML = `
@@ -1157,22 +1146,17 @@ function predict(skipScroll) {
   $('topList').innerHTML = `
     <table>
       <thead>
-        <tr>
-          <th style="width: 40px;">#</th>
-          <th>比分</th>
-          <th>標籤</th>
-          <th>機率</th>
-        </tr>
+        <tr><th style="width: 40px;">#</th><th>比分</th><th>標籤</th><th>機率</th></tr>
       </thead>
       <tbody>
-        ${filteredList.map((s, i) => {
-          return `<tr>
+        ${filteredList.map((s, i) => `
+          <tr>
             <td>${i + 1}</td>
             <td class="td-score">${s.h} - ${s.a}${getTableStar(s)}</td>
             <td>${getTableTags(s)}</td>
             <td>${pct(s.p)}</td>
-          </tr>`;
-        }).join('')}
+          </tr>
+        `).join('')}
       </tbody>
     </table>
   `;
@@ -1189,38 +1173,30 @@ function predict(skipScroll) {
     }
 
     const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
-    if (hasOdds) {
-      hOddsBadge.style.display = 'inline-block';
-      aOddsBadge.style.display = 'inline-block';
-      if (oddH < oddA) {
-        hOddsBadge.innerText = "上盤"; hOddsBadge.style.color = "#bbf7d0"; hOddsBadge.style.backgroundColor = "#15803d";
-        aOddsBadge.innerText = "下盤"; aOddsBadge.style.color = "#ccc"; aOddsBadge.style.backgroundColor = "#333";
-      } else if (oddH > oddA) {
-        hOddsBadge.innerText = "下盤"; hOddsBadge.style.color = "#ccc"; hOddsBadge.style.backgroundColor = "#333";
-        aOddsBadge.innerText = "上盤"; aOddsBadge.style.color = "#bbf7d0"; aOddsBadge.style.backgroundColor = "#15803d";
-      } else {
-        hOddsBadge.style.display = 'none'; aOddsBadge.style.display = 'none';
-      }
+    hOddsBadge.style.display = 'inline-block';
+    aOddsBadge.style.display = 'inline-block';
+    if (oddH < oddA) {
+      hOddsBadge.innerText = "上盤"; hOddsBadge.style.color = "#bbf7d0"; hOddsBadge.style.backgroundColor = "#15803d";
+      aOddsBadge.innerText = "下盤"; aOddsBadge.style.color = "#ccc"; aOddsBadge.style.backgroundColor = "#333";
+    } else if (oddH > oddA) {
+      hOddsBadge.innerText = "下盤"; hOddsBadge.style.color = "#ccc"; hOddsBadge.style.backgroundColor = "#333";
+      aOddsBadge.innerText = "上盤"; aOddsBadge.style.color = "#bbf7d0"; aOddsBadge.style.backgroundColor = "#15803d";
     } else {
       hOddsBadge.style.display = 'none'; aOddsBadge.style.display = 'none';
     }
 
     const hRankBadge = $('hRankBadge'), aRankBadge = $('aRankBadge');
-    if (hasRank) {
-      hRankBadge.style.display = 'inline-block'; hRankBadge.innerText = `第${hRank}名`; hRankBadge.className = 'badge-r';
-      if (hRank === 1) hRankBadge.classList.add('rank-glow-gold');
-      else if (hRank === 2) hRankBadge.classList.add('rank-glow-silver');
-      else if (hRank === 3) hRankBadge.classList.add('rank-glow-bronze');
-      else { hRankBadge.style.color = '#ccc'; hRankBadge.style.backgroundColor = '#333'; }
+    hRankBadge.style.display = 'inline-block'; hRankBadge.innerText = `第${hRank}名`; hRankBadge.className = 'badge-r';
+    if (hRank === 1) hRankBadge.classList.add('rank-glow-gold');
+    else if (hRank === 2) hRankBadge.classList.add('rank-glow-silver');
+    else if (hRank === 3) hRankBadge.classList.add('rank-glow-bronze');
+    else { hRankBadge.style.color = '#ccc'; hRankBadge.style.backgroundColor = '#333'; }
 
-      aRankBadge.style.display = 'inline-block'; aRankBadge.innerText = `第${aRank}名`; aRankBadge.className = 'badge-r';
-      if (aRank === 1) aRankBadge.classList.add('rank-glow-gold');
-      else if (aRank === 2) aRankBadge.classList.add('rank-glow-silver');
-      else if (aRank === 3) aRankBadge.classList.add('rank-glow-bronze');
-      else { aRankBadge.style.color = '#ccc'; aRankBadge.style.backgroundColor = '#333'; }
-    } else {
-      hRankBadge.style.display = 'none'; aRankBadge.style.display = 'none';
-    }
+    aRankBadge.style.display = 'inline-block'; aRankBadge.innerText = `第${aRank}名`; aRankBadge.className = 'badge-r';
+    if (aRank === 1) aRankBadge.classList.add('rank-glow-gold');
+    else if (aRank === 2) aRankBadge.classList.add('rank-glow-silver');
+    else if (aRank === 3) aRankBadge.classList.add('rank-glow-bronze');
+    else { aRankBadge.style.color = '#ccc'; aRankBadge.style.backgroundColor = '#333'; }
 
     updateTeamUI('h', hGF, hGA, hStatus, hRankPct, hOddsPct, hasRank, hasStatus, hasOdds, hLambdaRatio);
     updateTeamUI('a', aGF, aGA, aStatus, aRankPct, aOddsPct, hasRank, hasStatus, hasOdds, aLambdaRatio);
