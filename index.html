@@ -103,7 +103,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 }
 
 .mode-badge {
-  display: inline-block;
+  display: block;
   background: rgba(77,163,255,.15);
   color: var(--accent2);
   padding: 8px 12px;
@@ -112,19 +112,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   margin-bottom: 12px;
   font-weight: 700;
   line-height: 1.7;
-}
-.mode-badge.pure {
-  background: rgba(143,163,196,.15);
-  color: var(--muted);
-}
-.mode-badge.calib {
-  background: rgba(255,179,71,.15);
-  color: var(--warn);
-}
-.mode-badge.conflict {
-  background: rgba(255,77,77,.18);
-  color: #ff7b7b;
-  border: 1px solid rgba(255,77,77,.35);
+  word-break: break-word;
 }
 
 .scores{display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:14px;margin-bottom: 16px;}
@@ -360,7 +348,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、狀態、排名、近況 BTTS／零封皆為選填。有賠率則自動放大 λ，並同步放大進攻與防守能力值。近況 BTTS／零封會對 λ 做數據驅動校準（零封率給下限、BTTS 解聯合約束），修復「客隊幾乎必入球卻出現 5-0 首選」這類矛盾。大細完全由 Poisson 矩陣機率判定（門檻 70%）。</p>
+  <p class="sub">場均得失為必填；賠率、狀態、排名、近況 BTTS／零封皆為選填。所有近況數據請填近 10 場統計。有賠率則自動放大 λ，並同步放大進攻與防守能力值。近況 BTTS／零封會對 λ 做數據驅動校準（零封率給下限、BTTS 解聯合約束）。大細完全由 Poisson 矩陣機率判定（門檻 70%）。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -389,9 +377,9 @@ svg { width: 140px; height: 140px; }
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="hStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="hRank"></div>
       </div>
-      <div class="row extra-inputs">
-        <div><label>近況 BTTS (%)</label><input type="text" inputmode="numeric" class="num-input" id="hBTTS"></div>
-        <div><label>近況零封 (%)</label><input type="text" inputmode="numeric" class="num-input" id="hCS"></div>
+      <div class="row">
+        <div><label>近10場 BTTS %</label><input type="text" inputmode="numeric" class="num-input" id="hBTTS"></div>
+        <div><label>近10場零封 %</label><input type="text" inputmode="numeric" class="num-input" id="hCS"></div>
       </div>
     </div>
 
@@ -405,9 +393,9 @@ svg { width: 140px; height: 140px; }
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="aStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="aRank"></div>
       </div>
-      <div class="row extra-inputs">
-        <div><label>近況 BTTS (%)</label><input type="text" inputmode="numeric" class="num-input" id="aBTTS"></div>
-        <div><label>近況零封 (%)</label><input type="text" inputmode="numeric" class="num-input" id="aCS"></div>
+      <div class="row">
+        <div><label>近10場 BTTS %</label><input type="text" inputmode="numeric" class="num-input" id="aBTTS"></div>
+        <div><label>近10場零封 %</label><input type="text" inputmode="numeric" class="num-input" id="aCS"></div>
       </div>
     </div>
   </div>
@@ -507,11 +495,11 @@ svg { width: 140px; height: 140px; }
 <script>
 const $ = id => document.getElementById(id);
 const MAXG = 10;
-const LAMBDA_CAP = 8;          /* 校準後 λ 上限（原賠率放大上限為 6） */
-const ZERO_SMOOTH = 0.005;     /* 0% 零封平滑，避免 -ln(0) */
+const LAMBDA_CAP = 8;
+const ZERO_SMOOTH = 0.005;
 
-let currentMode = 'standard';   /* 'standard' | 'simple' */
-let ampMode = 'draw';           /* 'draw' | 'fixed' */
+let currentMode = 'standard';
+let ampMode = 'draw';
 
 /* ===== 模式切換 ===== */
 function setMode(mode) {
@@ -525,8 +513,9 @@ function setMode(mode) {
     el.style.display = isSimple ? 'none' : 'flex';
   });
 
+  /* 簡易模式只清空狀態與排名，BTTS／零封保留 */
   if (isSimple) {
-    ['hStatus','hRank','aStatus','aRank','hBTTS','hCS','aBTTS','aCS'].forEach(id => { $(id).value = ''; });
+    ['hStatus','hRank','aStatus','aRank'].forEach(id => { $(id).value = ''; });
   }
 
   if ($('result').classList.contains('show')) predict(true);
@@ -579,7 +568,7 @@ function normalizeInput(el) {
   let v = el.value.trim();
   if (v === '') return;
 
-  /* 百分比欄位：0–100 整數，不做 /100 轉換 */
+  /* 百分比欄位：0–100 整數 */
   if (PERCENT_FIELDS.includes(el.id)) {
     let n = parseFloat(v);
     if (isFinite(n)) {
@@ -757,12 +746,9 @@ function drawRadar(svgId, data, labels, color, fillColor) {
 }
 
 /* ===== 近況 λ 校準 ===== */
-/* 順序：先 BTTS 聯合校準（調整較小 λ），再做零封下限（只升不降）。
-   零封是硬下限（0% 代表極端單邊觀測），BTTS 是聯合約束。 */
 function calibrateLambdas(lH, lA, opt) {
   const notes = [];
 
-  /* (a) BTTS 聯合校準：固定較大 λ，解出較小 λ */
   if (isFinite(opt.bttsObs)) {
     const target = Math.min(Math.max(opt.bttsObs, 0.01), 0.99);
     const hi = Math.max(lH, lA);
@@ -779,18 +765,17 @@ function calibrateLambdas(lH, lA, opt) {
     } else {
       if (hiIsH) lA = 0.05; else lH = 0.05;
     }
-    notes.push(`BTTS ${(target * 100).toFixed(0)}% → 聯合校準`);
+    notes.push(`BTTS ${(target * 100).toFixed(0)}%`);
   }
 
-  /* (b) 零封率下限：只升不降 */
   const smooth = z => Math.min(Math.max(z, ZERO_SMOOTH), 0.995);
   if (isFinite(opt.hCS)) {
     const floorA = -Math.log(smooth(opt.hCS / 100));
-    if (floorA > lA) { lA = floorA; notes.push(`主零封 ${opt.hCS}% → 客 λ≥${floorA.toFixed(2)}`); }
+    if (floorA > lA) { lA = floorA; notes.push(`主零封 ${opt.hCS}%`); }
   }
   if (isFinite(opt.aCS)) {
     const floorH = -Math.log(smooth(opt.aCS / 100));
-    if (floorH > lH) { lH = floorH; notes.push(`客零封 ${opt.aCS}% → 主 λ≥${floorH.toFixed(2)}`); }
+    if (floorH > lH) { lH = floorH; notes.push(`客零封 ${opt.aCS}%`); }
   }
 
   lH = Math.min(Math.max(lH, 0.05), LAMBDA_CAP);
@@ -798,7 +783,6 @@ function calibrateLambdas(lH, lA, opt) {
   return { lH, lA, notes };
 }
 
-/* 用最終 λ 回算 BTTS 機率，供衝突提示 */
 function bttsProb(lH, lA) {
   return 1 - Math.exp(-lH) - Math.exp(-lA) + Math.exp(-(lH + lA));
 }
@@ -935,11 +919,11 @@ function predict(skipScroll) {
   const aRank = hasRank ? parseInt(aRankStr) : 0;
   const hasOdds = isFinite(oddH) && oddH >= 1 && isFinite(oddD) && oddD >= 1 && isFinite(oddA) && oddA >= 1;
 
-  /* 近況 BTTS／零封 */
-  const hBTTS = isSimple ? NaN : parseFloat($('hBTTS').value);
-  const aBTTS = isSimple ? NaN : parseFloat($('aBTTS').value);
-  const hCS = isSimple ? NaN : parseFloat($('hCS').value);
-  const aCS = isSimple ? NaN : parseFloat($('aCS').value);
+  /* 近況 BTTS／零封（簡易模式也生效） */
+  const hBTTS = parseFloat($('hBTTS').value);
+  const aBTTS = parseFloat($('aBTTS').value);
+  const hCS = parseFloat($('hCS').value);
+  const aCS = parseFloat($('aCS').value);
   const bttsVals = [hBTTS, aBTTS].filter(v => isFinite(v));
   const bttsObs = bttsVals.length ? (bttsVals.reduce((a, b) => a + b, 0) / bttsVals.length) / 100 : NaN;
 
@@ -951,9 +935,9 @@ function predict(skipScroll) {
 
   let lH = baseLH, lA = baseLA;
   let hLambdaRatio = 1, aLambdaRatio = 1;
+  let info = '';
 
   /* 4. 賠率放大 */
-  let modeHtml = '';
   if (hasOdds) {
     const base = ampMode === 'fixed' ? 3.50 : oddD;
     const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
@@ -963,41 +947,35 @@ function predict(skipScroll) {
     hLambdaRatio = lH / baseLH;
     aLambdaRatio = lA / baseLA;
 
-    const ampTxt = ampMode === 'fixed' ? '固定 3.50' : `和賠 ${oddD.toFixed(2)}`;
-    modeHtml = `<span class="mode-badge">⚡ 賠率放大 λ（${ampTxt}）<br>主 ×${ratioH.toFixed(2)} / 客 ×${ratioA.toFixed(2)}<br>攻防同步 ×${(0.5 + 0.5 * hLambdaRatio).toFixed(2)} / ×${(0.5 + 0.5 * aLambdaRatio).toFixed(2)}</span>`;
-  } else {
-    modeHtml = `<span class="mode-badge pure">ℹ️ 純數據模式（放大前主 λ: ${lH.toFixed(2)} / 客 λ: ${lA.toFixed(2)}）</span>`;
+    const ampTxt = ampMode === 'fixed' ? '固定3.50' : `和賠${oddD.toFixed(2)}`;
+    info = `⚡${ampTxt} 主×${ratioH.toFixed(2)} 客×${ratioA.toFixed(2)}`;
   }
 
   /* 4.5 近況 λ 校準 */
-  const preCalibH = lH, preCalibA = lA;
-  let calibNotes = [];
-  const hasCalibInput = !isSimple && (isFinite(bttsObs) || isFinite(hCS) || isFinite(aCS));
+  const hasCalibInput = (isFinite(bttsObs) || isFinite(hCS) || isFinite(aCS));
   if (hasCalibInput) {
     const res = calibrateLambdas(lH, lA, { hCS, aCS, bttsObs });
-    lH = res.lH; lA = res.lA; calibNotes = res.notes;
-  }
+    lH = res.lH; lA = res.lA;
 
-  /* 校準提示 + 衝突警告 */
-  if (hasCalibInput) {
-    const parts = [];
-    if (isFinite(bttsObs)) parts.push(`BTTS ${(bttsObs * 100).toFixed(0)}%`);
-    if (isFinite(hCS)) parts.push(`主零封 ${hCS}%`);
-    if (isFinite(aCS)) parts.push(`客零封 ${aCS}%`);
-    const changed = Math.abs(lH - preCalibH) > 0.01 || Math.abs(lA - preCalibA) > 0.01;
-    const sign = changed ? `校準後 主 λ: ${lH.toFixed(2)} / 客 λ: ${lA.toFixed(2)}` : `λ 無需調整`;
-    modeHtml += `<div style="margin-top:8px"><span class="mode-badge calib">🔧 近況校準：${parts.join(' · ')}<br>${sign}</span></div>`;
+    const calibParts = [];
+    if (isFinite(bttsObs)) calibParts.push(`BTTS${(bttsObs * 100).toFixed(0)}%`);
+    if (isFinite(hCS)) calibParts.push(`主零封${hCS}%`);
+    if (isFinite(aCS)) calibParts.push(`客零封${aCS}%`);
 
-    /* 衝突檢測：最終 BTTS 與觀測值差異過大 */
+    if (!hasOdds) info = 'ℹ️純數據';
+    info += ` · 🔧${calibParts.join('·')} → λ${lH.toFixed(2)}/${lA.toFixed(2)}`;
+
     if (isFinite(bttsObs)) {
       const modelBTTS = bttsProb(lH, lA);
       if (Math.abs(modelBTTS - bttsObs) > 0.15) {
-        modeHtml += `<div style="margin-top:8px"><span class="mode-badge conflict">⚠️ 數據衝突：校準後模型 BTTS 為 ${(modelBTTS * 100).toFixed(0)}%，與觀測 ${(bttsObs * 100).toFixed(0)}% 差距過大（零封下限與 BTTS 互相拉扯）。建議檢查近況數據。</span></div>`;
+        info += ` <span style="color:#ff7b7b;font-weight:800">⚠️模型BTTS${(modelBTTS * 100).toFixed(0)}%</span>`;
       }
     }
+  } else if (!hasOdds) {
+    info = `ℹ️純數據 λ${lH.toFixed(2)}/${lA.toFixed(2)}`;
   }
 
-  $('modeStatus').innerHTML = modeHtml;
+  $('modeStatus').innerHTML = `<span class="mode-badge">${info}</span>`;
 
   /* 5. Poisson 矩陣 */
   const m = [];
