@@ -352,7 +352,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、狀態、排名、BTTS、零封皆為選填。<br>λ 採「語義分層」：零封率當硬約束下界、賠率當先驗點估計，最終取 max；BTTS 只做自洽性驗證（不進 λ）。</p>
+  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填（兩種模式皆可用）；狀態、排名僅標準模式。<br>λ 採「語義分層」：零封率當硬約束下界、賠率當先驗點估計，最終取 max；BTTS 只做自洽性驗證（不進 λ）。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -381,7 +381,7 @@ svg { width: 140px; height: 140px; }
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="hStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="hRank"></div>
       </div>
-      <div class="row extra-inputs">
+      <div class="row">
         <div><label>BTTS (%)</label><input type="text" inputmode="decimal" class="num-input" id="hBTTS"></div>
         <div><label>零封 (%)</label><input type="text" inputmode="decimal" class="num-input" id="hCS"></div>
       </div>
@@ -397,7 +397,7 @@ svg { width: 140px; height: 140px; }
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="aStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="aRank"></div>
       </div>
-      <div class="row extra-inputs">
+      <div class="row">
         <div><label>BTTS (%)</label><input type="text" inputmode="decimal" class="num-input" id="aBTTS"></div>
         <div><label>零封 (%)</label><input type="text" inputmode="decimal" class="num-input" id="aCS"></div>
       </div>
@@ -519,7 +519,8 @@ function setMode(mode) {
   });
 
   if (isSimple) {
-    ['hStatus','hRank','aStatus','aRank','hBTTS','aBTTS','hCS','aCS'].forEach(id => { $(id).value = ''; });
+    /* 簡易模式只清空狀態與排名，BTTS / 零封保留 */
+    ['hStatus','hRank','aStatus','aRank'].forEach(id => { $(id).value = ''; });
   }
 
   if ($('result').classList.contains('show')) predict(true);
@@ -578,11 +579,9 @@ function normalizeInput(el) {
   const originalValue = v;
 
   if (isPercent) {
-    // 百分比輸入：直接取數值，夾在 0-100
     const n = parseFloat(v);
     if (isFinite(n)) {
       let clamped = Math.min(Math.max(n, 0), 100);
-      // 保留原輸入的小數位（若有），否則用整數
       if (/^\d+$/.test(v)) {
         el.value = String(Math.round(clamped));
       } else {
@@ -871,15 +870,15 @@ function predict(skipScroll) {
   const hRankStr = isSimple ? '' : $('hRank').value.trim();
   const aRankStr = isSimple ? '' : $('aRank').value.trim();
 
-  /* BTTS / 零封率（百分比 0-100） */
-  const hBTTSIn = isSimple ? NaN : parseFloat($('hBTTS').value);
-  const aBTTSIn = isSimple ? NaN : parseFloat($('aBTTS').value);
-  const hCSIn   = isSimple ? NaN : parseFloat($('hCS').value);
-  const aCSIn   = isSimple ? NaN : parseFloat($('aCS').value);
+  /* BTTS / 零封率（百分比 0-100）：兩種模式都生效 */
+  const hBTTSIn = parseFloat($('hBTTS').value);
+  const aBTTSIn = parseFloat($('aBTTS').value);
+  const hCSIn   = parseFloat($('hCS').value);
+  const aCSIn   = parseFloat($('aCS').value);
 
-  const hasBTTSIn = !isSimple && isFinite(hBTTSIn) && isFinite(aBTTSIn)
+  const hasBTTSIn = isFinite(hBTTSIn) && isFinite(aBTTSIn)
                     && hBTTSIn >= 0 && hBTTSIn <= 100 && aBTTSIn >= 0 && aBTTSIn <= 100;
-  const hasCSIn   = !isSimple && isFinite(hCSIn) && isFinite(aCSIn)
+  const hasCSIn   = isFinite(hCSIn) && isFinite(aCSIn)
                     && hCSIn >= 0 && hCSIn <= 100 && aCSIn >= 0 && aCSIn <= 100;
 
   let oddH = parseFloat($('oddH').value);
@@ -915,13 +914,10 @@ function predict(skipScroll) {
   let btLH = null, btLA = null;
   let btSource = '';
   if (hasCSIn) {
-    /* 主隊 λ 下界由「客隊零封率」反解（客隊零封率 = 客隊讓主隊 0 球的機率） */
     btLH = probToLambda(aCSIn / 100);
-    /* 客隊 λ 下界由「主隊零封率」反解 */
     btLA = probToLambda(hCSIn / 100);
     btSource = '🚫 零封反解（下界）';
   } else if (hasBTTSIn) {
-    /* 只有 BTTS：對稱反解，假設 P(主入球) = P(客入球) = √BTTS */
     const bttsAvg = (hBTTSIn + aBTTSIn) / 200;
     const pGoal = Math.sqrt(Math.min(Math.max(bttsAvg, 0.0001), 0.9999));
     const lCommon = probToLambda(pGoal);
