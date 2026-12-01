@@ -23,6 +23,7 @@ body{
 h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 20px;line-height:1.6}
 
+/* ===== 切換列 ===== */
 .mode-switch{
   display:flex;align-items:center;gap:10px;margin-bottom:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;
@@ -73,6 +74,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 #result.show{display:block;animation:fade .3s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 
+/* ===== 操作按鈕 ===== */
 .action-buttons{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .action-buttons button{flex:1;min-width:110px;font-size:14px;padding:12px;color:#fff;border:none}
 .btn-return{background:transparent !important;color:var(--muted) !important;border:1px solid var(--line) !important}
@@ -80,6 +82,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .btn-save-2{background:linear-gradient(135deg,#ffb347,#ff6b6b) !important;color:#2a1200 !important}
 .btn-save-3{background:linear-gradient(135deg,#4da3ff,#a78bfa) !important;color:#fff !important}
 
+/* ===== 截圖區塊 ===== */
 .capture-block {
   background: var(--card);
   border: 1px solid var(--line);
@@ -117,7 +120,6 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   background: rgba(143,163,196,.15);
   color: var(--muted);
 }
-.mode-badge .warn-line { color: #ffb347; }
 
 .scores{display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:14px;margin-bottom: 16px;}
 @media(max-width:620px){.scores{grid-template-columns:1fr 1fr}}
@@ -178,6 +180,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .tg-card.one .val { color: var(--accent); }
 .tg-card .pct { font-size: 11px; }
 
+/* ===== 各隊大細 ===== */
 .ou-cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .ou-card { background: #222; border: 1px solid var(--line); border-radius: 10px; padding: 12px 8px; text-align: center; }
 .ou-card .tag { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
@@ -196,6 +199,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .bar .fl{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3ddc97,#4da3ff);transition:width .5s ease}
 .bar .vl{width:56px;text-align:right;font-variant-numeric:tabular-nums}
 
+/* ===== 賽果堆疊橫條 ===== */
 .result-bar-wrap {
   position: relative;
   margin: 28px 0 8px;
@@ -258,6 +262,7 @@ tr:last-child td{border-bottom:0}
 tr:hover td { background: rgba(255,255,255,0.02); }
 .td-score { font-weight: 800; font-size: 14px; color: var(--txt); letter-spacing: 0.5px; }
 
+/* ===== 能力值區 ===== */
 .radar-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px 15px; background: #151515; border-radius: 16px; border: 1px solid var(--line); }
 .vertical-text {
   font-size: 13px; font-weight: bold; text-align: center; line-height: 1.2;
@@ -300,6 +305,7 @@ svg { width: 140px; height: 140px; }
 .bar-odds { background: #4caf50; }
 .bar-rank { background: #888; }
 
+/* ===== 截圖 Modal ===== */
 #imageModal {
   display: none;
   position: fixed;
@@ -352,8 +358,9 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、BTTS、零封為選填。<br>λ 採「無常數絕對下界」：強隊的 λ 絕不被防守數據壓低；0% 零封則以該隊基礎場均進球作自然平滑，防止無限大。</p>
+  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ，並同步放大進攻與防守能力值。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細完全由 Poisson 矩陣機率判定（門檻 70%）。</p>
 
+  <!-- 模式切換 -->
   <div class="mode-switch">
     <span class="label">模式</span>
     <div class="seg">
@@ -362,6 +369,7 @@ svg { width: 140px; height: 140px; }
     </div>
   </div>
 
+  <!-- 賠率放大模式切換 -->
   <div class="mode-switch">
     <span class="label">放大基準</span>
     <div class="seg">
@@ -370,6 +378,7 @@ svg { width: 140px; height: 140px; }
     </div>
   </div>
 
+  <!-- 輸入區 -->
   <div class="grid">
     <div class="team">
       <h2>🏠 主隊數據</h2>
@@ -380,10 +389,6 @@ svg { width: 140px; height: 140px; }
       <div class="row extra-inputs">
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="hStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="hRank"></div>
-      </div>
-      <div class="row">
-        <div><label>BTTS (%)</label><input type="text" inputmode="decimal" class="num-input" id="hBTTS"></div>
-        <div><label>零封 (%)</label><input type="text" inputmode="decimal" class="num-input" id="hCS"></div>
       </div>
     </div>
 
@@ -397,15 +402,11 @@ svg { width: 140px; height: 140px; }
         <div><label>狀態 (0-3)</label><input type="text" inputmode="decimal" class="num-input" id="aStatus"></div>
         <div><label>排名</label><input type="text" inputmode="numeric" class="num-input" id="aRank"></div>
       </div>
-      <div class="row">
-        <div><label>BTTS (%)</label><input type="text" inputmode="decimal" class="num-input" id="aBTTS"></div>
-        <div><label>零封 (%)</label><input type="text" inputmode="decimal" class="num-input" id="aCS"></div>
-      </div>
     </div>
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ；有填零封則作為該隊期望入球的下界</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ 與攻防能力值，未填則純數據</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH">
       <input type="text" inputmode="decimal" class="num-input" id="oddD">
@@ -418,6 +419,7 @@ svg { width: 140px; height: 140px; }
     <button id="clear" class="ghost">清除</button>
   </div>
 
+  <!-- 結果區 -->
   <div id="result">
     <div class="action-buttons">
       <button class="btn-return" onclick="backToInput()">⬅️ 返回</button>
@@ -428,6 +430,7 @@ svg { width: 140px; height: 140px; }
       <button class="btn-save-3" id="btnSave3" onclick="savePart3()">📸 保存分析</button>
     </div>
 
+    <!-- 第 1 塊 -->
     <div id="capture1" class="capture-block">
       <div id="modeStatus"></div>
       <div class="scores" id="scores"></div>
@@ -445,6 +448,7 @@ svg { width: 140px; height: 140px; }
       <div class="lam" id="lam"></div>
     </div>
 
+    <!-- 第 2 塊 -->
     <div id="capture2" class="capture-block">
       <div class="panel">
         <h3>最終賽果機率</h3>
@@ -456,6 +460,7 @@ svg { width: 140px; height: 140px; }
       </div>
     </div>
 
+    <!-- 第 3 塊 -->
     <div id="capture3" class="capture-block" style="display:none;">
       <div class="radar-container">
         <div class="vertical-text home">主隊</div>
@@ -499,12 +504,11 @@ svg { width: 140px; height: 140px; }
 <script>
 const $ = id => document.getElementById(id);
 const MAXG = 10;
-const LAMBDA_CAP = 6.00; // 泊松極限保護
-const BTTS_WARN_THRESHOLD = 0.15;
 
-let currentMode = 'standard';
-let ampMode = 'draw';
+let currentMode = 'standard';   /* 'standard' | 'simple' */
+let ampMode = 'draw';           /* 'draw' | 'fixed' */
 
+/* ===== 模式切換 ===== */
 function setMode(mode) {
   currentMode = mode;
   const isSimple = mode === 'simple';
@@ -523,6 +527,7 @@ function setMode(mode) {
   if ($('result').classList.contains('show')) predict(true);
 }
 
+/* ===== 賠率放大模式切換 ===== */
 function setAmpMode(mode) {
   ampMode = mode;
   $('ampDraw').classList.toggle('active', mode === 'draw');
@@ -530,6 +535,7 @@ function setAmpMode(mode) {
   if ($('result').classList.contains('show')) predict(true);
 }
 
+/* ===== 共用工具 ===== */
 const fact = n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
 const poisson = (k, l) => Math.exp(-l) * Math.pow(l, k) / fact(k);
 const pct = p => (p * 100).toFixed(1) + '%';
@@ -566,26 +572,12 @@ function normalizeInput(el) {
   let v = el.value.trim();
   if (v === '') return;
   const isOdds = (el.id === 'oddH' || el.id === 'oddD' || el.id === 'oddA');
-  const isPercent = (el.id === 'hBTTS' || el.id === 'aBTTS' || el.id === 'hCS' || el.id === 'aCS');
   const originalValue = v;
-
-  if (isPercent) {
-    const n = parseFloat(v);
-    if (isFinite(n)) {
-      let clamped = Math.min(Math.max(n, 0), 100);
-      if (/^\d+$/.test(v)) {
-        el.value = String(Math.round(clamped));
-      } else {
-        el.value = clamped.toFixed(2);
-      }
-    }
-    return;
-  }
-
   if (/^0\d+$/.test(v)) { v = (parseInt(v, 10) / 100).toFixed(2); }
   else if (/^\d+$/.test(v)){ const n = parseInt(v, 10); if (n >= 100) v = (n / 100).toFixed(2); }
   else if (/^\d*\.\d+$/.test(v) || /^\d+\.$/.test(v)){ const n = parseFloat(v); if (isFinite(n)) v = n.toFixed(2); }
   if (v !== originalValue) el.value = v;
+  /* 賠率最低 1.00 */
   if (isOdds) {
     const n = parseFloat(el.value);
     if (isFinite(n) && n < 1) el.value = '1.00';
@@ -608,6 +600,7 @@ $('clear').addEventListener('click', () => {
 
 $('go').addEventListener('click', () => predict());
 
+/* ===== 截圖 ===== */
 function closeModal() { $('imageModal').classList.remove('show'); }
 
 function captureElement(targetId, btnElement) {
@@ -649,6 +642,7 @@ function backToInput() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+/* ===== 大細判定 ===== */
 function getTeamOUFromProbs(probs) {
   const p0 = probs[0] || 0;
   const p1 = probs[1] || 0;
@@ -679,6 +673,7 @@ function getTotalOUFromProbs(probs) {
   return { fuzzy: true };
 }
 
+/* ===== 評級 ===== */
 function getGradeByPercent(p) {
   if (p < 25) return { grade: 'E', color: '#ff4d4d' };
   if (p < 50) return { grade: 'D', color: '#cd7f32' };
@@ -744,6 +739,7 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(dataPolygon);
 }
 
+/* ===== 能力值 UI ===== */
 function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStatus, hasOdds, lambdaRatio) {
   const ratio = isFinite(lambdaRatio) && lambdaRatio > 0 ? lambdaRatio : 1;
 
@@ -826,7 +822,9 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStat
   return overallPct;
 }
 
+/* ===== 主流程 ===== */
 function predict(skipScroll) {
+  /* 1. 必填驗證 */
   const requiredFields = ['hGF','hGA','aGF','aGA'];
   let missing = [];
   document.querySelectorAll('.num-input').forEach(el => el.classList.remove('invalid'));
@@ -848,6 +846,7 @@ function predict(skipScroll) {
     return;
   }
 
+  /* 2. 解析數值 */
   const hGF = parseFloat($('hGF').value);
   const hGA = parseFloat($('hGA').value);
   const aGF = parseFloat($('aGF').value);
@@ -858,16 +857,6 @@ function predict(skipScroll) {
   const aStatus = isSimple ? NaN : parseFloat($('aStatus').value);
   const hRankStr = isSimple ? '' : $('hRank').value.trim();
   const aRankStr = isSimple ? '' : $('aRank').value.trim();
-
-  const hBTTSIn = parseFloat($('hBTTS').value);
-  const aBTTSIn = parseFloat($('aBTTS').value);
-  const hCSIn   = parseFloat($('hCS').value);
-  const aCSIn   = parseFloat($('aCS').value);
-
-  const hasBTTSIn = isFinite(hBTTSIn) && isFinite(aBTTSIn)
-                    && hBTTSIn >= 0 && hBTTSIn <= 100 && aBTTSIn >= 0 && aBTTSIn <= 100;
-  const hasCSIn   = isFinite(hCSIn) && isFinite(aCSIn)
-                    && hCSIn >= 0 && hCSIn <= 100 && aCSIn >= 0 && aCSIn <= 100;
 
   let oddH = parseFloat($('oddH').value);
   let oddD = parseFloat($('oddD').value);
@@ -885,86 +874,29 @@ function predict(skipScroll) {
   const showRating = !isSimple && hasStatus && hasRank && hasOdds;
 
   /* 3. 基礎 λ */
-  const baseLH = Math.min(Math.max((hGF + aGA) / 2, 0.05), LAMBDA_CAP);
-  const baseLA = Math.min(Math.max((aGF + hGA) / 2, 0.05), LAMBDA_CAP);
+  let baseLH = Math.min(Math.max((hGF + aGA) / 2, 0.05), 6);
+  let baseLA = Math.min(Math.max((aGF + hGA) / 2, 0.05), 6);
 
-  /* 4. 賠率放大 λ */
-  let oddsLH = baseLH, oddsLA = baseLA;
+  let lH = baseLH, lA = baseLA;
+  let hLambdaRatio = 1, aLambdaRatio = 1;
+
+  /* 4. 賠率放大 */
   if (hasOdds) {
     const base = ampMode === 'fixed' ? 3.50 : oddD;
     const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
     const ratioA = Math.sqrt(base / Math.max(oddA, 1.01));
-    oddsLH = Math.min(Math.max(baseLH * ratioH, 0.05), LAMBDA_CAP);
-    oddsLA = Math.min(Math.max(baseLA * ratioA, 0.05), LAMBDA_CAP);
-  }
+    lH = Math.min(Math.max(baseLH * ratioH, 0.05), 6);
+    lA = Math.min(Math.max(baseLA * ratioA, 0.05), 6);
+    hLambdaRatio = lH / baseLH;
+    aLambdaRatio = lA / baseLA;
 
-  /* 5. 零封與 BTTS 絕對下限（無常數平滑） */
-  let btLH = 0, btLA = 0;
-  let btSource = '';
-  if (hasCSIn) {
-    // 如果客隊零封率是 0%，主隊必定進球。為了不引發無限大，用主隊的基礎 λ 作為該情況下的保底。
-    // 如果客隊零封率 > 0%，直接用 -ln 反解。
-    btLH = aCSIn === 0 ? baseLH : -Math.log(aCSIn / 100);
-    // 如果主隊零封率是 0%，客隊必定進球。同理，用客隊基礎 λ 保底。
-    btLA = hCSIn === 0 ? baseLA : -Math.log(hCSIn / 100);
-    btSource = '🚫 零封反解（下界）';
-  } else if (hasBTTSIn) {
-    const bttsAvg = (hBTTSIn + aBTTSIn) / 200;
-    // 如果 BTTS 100%，也是無限大，用基礎 λ 做保底。
-    if (bttsAvg >= 1) {
-      btLH = baseLH;
-      btLA = baseLA;
-    } else {
-      const pGoal = Math.sqrt(bttsAvg);
-      const lCommon = -Math.log(1 - pGoal);
-      btLH = lCommon;
-      btLA = lCommon;
-    }
-    btSource = '🎯 BTTS 對稱反解';
-  }
-
-  /* 6. 絕對取 Max，強隊絕不被壓低，0% 絕不爆炸 */
-  let lH = oddsLH;
-  let lA = oddsLA;
-  if (btLH > 0 || btLA > 0) {
-    lH = Math.max(oddsLH, btLH);
-    lA = Math.max(oddsLA, btLA);
-  }
-  // 最後的泊松矩陣防護
-  lH = Math.min(Math.max(lH, 0.05), LAMBDA_CAP);
-  lA = Math.min(Math.max(lA, 0.05), LAMBDA_CAP);
-
-  /* 7. BTTS 自洽性檢查 */
-  let bttsWarning = '';
-  if (hasCSIn && hasBTTSIn) {
-    const pGoalH = 1 - aCSIn / 100;
-    const pGoalA = 1 - hCSIn / 100;
-    const bttsModel = pGoalH * pGoalA;
-    const bttsUser = (hBTTSIn + aBTTSIn) / 200;
-    if (Math.abs(bttsModel - bttsUser) > BTTS_WARN_THRESHOLD) {
-      bttsWarning = `⚠️ BTTS 與零封率不自洽：模型 ${(bttsModel*100).toFixed(1)}% / 輸入 ${(bttsUser*100).toFixed(1)}%`;
-    }
-  }
-
-  const ampTxt = ampMode === 'fixed' ? '固定 3.50' : `和賠 ${oddD.toFixed(2)}`;
-  let lines = [];
-  if (hasOdds) {
-    lines.push(`📊 賠率放大（${ampTxt}）：主 ${oddsLH.toFixed(2)} / 客 ${oddsLA.toFixed(2)}`);
+    const ampTxt = ampMode === 'fixed' ? '固定 3.50' : `和賠 ${oddD.toFixed(2)}`;
+    $('modeStatus').innerHTML = `<span class="mode-badge">⚡ 賠率放大 λ（${ampTxt}）<br>主: ${lH.toFixed(2)} / 客: ${lA.toFixed(2)}<br>攻防同步 ×${(0.5+0.5*hLambdaRatio).toFixed(2)} / ×${(0.5+0.5*aLambdaRatio).toFixed(2)}</span>`;
   } else {
-    lines.push(`📊 純數據 λ：主 ${oddsLH.toFixed(2)} / 客 ${oddsLA.toFixed(2)}`);
+    $('modeStatus').innerHTML = `<span class="mode-badge pure">ℹ️ 純數據模式 (主 λ: ${lH.toFixed(2)} / 客 λ: ${lA.toFixed(2)})</span>`;
   }
-  if (btLH > 0 || btLA > 0) {
-    lines.push(`${btSource}：主 ${btLH.toFixed(2)} / 客 ${btLA.toFixed(2)}`);
-  }
-  lines.push(`⚡ 最終 λ（取絕對最大值）：主 ${lH.toFixed(2)} / 客 ${lA.toFixed(2)}`);
-  if (bttsWarning) lines.push(`<span class="warn-line">${bttsWarning}</span>`);
 
-  const usePure = !hasOdds && !hasCSIn && !hasBTTSIn;
-  $('modeStatus').innerHTML = `<span class="mode-badge${usePure ? ' pure' : ''}">${lines.join('<br>')}</span>`;
-
-  const hLambdaRatio = lH / baseLH;
-  const aLambdaRatio = lA / baseLA;
-
+  /* 5. Poisson 矩陣 */
   const m = [];
   let finalTotal = 0;
   for (let i = 0; i <= MAXG; i++) {
@@ -1001,6 +933,7 @@ function predict(skipScroll) {
     }
   }
 
+  /* 6. 排序 */
   const isHomeFav = lH >= lA;
   list.sort((x, y) => {
     if (Math.abs(x.p - y.p) > 1e-6) return y.p - x.p;
@@ -1016,10 +949,12 @@ function predict(skipScroll) {
 
   const topScores = list.slice(0, 4);
 
+  /* 7. 標籤門檻 */
   const big25 = over25 >= 0.70;
   const small25 = (1 - over25) >= 0.70;
   const bttsHot = btts >= 0.70;
 
+  /* 8. 比分卡片 */
   const labels = ['首選比分','次選比分','三選比分','四選比分'];
 
   function getTags(s) {
@@ -1065,6 +1000,7 @@ function predict(skipScroll) {
     </div>
   `}).join('');
 
+  /* 9. 雙選球隊入球數 */
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(hGoalProbs);
   const top2A = getTop2(aGoalProbs);
@@ -1084,6 +1020,7 @@ function predict(skipScroll) {
     </div>
   `;
 
+  /* 10. 各隊大細 */
   const hOU = getTeamOUFromProbs(hGoalProbs);
   const aOU = getTeamOUFromProbs(aGoalProbs);
   const tOU = getTotalOUFromProbs(totalGoalProbs);
@@ -1116,11 +1053,13 @@ function predict(skipScroll) {
     </div>
   `;
 
+  /* 11. λ 資訊 */
   $('lam').innerHTML = `
     <div>最終主期望入球 <b>${final_lH.toFixed(2)}</b></div>
     <div>最終客期望入球 <b>${final_lA.toFixed(2)}</b></div>
   `;
 
+  /* 12. 賽果機率 */
   const [hStr, dStr, aStr] = normalizeTo100(homeWin, draw, awayWin);
   const hPct = parseFloat(hStr), dPct = parseFloat(dStr), aPct = parseFloat(aStr);
 
@@ -1147,6 +1086,7 @@ function predict(skipScroll) {
     </div>
   `;
 
+  /* 13. 完整比分表 */
   const filteredList = list.filter(s => s.p >= 0.01).slice(0, 10);
   $('topList').innerHTML = `
     <table>
@@ -1171,7 +1111,9 @@ function predict(skipScroll) {
     </table>
   `;
 
+  /* 14. 能力值 */
   if (showRating) {
+    /* 賠率橫條：1 / 主客賠率 × 100（例：1.50 → 66.7%） */
     const hOddsPct = Math.min(Math.max((1 / oddH) * 100, 0), 100);
     const aOddsPct = Math.min(Math.max((1 / oddA) * 100, 0), 100);
 
@@ -1226,6 +1168,7 @@ function predict(skipScroll) {
     $('btnSave3').style.display = 'none';
   }
 
+  /* 15. 顯示 */
   $('result').classList.add('show');
   if (!skipScroll) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
