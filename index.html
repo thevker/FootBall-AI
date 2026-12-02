@@ -179,9 +179,15 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .extra-box:first-of-type { margin-top: 0; }
 .extra-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; text-align: center; letter-spacing: 1px; }
 
-/* 雙選球隊入球數：四格 */
-.tg-cards { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
-@media(max-width:620px){.tg-cards{grid-template-columns:1fr 1fr}}
+/* 雙選球隊入球數：四格同一行 */
+.tg-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media(max-width:620px){
+  .tg-cards{ gap: 6px; }
+  .tg-card{ padding: 10px 4px; }
+  .tg-card .val{ font-size: 17px; }
+  .tg-card .tag{ font-size: 9px; letter-spacing: 0; }
+  .tg-card .pct{ font-size: 10px; }
+}
 
 .tg-card { background: #222; border: 1px solid var(--line); border-radius: 10px; padding: 12px 10px; text-align: center; display:flex; flex-direction:column; justify-content:center; }
 .tg-card.one { border-color: rgba(77,163,255,.55); background: #2a3748; }
@@ -190,9 +196,15 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .tg-card.one .val { color: var(--accent); }
 .tg-card .pct { font-size: 11px; }
 
-/* 大細 + BTTS：3 欄，BTTS 跨滿下一行 */
-.ou-cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-@media(max-width:620px){.ou-cards{grid-template-columns:1fr 1fr}}
+/* 大細 + BTTS：3 欄同一行，BTTS 跨滿下一行 */
+.ou-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media(max-width:620px){
+  .ou-cards{ gap: 6px; }
+  .ou-card{ padding: 10px 4px; min-height: 72px; }
+  .ou-card .val{ font-size: 12px; }
+  .ou-card .tag{ font-size: 9px; letter-spacing: 0; }
+  .ou-card .sub-pct{ font-size: 9px; }
+}
 .ou-card {
   background: #222; border: 1px solid var(--line); border-radius: 10px;
   padding: 12px 8px; text-align: center;
@@ -987,11 +999,10 @@ function predict(skipScroll) {
 
   const R = Engine.compute(input);
 
-  /* 模式狀態列 */
+  /* 模式狀態列：有賠率只顯示傾向標籤；純數據/部分賠率顯示提示 */
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `
       <div class="mode-status-row">
-        <span class="mode-badge">⚡ 賠率放大 λ（${R.ampTxt}）<br>主: ${R.lH.toFixed(2)} / 客: ${R.lA.toFixed(2)}<br>攻防同步 ×${(0.5+0.5*R.hLambdaRatio).toFixed(2)} / ×${(0.5+0.5*R.aLambdaRatio).toFixed(2)}</span>
         <span class="active-tags-wrap" id="activeTagsBox"></span>
       </div>`;
   } else if (R.partialOdds) {
@@ -1024,7 +1035,7 @@ function predict(skipScroll) {
     </div>
   `).join('');
 
-  /* 雙選球隊入球數 */
+  /* 雙選球隊入球數：主首選、主次選、客首選、客次選 同一行 */
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(R.hGoalProbs);
   const top2A = getTop2(R.aGoalProbs);
@@ -1044,7 +1055,7 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 大細 + BTTS：3 欄 + BTTS 跨滿下一行 */
+  /* 大細 + BTTS：3 欄同一行（主大細、總大細、客大細），BTTS 跨滿下一行 */
   const renderOU = ou => {
     if (ou.fuzzy) return { text: '模糊', cls: 'fuzzy', sub: '' };
     return {
@@ -1083,19 +1094,17 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 右側生效標籤：大小在上、BTTS 在下（垂直排列，不換行擠在一起） */
+  /* 右側生效標籤：大小在上、BTTS 在下（垂直排列） */
   if (R.hasOdds) {
     const box = $('activeTagsBox');
     if (box) {
       const tags = [];
 
-      // 先放大小標籤（上方）
       if (!R.tOU.fuzzy) {
         if (R.tOU.dir === '大') tags.push(`<span class="active-tag tag-over">大 ${R.tOU.line.toFixed(1)} · ${pctNum(R.tOU.prob)}%</span>`);
         else                    tags.push(`<span class="active-tag tag-under">細 ${R.tOU.line.toFixed(1)} · ${pctNum(R.tOU.prob)}%</span>`);
       }
 
-      // 再放 BTTS（下方）
       if (R.btts >= BTTS_HIGH)     tags.push(`<span class="active-tag tag-btts">BTTS ${pctNum(R.btts)}%</span>`);
       else if (R.btts <= BTTS_LOW) tags.push(`<span class="active-tag tag-nobtts">NO-BTTS ${pctNum(R.btts)}%</span>`);
 
@@ -1103,10 +1112,12 @@ function predict(skipScroll) {
     }
   }
 
-  /* λ 資訊 */
+  /* λ 資訊：有賠率時附上放大倍率 */
+  const hAmp = R.hasOdds ? ` (x${R.hLambdaRatio.toFixed(2)})` : '';
+  const aAmp = R.hasOdds ? ` (x${R.aLambdaRatio.toFixed(2)})` : '';
   $('lam').innerHTML = `
-    <div>最終主期望入球 <b>${R.final_lH.toFixed(2)}</b></div>
-    <div>最終客期望入球 <b>${R.final_lA.toFixed(2)}</b></div>
+    <div>最終主期望入球 <b>${R.final_lH.toFixed(2)}</b>${hAmp}</div>
+    <div>最終客期望入球 <b>${R.final_lA.toFixed(2)}</b>${aAmp}</div>
   `;
 
   /* 賽果機率：箭嘴固定在 50% 中間 */
