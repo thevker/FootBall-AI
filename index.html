@@ -91,7 +91,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   font-weight: 600; letter-spacing: 1px;
 }
 
-/* 模式狀態列：badge 與右側標籤垂直居中對齊 */
+/* 模式狀態列 */
 .mode-status-row { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .mode-badge {
   display: inline-block; background: rgba(77,163,255,.15); color: var(--accent2);
@@ -102,7 +102,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .mode-badge.pure { background: rgba(143,163,196,.15); color: var(--muted); }
 .mode-badge.pure.warn { background: rgba(255,179,71,.15); color: var(--warn); }
 
-/* 右側標籤改為垂直排列：大小在上、BTTS 在下 */
+/* 右側標籤垂直排列 */
 .active-tags-wrap {
   display: flex; flex-direction: column; gap: 6px;
   align-items: flex-start; justify-content: center;
@@ -136,7 +136,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 @keyframes tag-glow-red   { 0%,100%{box-shadow:0 0 2px rgba(255,107,107,.4)} 50%{box-shadow:0 0 12px rgba(255,107,107,.9)} }
 @keyframes tag-glow-blue  { 0%,100%{box-shadow:0 0 2px rgba(77,163,255,.4)} 50%{box-shadow:0 0 12px rgba(77,163,255,.9)} }
 
-/* 比分卡片：四格 → 兩格 */
+/* 比分卡片 */
 .scores{
   display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;
 }
@@ -196,7 +196,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .tg-card.one .val { color: var(--accent); }
 .tg-card .pct { font-size: 11px; }
 
-/* 大細 + BTTS：3 欄同一行，BTTS 跨滿下一行 */
+/* 大細 + BTTS：3 欄同一行 */
 .ou-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 @media(max-width:620px){
   .ou-cards{ gap: 6px; }
@@ -335,7 +335,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ，並同步放大進攻與防守能力值。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細只枚舉常見盤口（球隊：0.5/1.5/2.5 細、1.5/2.5/3.5 大；總入球：0.5/1.5/2.5/3.5 細、1.5/2.5/3.5/4.5 大），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
+  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ；攻防能力值只由場均得失決定，不受賠率影響。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細只枚舉常見盤口（球隊：0.5/1.5/2.5 細、1.5/2.5/3.5 大；總入球：0.5/1.5/2.5/3.5 細、1.5/2.5/3.5/4.5 大），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -380,7 +380,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ 與攻防能力值，未填則純數據</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則賠率放大 λ，未填則純數據</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH" aria-label="主勝賠率">
       <input type="text" inputmode="decimal" class="num-input" id="oddD" aria-label="和局賠率">
@@ -517,11 +517,7 @@ function normalizeTo100(a, b, c) {
   return { h: x, d: y, a: z, hStr: x.toFixed(1), dStr: y.toFixed(1), aStr: z.toFixed(1) };
 }
 
-/* 通用大細判定：只在「常見合理盤口」內枚舉
- * - 大盤：minBig ~ maxBig
- * - 小盤：minSmall ~ maxSmall
- * - 大小同時成立 → 選機率高的
- */
+/* 通用大細判定：只在「常見合理盤口」內枚舉 */
 function autoOU(probs, opts = {}) {
   const minBig    = opts.minBig    ?? 1.5;
   const maxBig    = opts.maxBig    ?? 4.5;
@@ -873,16 +869,10 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(poly);
 }
 
-function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStatus, hasOdds, lambdaRatio) {
-  const ratio = isFinite(lambdaRatio) && lambdaRatio > 0 ? lambdaRatio : 1;
-
-  let attPct = clamp((gf / 3) * 100, 0, 100);
-  let defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
-  if (hasOdds) {
-    const soften = 0.5 + 0.5 * ratio;
-    attPct = clamp(attPct * soften, 0, 100);
-    defPct = clamp(defPct * soften, 0, 100);
-  }
+/* ★ 攻防能力值只由場均得失決定，不再受賠率影響 */
+function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStatus) {
+  const attPct = clamp((gf / 3) * 100, 0, 100);
+  const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
   const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 0;
 
   $(prefix + 'AttBar').style.width  = Math.max(attPct, 1) + '%';
@@ -999,7 +989,7 @@ function predict(skipScroll) {
 
   const R = Engine.compute(input);
 
-  /* 模式狀態列：有賠率只顯示傾向標籤；純數據/部分賠率顯示提示 */
+  /* 模式狀態列 */
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `
       <div class="mode-status-row">
@@ -1011,7 +1001,7 @@ function predict(skipScroll) {
     $('modeStatus').innerHTML = `<span class="mode-badge pure">ℹ️ 純數據模式 (主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)})</span>`;
   }
 
-  /* 比分卡片：四格 → 兩格 */
+  /* 比分卡片 */
   const labels = ['首選比分','次選比分'];
   const getStar = s => {
     if (s.p >= STAR_GOLD)   return `<div class="star gold">★</div>`;
@@ -1094,7 +1084,7 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 右側生效標籤：大小在上、BTTS 在下（垂直排列） */
+  /* 右側生效標籤 */
   if (R.hasOdds) {
     const box = $('activeTagsBox');
     if (box) {
@@ -1120,7 +1110,7 @@ function predict(skipScroll) {
     <div>最終客期望入球 <b>${R.final_lA.toFixed(2)}</b>${aAmp}</div>
   `;
 
-  /* 賽果機率：箭嘴固定在 50% 中間 */
+  /* 賽果機率 */
   const prob = R.prob;
   let predName = '和局';
   if (prob.h > 50) predName = '主勝';
@@ -1203,8 +1193,8 @@ function predict(skipScroll) {
     else if (R.aRank === 3) aRankBadge.classList.add('rank-glow-bronze');
     else { aRankBadge.style.color = '#ccc'; aRankBadge.style.backgroundColor = '#333'; }
 
-    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasRank, R.hasStatus, R.hasOdds, R.hLambdaRatio);
-    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasRank, R.hasStatus, R.hasOdds, R.aLambdaRatio);
+    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasRank, R.hasStatus);
+    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasRank, R.hasStatus);
 
     $('capture3').style.display = 'block';
     $('btnSave3').style.display = '';
