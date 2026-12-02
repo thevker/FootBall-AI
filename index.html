@@ -306,7 +306,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ，並同步放大進攻與防守能力值。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細由 Poisson 矩陣自動枚舉所有線（0.5~4.5/5.5），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
+  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ，並同步放大進攻與防守能力值。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細只枚舉常見盤口（球隊：0.5/1.5/2.5 細、1.5/2.5/3.5 大；總入球：0.5/1.5/2.5/3.5 細、1.5/2.5/3.5/4.5 大），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -488,35 +488,55 @@ function normalizeTo100(a, b, c) {
   return { h: x, d: y, a: z, hStr: x.toFixed(1), dStr: y.toFixed(1), aStr: z.toFixed(1) };
 }
 
-/* 通用大細自動判定：枚舉所有線，選最激進且機率 ≥ threshold */
+/* 通用大細判定：只在「常見合理盤口」內枚舉
+ * - 大盤：minBig ~ maxBig
+ * - 小盤：minSmall ~ maxSmall
+ * - 大小同時成立 → 選機率高的
+ * 排除不合理的線（例如單隊 3.5 細、總 5.5 細）
+ */
 function autoOU(probs, opts = {}) {
-  const maxLine   = opts.maxLine   ?? 4.5;
-  const threshold = opts.threshold ?? OU_THRESHOLD;
   const minBig    = opts.minBig    ?? 1.5;
+  const maxBig    = opts.maxBig    ?? 4.5;
   const minSmall  = opts.minSmall  ?? 0.5;
+  const maxSmall  = opts.maxSmall  ?? 3.5;
+  const threshold = opts.threshold ?? OU_THRESHOLD;
 
   let bestBig = null, bestSmall = null;
-  for (let L = 0.5; L <= maxLine + 0.01; L += 1) {
+
+  /* 大盤：越大線越激進 → 取最大線（且 >= 門檻） */
+  for (let L = minBig; L <= maxBig + 0.01; L += 1) {
+    const need = Math.ceil(L);
+    let pBig = 0;
+    for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
+    if (pBig >= threshold && (!bestBig || L > bestBig.line)) {
+      bestBig = { line: L, dir: '大', prob: pBig };
+    }
+  }
+
+  /* 小盤：越小線越激進 → 取最小線（且 >= 門檻） */
+  for (let L = minSmall; L <= maxSmall + 0.01; L += 1) {
     const need = Math.ceil(L);
     let pBig = 0;
     for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
     const pSmall = 1 - pBig;
-
-    if (L >= minBig && pBig >= threshold && (!bestBig || L > bestBig.line)) {
-      bestBig = { line: L, dir: '大', prob: pBig };
-    }
-    if (L >= minSmall && pSmall >= threshold && (!bestSmall || L < bestSmall.line)) {
+    if (pSmall >= threshold && (!bestSmall || L < bestSmall.line)) {
       bestSmall = { line: L, dir: '細', prob: pSmall };
     }
   }
+
   if (bestBig && bestSmall) return bestBig.prob >= bestSmall.prob ? bestBig : bestSmall;
   return bestBig || bestSmall || { fuzzy: true };
 }
 
+/* 常見盤口設定（依球類實務慣例）
+ * 球隊：細 0.5 / 1.5 / 2.5；大 1.5 / 2.5 / 3.5
+ * 總入球：細 0.5 / 1.5 / 2.5 / 3.5；大 1.5 / 2.5 / 3.5 / 4.5
+ */
+const OU_OPTS_TEAM  = { minBig: 1.5, maxBig: 3.5, minSmall: 0.5, maxSmall: 2.5 };
+const OU_OPTS_TOTAL = { minBig: 1.5, maxBig: 4.5, minSmall: 0.5, maxSmall: 3.5 };
+
 /* ============================================================
  *  ★ 純計算層 Engine（不碰 DOM）
- *  輸入：已解析的數值物件
- *  輸出：完整結果物件（供 predict 渲染）
  * ============================================================ */
 const Engine = {
   compute(p) {
@@ -558,7 +578,6 @@ const Engine = {
     let hLambdaRatio = 1, aLambdaRatio = 1;
     let ampTxt = '';
 
-    /* ----- 賠率放大 ----- */
     if (hasOdds) {
       const base = p.ampMode === 'fixed' ? 3.50 : oddD;
       const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
@@ -625,10 +644,10 @@ const Engine = {
 
     const topScores = list.slice(0, 4);
 
-    /* ----- 大小球 ----- */
-    const hOU = autoOU(hGoalProbs,    { maxLine: 4.5, minBig: 1.5, minSmall: 0.5 });
-    const aOU = autoOU(aGoalProbs,    { maxLine: 4.5, minBig: 1.5, minSmall: 0.5 });
-    const tOU = autoOU(totalGoalProbs,{ maxLine: 5.5, minBig: 1.5, minSmall: 0.5 });
+    /* ----- 大小球（只在常見盤口內枚舉） ----- */
+    const hOU = autoOU(hGoalProbs,    OU_OPTS_TEAM);
+    const aOU = autoOU(aGoalProbs,    OU_OPTS_TEAM);
+    const tOU = autoOU(totalGoalProbs,OU_OPTS_TOTAL);
 
     /* ----- 賠率 / 排名百分比（能力值用） ----- */
     const hOddsPct = hasOdds ? clamp((1 / oddH) * 100, 0, 100) : 0;
@@ -643,33 +662,26 @@ const Engine = {
       }
     }
 
-    /* ----- 賽果機率（歸一化） ----- */
     const prob = normalizeTo100(homeWin, draw, awayWin);
 
     return {
-      /* 標誌 */
       isSimple, hasStatus, hasRank, hasOdds, partialOdds, showRating,
-      /* 原始（clamp 後） */
       hGF: p.hGF, hGA: p.hGA, aGF: p.aGF, aGA: p.aGA,
       hStatus, aStatus, hRank, aRank,
       oddH, oddD, oddA,
-      /* λ */
       baseLH, baseLA, lH, lA, hLambdaRatio, aLambdaRatio, ampTxt,
-      /* 機率 */
       homeWin, draw, awayWin, btts, prob,
       final_lH, final_lA,
       hGoalProbs, aGoalProbs, totalGoalProbs,
       list, topScores,
-      /* 大小球 */
       hOU, aOU, tOU,
-      /* 能力值百分比 */
       hOddsPct, aOddsPct, hRankPct, aRankPct
     };
   }
 };
 
 /* ============================================================
- *  輸入 UI（模式切換、過濾、normalize）
+ *  輸入 UI
  * ============================================================ */
 function setMode(mode) {
   currentMode = mode;
@@ -780,7 +792,7 @@ function backToInput() {
 }
 
 /* ============================================================
- *  渲染層（評級 / 雷達圖 / 能力值）
+ *  渲染層
  * ============================================================ */
 function getGradeByPercent(p) {
   if (p < 25) return { grade: 'E', color: '#ff4d4d' };
@@ -928,16 +940,14 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStat
 }
 
 /* ============================================================
- *  主流程：讀輸入 → 呼叫 Engine → 渲染
+ *  主流程
  * ============================================================ */
 function predict(skipScroll) {
-  /* 1. 全部輸入先 normalize */
   ['hGF','hGA','aGF','aGA','hStatus','aStatus','hRank','aRank','oddH','oddD','oddA'].forEach(id => {
     const el = $(id);
     if (el && el.value.trim() !== '') normalizeInput(el);
   });
 
-  /* 2. 必填驗證 */
   const requiredFields = ['hGF','hGA','aGF','aGA'];
   const missing = [];
   document.querySelectorAll('.num-input').forEach(el => el.classList.remove('invalid'));
@@ -956,7 +966,6 @@ function predict(skipScroll) {
     return;
   }
 
-  /* 3. 解析輸入 → Engine */
   const isSimple = currentMode === 'simple';
   const input = {
     hGF: parseFloat($('hGF').value),
@@ -976,7 +985,7 @@ function predict(skipScroll) {
 
   const R = Engine.compute(input);
 
-  /* 4. 渲染：模式狀態列 */
+  /* 模式狀態列 */
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `
       <div class="mode-status-row">
@@ -989,7 +998,7 @@ function predict(skipScroll) {
     $('modeStatus').innerHTML = `<span class="mode-badge pure">ℹ️ 純數據模式 (主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)})</span>`;
   }
 
-  /* 5. 比分卡片 */
+  /* 比分卡片 */
   const labels = ['首選比分','次選比分','三選比分','四選比分'];
   const getStar = s => {
     if (s.p >= STAR_GOLD)   return `<div class="star gold">★</div>`;
@@ -1013,7 +1022,7 @@ function predict(skipScroll) {
     </div>
   `).join('');
 
-  /* 6. 雙選球隊入球數 */
+  /* 雙選球隊入球數 */
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(R.hGoalProbs);
   const top2A = getTop2(R.aGoalProbs);
@@ -1033,7 +1042,7 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 7. 大細 + BTTS 卡片 */
+  /* 大細 + BTTS */
   const renderOU = ou => {
     if (ou.fuzzy) return { text: '模糊', cls: 'fuzzy', sub: '' };
     return {
@@ -1072,7 +1081,7 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 8. 右側生效標籤 */
+  /* 右側生效標籤 */
   if (R.hasOdds) {
     const box = $('activeTagsBox');
     if (box) {
@@ -1088,13 +1097,13 @@ function predict(skipScroll) {
     }
   }
 
-  /* 9. λ 資訊 */
+  /* λ 資訊 */
   $('lam').innerHTML = `
     <div>最終主期望入球 <b>${R.final_lH.toFixed(2)}</b></div>
     <div>最終客期望入球 <b>${R.final_lA.toFixed(2)}</b></div>
   `;
 
-  /* 10. 賽果機率 + 動態箭頭 */
+  /* 賽果機率 + 動態箭頭 */
   const prob = R.prob;
   let predName = '和局';
   if (prob.h > 50) predName = '主勝';
@@ -1125,7 +1134,7 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 11. Top 10 比分表 */
+  /* Top 10 比分表 */
   const filteredList = R.list.filter(s => s.p >= 0.01).slice(0, 10);
   $('topList').innerHTML = `
     <table aria-label="完整比分機率分佈">
@@ -1148,7 +1157,7 @@ function predict(skipScroll) {
     </table>
   `;
 
-  /* 12. 能力值 */
+  /* 能力值 */
   if (R.showRating) {
     const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
     if (R.oddH < R.oddA) {
@@ -1193,7 +1202,6 @@ function predict(skipScroll) {
     $('btnSave3').style.display = 'none';
   }
 
-  /* 13. 顯示 */
   $('result').classList.add('show');
   if (!skipScroll) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
