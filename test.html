@@ -41,12 +41,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px;display:flex;align-items:ce
 .seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
 .seg button:active{transform:none}
 
-.rho-row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)}
-.rho-row input[type=range]{flex:1;-webkit-appearance:none;height:6px;background:#151515;border-radius:3px;outline:none;border:1px solid var(--line)}
-.rho-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#3ddc97,#4da3ff);cursor:pointer;border:2px solid #06231a}
-.rho-row input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#3ddc97,#4da3ff);cursor:pointer;border:2px solid #06231a}
-.rho-val{font-family:monospace;font-weight:700;color:var(--txt);min-width:48px;text-align:right}
-
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
 .team{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -85,6 +79,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .action-buttons{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .action-buttons button{flex:1;min-width:110px;font-size:14px;padding:12px;color:#fff;border:none}
 .btn-return{background:transparent !important;color:var(--muted) !important;border:1px solid var(--line) !important}
+.btn-save-0{background:linear-gradient(135deg,#a78bfa,#7c3aed) !important;color:#fff !important}
 .btn-save-1{background:linear-gradient(135deg,#3ddc97,#4da3ff) !important;color:#06231a !important}
 .btn-save-2{background:linear-gradient(135deg,#ffb347,#ff6b6b) !important;color:#2a1200 !important}
 .btn-save-3{background:linear-gradient(135deg,#4da3ff,#a78bfa) !important;color:#fff !important}
@@ -453,8 +448,8 @@ svg { width: 140px; height: 140px; }
 .bt-row .r-value { font-size: 11px; font-weight: 700; }
 .bt-row select {
   background: #151515; color: var(--txt); border: 1px solid var(--line);
-  border-radius: 6px; padding: 4px 6px; font-size: 12px; font-weight: 600;
-  -webkit-appearance: none; cursor: pointer; font-size: 14px !important;
+  border-radius: 6px; padding: 4px 6px; font-size: 14px; font-weight: 600;
+  -webkit-appearance: none; cursor: pointer;
 }
 .bt-row .r-brier { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .bt-row .r-brier.good { color: var(--accent); }
@@ -476,7 +471,7 @@ svg { width: 140px; height: 140px; }
   <h1>專屬預測器 <span class="version-tag">v2 · 信心×價值×回測</span>
     <button class="bt-top-btn" onclick="openBacktest()">📊 回測中心</button>
   </h1>
-  <p class="sub">核心改動：拆分「信心 / 價值」、指標正交化、機率加權一致性、資訊完整度乘數、ρ 可調、MaxG=15。首次預測自動存入本機回測庫。</p>
+  <p class="sub">核心改動：拆分「信心 / 價值」、指標正交化、機率加權一致性、資訊完整度乘數。已移除 Dixon-Coles 修正（純泊松）。首次預測自動存入本機回測庫。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -535,11 +530,6 @@ svg { width: 140px; height: 140px; }
       <input type="text" inputmode="decimal" class="num-input" id="oddD" aria-label="和局賠率">
       <input type="text" inputmode="decimal" class="num-input" id="oddA" aria-label="客勝賠率">
     </div>
-    <div class="rho-row">
-      <span>ρ (Dixon-Coles)</span>
-      <input type="range" id="rho" min="-0.30" max="0.00" step="0.01" value="-0.13" oninput="updateRho()">
-      <span class="rho-val" id="rhoVal">-0.13</span>
-    </div>
   </div>
 
   <div class="actions">
@@ -552,16 +542,21 @@ svg { width: 140px; height: 140px; }
       <button class="btn-return" onclick="backToInput()">⬅️ 返回</button>
     </div>
     <div class="action-buttons">
+      <button class="btn-save-0" id="btnSave0" onclick="savePart0()">📸 保存評估</button>
       <button class="btn-save-1" id="btnSave1" onclick="savePart1()">📸 保存預測</button>
       <button class="btn-save-2" id="btnSave2" onclick="savePart2()">📸 保存分佈</button>
       <button class="btn-save-3" id="btnSave3" onclick="savePart3()">📸 保存分析</button>
     </div>
 
-    <div id="capture1" class="capture-block">
+    <!-- ★ 新增：獨立評估區 -->
+    <div id="capture0" class="capture-block">
       <div id="modeStatus"></div>
       <div id="confBox"></div>
       <div id="valueBox"></div>
       <div id="playBox"></div>
+    </div>
+
+    <div id="capture1" class="capture-block">
       <div class="scores" id="scores"></div>
 
       <div class="extra-box">
@@ -649,17 +644,16 @@ svg { width: 140px; height: 140px; }
 
 <script>
 /* ============================================================
- *  v2 常數與配置
+ *  常數與配置（已移除 ρ / Dixon-Coles）
  * ============================================================ */
 const $ = id => document.getElementById(id);
-const MAXG = 15;            // ★ 從 10 提升到 15，降低截斷偏差
+const MAXG = 15;
 const OU_THRESHOLD = 0.70;
 const BTTS_HIGH    = 0.70;
 const BTTS_LOW     = 0.30;
 const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
-let RHO = -0.13;            // 可調
 
 const FILTER = {
   lamGap:   0.6,
@@ -683,7 +677,6 @@ const clampNum = (v, min, max) => isFinite(v) ? clamp(v, min, max) : NaN;
 const pct = p => (p * 100).toFixed(1) + '%';
 const pctNum = p => (p * 100).toFixed(1);
 
-/* ★ 單調 S 型映射：x0 處得 50 分 */
 function sigmoidRise(x, x0, k) {
   return 100 / (1 + Math.exp(-k * (x - x0)));
 }
@@ -696,15 +689,6 @@ function poissonRow(l, maxG) {
   arr[0] = Math.exp(-l);
   for (let k = 1; k <= maxG; k++) arr[k] = arr[k - 1] * l / k;
   return arr;
-}
-
-function dcTau(x, y, lH, lA, rho) {
-  let t = 1;
-  if (x === 0 && y === 0) t = 1 - lH * lA * rho;
-  else if (x === 0 && y === 1) t = 1 + lH * rho;
-  else if (x === 1 && y === 0) t = 1 + lA * rho;
-  else if (x === 1 && y === 1) t = 1 - rho;
-  return Math.max(t, 0.01);
 }
 
 function normalizeTo100(a, b, c) {
@@ -751,7 +735,7 @@ const OU_OPTS_TEAM  = { minBig: 1.5, maxBig: 3.5, minSmall: 0.5, maxSmall: 2.5 }
 const OU_OPTS_TOTAL = { minBig: 1.5, maxBig: 4.5, minSmall: 0.5, maxSmall: 3.5 };
 
 /* ============================================================
- *  Engine（計算機率分佈）
+ *  Engine（純泊松）
  * ============================================================ */
 const Engine = {
   compute(p) {
@@ -801,13 +785,13 @@ const Engine = {
     const pH = poissonRow(lH, MAXG);
     const pA = poissonRow(lA, MAXG);
 
+    /* 純泊松乘積（無 DC 修正） */
     const m = [];
     let finalTotal = 0;
     for (let i = 0; i <= MAXG; i++) {
       m[i] = [];
       for (let j = 0; j <= MAXG; j++) {
-        const tau = dcTau(i, j, lH, lA, RHO);
-        const q = pH[i] * pA[j] * tau;
+        const q = pH[i] * pA[j];
         m[i][j] = q;
         finalTotal += q;
       }
@@ -886,41 +870,34 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★★ 信心與價值雙評分（v2 核心改動）
+ *  信心與價值雙評分
  * ============================================================ */
 function calcScores(R) {
   const P1  = R.topScores[0] ? R.topScores[0].p : 0;
   const P2  = R.topScores[1] ? R.topScores[1].p : 0;
   const P12 = P1 + P2;
 
-  /* (1) 有效比分數 N_eff = 1 / Σp²（越低越集中） */
   let sumP2 = 0;
   for (const s of R.list) sumP2 += s.p * s.p;
   const N_eff = 1 / Math.max(sumP2, 1e-9);
 
-  /* (2) 方向強度 |ln(P_home / P_away)| */
   const pRawH = Math.max(R.homeWin, 1e-6);
   const pRawA = Math.max(R.awayWin, 1e-6);
   const dirStrength = Math.abs(Math.log(pRawH / pRawA));
 
-  /* (3) 總進球明確度：tOU 通過門檻時才計分 */
   const tOU_clear = R.tOU.fuzzy ? 0 : clamp((R.tOU.prob - OU_THRESHOLD) / (1 - OU_THRESHOLD), 0, 1);
-  /* (4) BTTS 明確度：|BTTS-0.5|×2 */
   const btts_clear = clamp(Math.abs(R.btts - 0.5) * 2, 0, 1);
 
-  /* 各指標 0–100（用 S 型避免硬截斷） */
-  const sNeff  = sigmoidFall(N_eff, 6.0, 0.35);        // N_eff 小 = 集中 = 高分
+  const sNeff  = sigmoidFall(N_eff, 6.0, 0.35);
   const sDir   = sigmoidRise(dirStrength, 0.9, 1.5);
   const sP1    = sigmoidRise(P1, 0.12, 22);
   const sP12   = sigmoidRise(P12, 0.22, 16);
   const sOU    = tOU_clear * 100;
   const sBTTS  = btts_clear * 100;
 
-  /* 加權（正交化後避免共線重複計分） */
   const baseConfidence =
     0.20 * sNeff + 0.25 * sDir + 0.16 * sP1 + 0.12 * sP12 + 0.10 * sOU + 0.17 * sBTTS;
 
-  /* (5) 一致性：機率加權，非二元硬判定 */
   let consistencyAdj = 0;
   if (!R.tOU.fuzzy) {
     let consistent = 0, inconsistent = 0;
@@ -934,7 +911,6 @@ function calcScores(R) {
     consistencyAdj = clamp((consistent - inconsistent) * 8, -8, 8);
   }
 
-  /* (6) 資訊完整度乘數 */
   let infoFactor = 0.85;
   if (R.hasOdds)   infoFactor += 0.10;
   if (R.hasStatus) infoFactor += 0.03;
@@ -943,7 +919,6 @@ function calcScores(R) {
 
   const confScore = clamp((baseConfidence + consistencyAdj) * infoFactor, 0, 100);
 
-  /* 分級與星級（由分數推導，不再獨立） */
   let grade, color, confLabel;
   if (confScore >= 80)      { grade = 'S'; color = '#FFD700'; confLabel = '頂級信心'; }
   else if (confScore >= 68) { grade = 'A'; color = '#4ade80'; confLabel = '高信心'; }
@@ -961,9 +936,7 @@ function calcScores(R) {
   else if (confScore >= 20) stars = 1;
   else stars = 0;
 
-  /* ============================================================
-   *  ★★ 價值分（獨立於信心）：模型機率 - 去水隱含機率
-   * ============================================================ */
+  /* 價值分 */
   let valueScore = null, maxEdge = null, bestOutcome = null, edges = null, valueGrade = null;
   if (R.hasOdds) {
     const invH = 1 / R.oddH, invD = 1 / R.oddD, invA = 1 / R.oddA;
@@ -980,7 +953,7 @@ function calcScores(R) {
     else if (maxEdge === eD) bestOutcome = 'D';
     else bestOutcome = 'A';
 
-    valueScore = sigmoidRise(maxEdge, 0, 25);   // 0 edge = 50
+    valueScore = sigmoidRise(maxEdge, 0, 25);
 
     if (maxEdge >= 0.10)      valueGrade = '極高價值';
     else if (maxEdge >= 0.04) valueGrade = '有價值';
@@ -989,9 +962,6 @@ function calcScores(R) {
     else                      valueGrade = '無價值';
   }
 
-  /* ============================================================
-   *  可玩性篩選
-   * ============================================================ */
   const lamGap   = Math.abs(R.lH - R.lA);
   const lamRatio = Math.max(R.lH, R.lA) / Math.max(Math.min(R.lH, R.lA), 0.1);
   const lamSum   = R.lH + R.lA;
@@ -1169,12 +1139,6 @@ function renderPlayability(R, CF) {
 /* ============================================================
  *  模式切換
  * ============================================================ */
-function updateRho() {
-  RHO = parseFloat($('rho').value);
-  $('rhoVal').textContent = RHO.toFixed(2);
-  if ($('result').classList.contains('show')) predict(true, true);
-}
-
 function setMode(mode) {
   currentMode = mode;
   const isSimple = mode === 'simple';
@@ -1284,6 +1248,7 @@ function captureElement(targetId, btnElement) {
   }, 120);
 }
 
+function savePart0() { captureElement('capture0', $('btnSave0')); }
 function savePart1() { captureElement('capture1', $('btnSave1')); }
 function savePart2() { captureElement('capture2', $('btnSave2')); }
 function savePart3() { captureElement('capture3', $('btnSave3')); }
@@ -1427,7 +1392,7 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus) {
 }
 
 /* ============================================================
- *  ★★ 主流程
+ *  主流程
  * ============================================================ */
 function predict(skipScroll, skipRecord) {
   ['hGF','hGA','aGF','aGA','hStatus','aStatus','hRank','aRank','oddH','oddD','oddA'].forEach(id => {
@@ -1455,7 +1420,6 @@ function predict(skipScroll, skipRecord) {
 
   const isSimple = currentMode === 'simple';
 
-  /* ★ 排名用 parseFloat + round，避免 "1.5" → 1 */
   const parseRank = id => {
     if (isSimple) return NaN;
     const el = $(id);
@@ -1698,7 +1662,7 @@ function predict(skipScroll, skipRecord) {
     $('btnSave3').style.display = 'none';
   }
 
-  /* ★★ 自動記錄到回測庫 */
+  /* 自動記錄到回測庫 */
   if (!skipRecord) {
     try {
       const rec = {
@@ -1727,7 +1691,7 @@ function predict(skipScroll, skipRecord) {
 }
 
 /* ============================================================
- *  ★★ 回測系統
+ *  回測系統
  * ============================================================ */
 function loadHistory() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); }
@@ -1786,9 +1750,7 @@ function predictedOutcome(rec) {
 function renderBacktest() {
   const h = loadHistory();
   const settled = h.filter(r => r.result);
-  const outcomeLabel = { H: '主', D: '和', A: '客' };
 
-  /* 統計 */
   const statsBox = $('btStats');
   const nTotal = h.length, nSettled = settled.length;
   const brierList = settled.map(brierOf).filter(x => x !== null);
@@ -1809,7 +1771,6 @@ function renderBacktest() {
     <div class="bt-stat"><div class="st-label">價值側命中</div><div class="st-value">${valueHitRate === null ? '—' : (valueHitRate * 100).toFixed(1) + '%'}</div><div class="st-sub">${valueHits} / ${valueSettled.length}</div></div>
   `;
 
-  /* 分層 */
   const gradesBox = $('btGrades');
   const gradeOrder = ['S','A','B','C','D','E'];
   const gradeColors = { S: '#FFD700', A: '#4ade80', B: '#4da3ff', C: '#ffb347', D: '#ff8c8c', E: '#ff4d4d' };
@@ -1829,7 +1790,6 @@ function renderBacktest() {
   }).join('');
   gradesBox.innerHTML = gradeChips || '<span style="color:var(--muted);font-size:12px;padding:0 20px;">暫無已結算記錄</span>';
 
-  /* 清單 */
   const listBox = $('btList');
   if (h.length === 0) {
     listBox.innerHTML = '<div class="bt-empty">尚無記錄。做一次預測後會自動存入本機。</div>';
@@ -1872,9 +1832,6 @@ function closeBacktest() {
   $('backtestModal').classList.remove('show');
   document.body.style.overflow = '';
 }
-
-/* 初始渲染 */
-updateRho();
 </script>
 </body>
 </html>
