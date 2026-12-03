@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 · 分位校準版</title>
+<title>專屬預測器 · 雙選特化版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -132,10 +132,6 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 .conf-stars { font-size: 13px; letter-spacing: 1px; }
 .conf-metrics { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: flex-end; font-size: 11px; color: var(--muted); }
 .conf-metrics b { color: var(--txt); font-weight: 700; }
-.conf-adj { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; margin-top: 4px; margin-left: 4px;}
-.conf-adj.good { background: rgba(74,222,128,.15); color: #4ade80; border: 1px solid rgba(74,222,128,.4); }
-.conf-adj.bad  { background: rgba(255,107,107,.15); color: #ff6b6b; border: 1px solid rgba(255,107,107,.4); }
-.conf-adj.none { background: rgba(143,163,196,.10); color: var(--muted); border: 1px solid var(--line); }
 
 @media(max-width:520px){
   .confidence-card { flex-wrap: wrap; gap: 10px; }
@@ -378,8 +374,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">分位校準版</span></h1>
-  <p class="sub">零手調權重。以「理論分布窮舉」自動校準，用 λ 桶內 P12 分位排序，三項否決只降不升。等級：S=前10% / A=前25% / B=前50% / C=前75% / D=前90% / E=其餘。</p>
+  <h1>專屬預測器 <span class="version-tag">雙選特化版</span></h1>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。拔除首選突出懲罰，以「前二名命中機率（P12）」的分位數作為絕對核心，結合分佈集中度與 λ 正常性進行防坑檢查。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -462,12 +458,12 @@ svg { width: 140px; height: 140px; }
       <div id="playBox"></div>
       <div class="grade-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);">
         <span style="font-size:10px;color:var(--muted);letter-spacing:.5px;align-self:center;margin-right:2px;">分位門檻</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S ≥90%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A ≥75%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B ≥50%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C ≥25%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D ≥10%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E &lt;10%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S: 前10%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A: 前25%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B: 前50%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C: 前75%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D: 前90%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E: 後10%</span>
       </div>
     </div>
 
@@ -810,20 +806,18 @@ function buildCalibration() {
 
       const sum = lh + la;
       const key = (Math.floor(sum / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
-      if (!buckets[key]) buckets[key] = { p12: [], ratio: [], neff: [] };
+      if (!buckets[key]) buckets[key] = { p12: [], neff: [] };
       buckets[key].p12.push(p12);
-      buckets[key].ratio.push(secondP > 1e-12 ? maxP / secondP : 100);
       buckets[key].neff.push(neff);
     }
   }
 
   const result = {};
   for (const key in buckets) {
-    const { p12, ratio, neff } = buckets[key];
+    const { p12, neff } = buckets[key];
     result[key] = {
       key,
       p12Sorted: p12.sort((a, b) => a - b),
-      ratioMedian: quantile(ratio.sort((a, b) => a - b), 0.5),
       neffP75: quantile(neff.sort((a, b) => a - b), 0.75),
       count: p12.length
     };
@@ -870,7 +864,7 @@ function gradeFromRank(rankPct) {
 }
 
 /* ============================================================
- *  ★ 評分：分位排序 + 三項否決
+ *  ★ 雙選特化評分：分位排序 + 兩項否決
  * ============================================================ */
 function calcScores(R) {
   const P1 = R.topScores[0] ? R.topScores[0].p : 0;
@@ -889,37 +883,24 @@ function calcScores(R) {
   const vetoes = [];
   const hints = [];
 
-  // Veto 1: 首選突出（P1/P2 ≥ 桶內中位數）
-  const ratio = P2 > 1e-9 ? P1 / P2 : 100;
-  const v1Pass = !bucket || ratio >= bucket.ratioMedian;
+  // Veto 1: 分佈集中（Neff ≤ 桶內 75 分位）
+  const v1Pass = !bucket || neff <= bucket.neffP75;
   if (!v1Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
-    name: '首選突出',
+    name: '分佈集中',
     pass: v1Pass,
-    value: ratio,
-    threshold: bucket ? bucket.ratioMedian : null,
-    cmp: '>=',
-    fmt: 'x'
-  });
-
-  // Veto 2: 分布集中（Neff ≤ 桶內 75 分位）
-  const v2Pass = !bucket || neff <= bucket.neffP75;
-  if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
-  vetoes.push({
-    name: '分布集中',
-    pass: v2Pass,
     value: neff,
     threshold: bucket ? bucket.neffP75 : null,
     cmp: '<=',
     fmt: 'n'
   });
 
-  // Veto 3: λ 正常（1.5 ≤ λ和 ≤ 4.5）
-  const v3Pass = sumLambda >= 1.5 && sumLambda <= 4.5;
-  if (!v3Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
+  // Veto 2: λ 正常（1.5 ≤ λ和 ≤ 4.5）
+  const v2Pass = sumLambda >= 1.5 && sumLambda <= 4.5;
+  if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
     name: 'λ 正常',
-    pass: v3Pass,
+    pass: v2Pass,
     value: sumLambda,
     threshold: null,
     cmp: 'range',
@@ -949,7 +930,7 @@ function calcScores(R) {
     grade: GRADES[gradeIdx],
     gradeColor: GRADE_COLORS[gradeIdx],
     gradeLabel: GRADE_LABELS[gradeIdx],
-    P1, P2, P12, neff, ratio, sumLambda,
+    P1, P2, P12, neff, sumLambda,
     vetoes, hints, passCount,
     marketDiff, marketPass, dataComplete,
     bucketKey: bucket ? bucket.key : null
@@ -973,9 +954,9 @@ function renderConfidence(R, CF) {
       <div class="conf-mid">
         <div class="conf-stars" style="color:${CF.gradeColor};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
         <div class="conf-metrics">
-          <span>首選命中 <b>${(CF.P1 * 100).toFixed(1)}%</b></span>
           <span>前二命中 <b>${(CF.P12 * 100).toFixed(1)}%</b></span>
           <span>有效比分 <b>${CF.neff.toFixed(1)}</b></span>
+          <span>λ 和 <b>${CF.sumLambda.toFixed(2)}</b></span>
         </div>
       </div>
     </div>
@@ -1033,7 +1014,7 @@ function renderPlayability(R, CF) {
   } else {
     verdict = '<span class="play-verdict no">✗ 建議觀望</span>';
     if (CF.rankPct < 0.50) {
-      hint = `<div class="play-hint">⚠️ 命中分位低於同類比賽中位數（<b>${(CF.rankPct * 100).toFixed(1)}%</b>），<b>建議跳過</b>。</div>`;
+      hint = `<div class="play-hint">⚠️ 前二名命中分位低於同類比賽中位數（<b>${(CF.rankPct * 100).toFixed(1)}%</b>），<b>建議跳過</b>。</div>`;
     } else {
       hint = `<div class="play-hint">⚠️ 未通過部分穩定性檢查，<b>建議小注或跳過</b>。</div>`;
     }
