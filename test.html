@@ -804,7 +804,8 @@ const Engine = {
                  && isFinite(oddA) && oddA >= 1;
     const partialOdds = hasAnyOdd && !hasOdds;
 
-    const showRating = !isSimple && hasStatus && hasOdds;
+    /* 修改：只要不是簡易模式，就顯示能力值（狀態與排名僅供 UI 顯示） */
+    const showRating = !isSimple;
 
     const baseLH = clamp((p.hGF + p.aGA) / 2, 0.05, 6);
     const baseLA = clamp((p.aGF + p.hGA) / 2, 0.05, 6);
@@ -950,10 +951,9 @@ function calcScores(R) {
     consistencyAdj = clamp((consistent - inconsistent) * 8, -8, 8);
   }
 
+  /* 修改：資訊完整度乘數只受「是否有賠率」影響，狀態與排名不再影響評分 */
   let infoFactor = 0.85;
-  if (R.hasOdds)   infoFactor += 0.10;
-  if (R.hasStatus) infoFactor += 0.03;
-  if (R.hasRank)   infoFactor += 0.02;
+  if (R.hasOdds) infoFactor += 0.15;
   infoFactor = Math.min(infoFactor, 1.0);
 
   const confScore = clamp((baseConfidence + consistencyAdj) * infoFactor, 0, 100);
@@ -1357,7 +1357,7 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(poly);
 }
 
-function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus) {
+function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRank, hasOdds) {
   const attPct = clamp((gf / 3) * 100, 0, 100);
   const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
   const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 0;
@@ -1378,18 +1378,18 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus) {
   $(prefix + 'DefDisplay').style.color = defData.color;
   $(prefix + 'StatDisplay').innerText = hasStatus ? `${statData.grade} (${statPct.toFixed(1)})` : '--';
   $(prefix + 'StatDisplay').style.color = hasStatus ? statData.color : '#666';
-  $(prefix + 'OddsDisplay').innerText = `${oddsData.grade} (${oddsPct.toFixed(1)})`;
-  $(prefix + 'OddsDisplay').style.color = oddsData.color;
+  $(prefix + 'OddsDisplay').innerText = hasOdds ? `${oddsData.grade} (${oddsPct.toFixed(1)})` : '--';
+  $(prefix + 'OddsDisplay').style.color = hasOdds ? oddsData.color : '#666';
 
   $(prefix + 'RankRow').style.display = 'flex';
   $(prefix + 'RankBar').style.width = Math.max(rankPct, 1) + '%';
   const rankData = getGradeByPercent(rankPct);
-  $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPct.toFixed(1)})`;
-  $(prefix + 'RankDisplay').style.color = rankData.color;
+  $(prefix + 'RankDisplay').innerText = hasRank ? `${rankData.grade} (${rankPct.toFixed(1)})` : '--';
+  $(prefix + 'RankDisplay').style.color = hasRank ? rankData.color : '#666';
 
-  const radarData = [attPct, defPct, statPct, oddsPct, rankPct];
+  const radarData = [attPct, defPct, hasStatus ? statPct : 0, hasOdds ? oddsPct : 0, hasRank ? rankPct : 0];
   const labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
-  const overallPct = (attPct + defPct + statPct + oddsPct + rankPct) / 5;
+  const overallPct = hasStatus && hasOdds && hasRank ? (attPct + defPct + statPct + oddsPct + rankPct) / 5 : (attPct + defPct) / 2;
 
   const ovData = getGradeByPercent(overallPct);
   const ovEl = $(prefix + 'Overall');
@@ -1635,16 +1635,21 @@ function predict(skipScroll, skipRecord) {
 
   if (R.showRating) {
     const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
-    if (R.oddH < R.oddA) {
-      hOddsBadge.style.display = 'inline-block';
-      hOddsBadge.innerText = "上盤"; hOddsBadge.style.color = "#bbf7d0"; hOddsBadge.style.backgroundColor = "#15803d";
-      aOddsBadge.style.display = 'inline-block';
-      aOddsBadge.innerText = "下盤"; aOddsBadge.style.color = "#ccc"; aOddsBadge.style.backgroundColor = "#333";
-    } else if (R.oddH > R.oddA) {
-      hOddsBadge.style.display = 'inline-block';
-      hOddsBadge.innerText = "下盤"; hOddsBadge.style.color = "#ccc"; hOddsBadge.style.backgroundColor = "#333";
-      aOddsBadge.style.display = 'inline-block';
-      aOddsBadge.innerText = "上盤"; aOddsBadge.style.color = "#bbf7d0"; aOddsBadge.style.backgroundColor = "#15803d";
+    if (R.hasOdds) {
+      if (R.oddH < R.oddA) {
+        hOddsBadge.style.display = 'inline-block';
+        hOddsBadge.innerText = "上盤"; hOddsBadge.style.color = "#bbf7d0"; hOddsBadge.style.backgroundColor = "#15803d";
+        aOddsBadge.style.display = 'inline-block';
+        aOddsBadge.innerText = "下盤"; aOddsBadge.style.color = "#ccc"; aOddsBadge.style.backgroundColor = "#333";
+      } else if (R.oddH > R.oddA) {
+        hOddsBadge.style.display = 'inline-block';
+        hOddsBadge.innerText = "下盤"; hOddsBadge.style.color = "#ccc"; hOddsBadge.style.backgroundColor = "#333";
+        aOddsBadge.style.display = 'inline-block';
+        aOddsBadge.innerText = "上盤"; aOddsBadge.style.color = "#bbf7d0"; aOddsBadge.style.backgroundColor = "#15803d";
+      } else {
+        hOddsBadge.style.display = 'none';
+        aOddsBadge.style.display = 'none';
+      }
     } else {
       hOddsBadge.style.display = 'none';
       aOddsBadge.style.display = 'none';
@@ -1674,8 +1679,8 @@ function predict(skipScroll, skipRecord) {
       aRankBadge.style.display = 'none';
     }
 
-    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus);
-    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus);
+    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
+    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
 
     $('capture3').style.display = 'block';
     $('btnSave3').style.display = '';
