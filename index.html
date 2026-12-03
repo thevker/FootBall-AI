@@ -249,8 +249,8 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; pointer-events: none;
 }
+.result-marker .pred { font-size: 11px; font-weight: 800; color: var(--accent); margin: 0 0 2px; white-space: nowrap; }
 .result-marker .arrow { font-size: 18px; line-height: 1; color: var(--accent); text-shadow: 0 0 6px rgba(61,220,151,.8); }
-.result-marker .pred { font-size: 11px; font-weight: 800; color: var(--accent); margin-top: 2px; white-space: nowrap; }
 .result-legend { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
 .result-legend span b { color: var(--txt); }
 
@@ -335,7 +335,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器</h1>
-  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ；攻防能力值只由場均得失決定，不受賠率影響。狀態、排名、賠率三者全部填寫才顯示能力值與雷達圖。大細只枚舉常見盤口（球隊：0.5/1.5/2.5 細、1.5/2.5/3.5 大；總入球：0.5/1.5/2.5/3.5 細、1.5/2.5/3.5/4.5 大），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
+  <p class="sub">場均得失為必填；賠率、狀態、排名皆為選填。有賠率則自動放大 λ；攻防能力值只由場均得失決定，不受賠率影響。狀態與賠率填寫後即顯示能力值與雷達圖；排名為選填，未填時排名雙方各以 50% 計（不顯示名次）。大細只枚舉常見盤口（球隊：0.5/1.5/2.5 細、1.5/2.5/3.5 大；總入球：0.5/1.5/2.5/3.5 細、1.5/2.5/3.5/4.5 大），選最激進且機率 ≥ 70% 的結果。BTTS 以 30%/70% 雙門檻判定。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -583,7 +583,8 @@ const Engine = {
                  && isFinite(oddA) && oddA >= 1;
     const partialOdds = hasAnyOdd && !hasOdds;
 
-    const showRating = !isSimple && hasStatus && hasRank && hasOdds;
+    /* 只要「狀態 + 賠率」齊全就顯示能力值；排名為選填 */
+    const showRating = !isSimple && hasStatus && hasOdds;
 
     const baseLH = clamp((p.hGF + p.aGA) / 2, 0.05, 6);
     const baseLA = clamp((p.aGF + p.hGA) / 2, 0.05, 6);
@@ -869,8 +870,8 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(poly);
 }
 
-/* ★ 攻防能力值只由場均得失決定，不再受賠率影響 */
-function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStatus) {
+/* ★ 攻防能力值只由場均得失決定；排名軸永遠顯示（無排名時兩隊皆 50%） */
+function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus) {
   const attPct = clamp((gf / 3) * 100, 0, 100);
   const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
   const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 0;
@@ -894,22 +895,16 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasRank, hasStat
   $(prefix + 'OddsDisplay').innerText = `${oddsData.grade} (${oddsPct.toFixed(1)})`;
   $(prefix + 'OddsDisplay').style.color = oddsData.color;
 
-  let radarData, labels, overallPct;
-  if (hasRank) {
-    $(prefix + 'RankRow').style.display = 'flex';
-    $(prefix + 'RankBar').style.width = Math.max(rankPct, 1) + '%';
-    const rankData = getGradeByPercent(rankPct);
-    $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPct.toFixed(1)})`;
-    $(prefix + 'RankDisplay').style.color = rankData.color;
-    radarData = [attPct, defPct, statPct, oddsPct, rankPct];
-    labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
-    overallPct = (attPct + defPct + statPct + oddsPct + rankPct) / 5;
-  } else {
-    $(prefix + 'RankRow').style.display = 'none';
-    radarData = [attPct, defPct, statPct, oddsPct];
-    labels = ['ATK', 'DEF', 'STA', 'ODD'];
-    overallPct = (attPct + defPct + statPct + oddsPct) / 4;
-  }
+  /* 排名軸：永遠顯示，未填時雙方皆 50% */
+  $(prefix + 'RankRow').style.display = 'flex';
+  $(prefix + 'RankBar').style.width = Math.max(rankPct, 1) + '%';
+  const rankData = getGradeByPercent(rankPct);
+  $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPct.toFixed(1)})`;
+  $(prefix + 'RankDisplay').style.color = rankData.color;
+
+  const radarData = [attPct, defPct, statPct, oddsPct, rankPct];
+  const labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
+  const overallPct = (attPct + defPct + statPct + oddsPct + rankPct) / 5;
 
   const ovData = getGradeByPercent(overallPct);
   const ovEl = $(prefix + 'Overall');
@@ -1119,8 +1114,8 @@ function predict(skipScroll) {
   $('bars').innerHTML = `
     <div class="result-bar-wrap">
       <div class="result-marker" style="left:50%;">
-        <div class="arrow">▼</div>
         <div class="pred">預測：${predName}</div>
+        <div class="arrow">▼</div>
       </div>
       <div class="result-bar">
         <div class="result-seg home" style="width:${prob.h}%;"></div>
@@ -1176,25 +1171,33 @@ function predict(skipScroll) {
       aOddsBadge.style.display = 'none';
     }
 
+    /* 名次徽章：只有真的有填排名才顯示「第 x 名」 */
     const hRankBadge = $('hRankBadge'), aRankBadge = $('aRankBadge');
-    hRankBadge.style.display = 'inline-block';
-    hRankBadge.innerText = `第${R.hRank}名`;
-    hRankBadge.className = 'badge-r';
-    if (R.hRank === 1) hRankBadge.classList.add('rank-glow-gold');
-    else if (R.hRank === 2) hRankBadge.classList.add('rank-glow-silver');
-    else if (R.hRank === 3) hRankBadge.classList.add('rank-glow-bronze');
-    else { hRankBadge.style.color = '#ccc'; hRankBadge.style.backgroundColor = '#333'; }
+    if (R.hasRank) {
+      hRankBadge.style.display = 'inline-block';
+      hRankBadge.innerText = `第${R.hRank}名`;
+      hRankBadge.className = 'badge-r';
+      hRankBadge.style.color = ''; hRankBadge.style.backgroundColor = '';
+      if (R.hRank === 1) hRankBadge.classList.add('rank-glow-gold');
+      else if (R.hRank === 2) hRankBadge.classList.add('rank-glow-silver');
+      else if (R.hRank === 3) hRankBadge.classList.add('rank-glow-bronze');
+      else { hRankBadge.style.color = '#ccc'; hRankBadge.style.backgroundColor = '#333'; }
 
-    aRankBadge.style.display = 'inline-block';
-    aRankBadge.innerText = `第${R.aRank}名`;
-    aRankBadge.className = 'badge-r';
-    if (R.aRank === 1) aRankBadge.classList.add('rank-glow-gold');
-    else if (R.aRank === 2) aRankBadge.classList.add('rank-glow-silver');
-    else if (R.aRank === 3) aRankBadge.classList.add('rank-glow-bronze');
-    else { aRankBadge.style.color = '#ccc'; aRankBadge.style.backgroundColor = '#333'; }
+      aRankBadge.style.display = 'inline-block';
+      aRankBadge.innerText = `第${R.aRank}名`;
+      aRankBadge.className = 'badge-r';
+      aRankBadge.style.color = ''; aRankBadge.style.backgroundColor = '';
+      if (R.aRank === 1) aRankBadge.classList.add('rank-glow-gold');
+      else if (R.aRank === 2) aRankBadge.classList.add('rank-glow-silver');
+      else if (R.aRank === 3) aRankBadge.classList.add('rank-glow-bronze');
+      else { aRankBadge.style.color = '#ccc'; aRankBadge.style.backgroundColor = '#333'; }
+    } else {
+      hRankBadge.style.display = 'none';
+      aRankBadge.style.display = 'none';
+    }
 
-    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasRank, R.hasStatus);
-    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasRank, R.hasStatus);
+    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus);
+    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus);
 
     $('capture3').style.display = 'block';
     $('btnSave3').style.display = '';
