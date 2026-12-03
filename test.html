@@ -171,7 +171,7 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   .conf-mid, .val-mid { flex: 1 1 100%; align-items: flex-start; }
   .conf-metrics, .val-edges { justify-content: flex-start; }
   .val-hint { text-align: left; }
-  .conf-grade, .val-grade { font-size: 34px; min-width: 42px; }
+  .conf-grade, .val-grade { font-size: 32px; min-width: 46px; }
   .conf-score, .val-score { font-size: 20px; }
 }
 
@@ -214,6 +214,17 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .play-chip.neutral { color: var(--muted); }
 .play-hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
 .play-hint b { color: var(--warn); }
+
+/* ===== 等級門檻圖例 ===== */
+.grade-legend {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.grade-legend .lg-label { font-size: 10px; color: var(--muted); letter-spacing: .5px; margin-right: 2px; align-self: center; }
+.grade-legend .lg-chip {
+  font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px;
+  background: #1a1a1a; border: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
 
 /* 比分卡片 */
 .scores{ display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px; }
@@ -457,6 +468,8 @@ svg { width: 140px; height: 140px; }
 .bt-footer { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
 .bt-footer button { flex: 0 0 auto; padding: 10px 18px; font-size: 13px; border-radius: 10px; }
 .bt-empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+.bt-legend { padding: 0 20px 12px; font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.bt-legend span { font-weight: 700; }
 @media(max-width:620px){
   .bt-row { grid-template-columns: 1fr auto; grid-template-areas: "match match" "meta select"; }
   .bt-row .r-time { grid-area: none; }
@@ -471,7 +484,7 @@ svg { width: 140px; height: 140px; }
   <h1>專屬預測器 <span class="version-tag">v2 · 信心×價值×回測</span>
     <button class="bt-top-btn" onclick="openBacktest()">📊 回測中心</button>
   </h1>
-  <p class="sub">核心改動：拆分「信心 / 價值」、指標正交化、機率加權一致性、資訊完整度乘數。已移除 Dixon-Coles 修正（純泊松）。首次預測自動存入本機回測庫。</p>
+  <p class="sub">核心改動：拆分「信心 / 價值」、指標正交化、機率加權一致性、資訊完整度乘數。已移除 Dixon-Coles 修正（純泊松）。等級門檻：S≥70 / A≥60 / B≥50 / C≥40 / D≥30 / E&lt;30。首次預測自動存入本機回測庫。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -548,12 +561,20 @@ svg { width: 140px; height: 140px; }
       <button class="btn-save-3" id="btnSave3" onclick="savePart3()">📸 保存分析</button>
     </div>
 
-    <!-- ★ 新增：獨立評估區 -->
     <div id="capture0" class="capture-block">
       <div id="modeStatus"></div>
       <div id="confBox"></div>
       <div id="valueBox"></div>
       <div id="playBox"></div>
+      <div class="grade-legend">
+        <span class="lg-label">信心門檻</span>
+        <span class="lg-chip" style="color:#FFD700;">S ≥70</span>
+        <span class="lg-chip" style="color:#4ade80;">A ≥60</span>
+        <span class="lg-chip" style="color:#4da3ff;">B ≥50</span>
+        <span class="lg-chip" style="color:#ffb347;">C ≥40</span>
+        <span class="lg-chip" style="color:#ff8c8c;">D ≥30</span>
+        <span class="lg-chip" style="color:#ff4d4d;">E &lt;30</span>
+      </div>
     </div>
 
     <div id="capture1" class="capture-block">
@@ -627,6 +648,14 @@ svg { width: 140px; height: 140px; }
     <div id="btStats" class="bt-stats"></div>
     <div class="bt-section-title">分層命中率</div>
     <div id="btGrades" class="bt-grades"></div>
+    <div class="bt-legend">
+      <span style="color:#FFD700;">S ≥70</span>
+      <span style="color:#4ade80;">A ≥60</span>
+      <span style="color:#4da3ff;">B ≥50</span>
+      <span style="color:#ffb347;">C ≥40</span>
+      <span style="color:#ff8c8c;">D ≥30</span>
+      <span style="color:#ff4d4d;">E &lt;30</span>
+    </div>
     <div class="bt-section-title">歷史記錄（最近 50 筆）</div>
     <div id="btList" class="bt-list"></div>
     <div class="bt-footer">
@@ -644,7 +673,7 @@ svg { width: 140px; height: 140px; }
 
 <script>
 /* ============================================================
- *  常數與配置（已移除 ρ / Dixon-Coles）
+ *  常數與配置
  * ============================================================ */
 const $ = id => document.getElementById(id);
 const MAXG = 15;
@@ -662,6 +691,16 @@ const FILTER = {
   lamSumMax:3.8,
   perplexMax: 15
 };
+
+/* ★ 等級門檻（6 等級，分界點 30/40/50/60/70） */
+const GRADE_THRESHOLDS = [
+  { min: 70,         grade: 'S', color: '#FFD700', label: '頂級信心' },
+  { min: 60,         grade: 'A', color: '#4ade80', label: '高信心' },
+  { min: 50,         grade: 'B', color: '#4da3ff', label: '中等' },
+  { min: 40,         grade: 'C', color: '#ffb347', label: '偏低' },
+  { min: 30,         grade: 'D', color: '#ff8c8c', label: '低' },
+  { min: -Infinity,  grade: 'E', color: '#ff4d4d', label: '不建議' }
+];
 
 const STORE_KEY = 'predictor_history_v2';
 
@@ -785,7 +824,6 @@ const Engine = {
     const pH = poissonRow(lH, MAXG);
     const pA = poissonRow(lA, MAXG);
 
-    /* 純泊松乘積（無 DC 修正） */
     const m = [];
     let finalTotal = 0;
     for (let i = 0; i <= MAXG; i++) {
@@ -870,7 +908,7 @@ const Engine = {
 };
 
 /* ============================================================
- *  信心與價值雙評分
+ *  信心與價值雙評分（6 等級）
  * ============================================================ */
 function calcScores(R) {
   const P1  = R.topScores[0] ? R.topScores[0].p : 0;
@@ -919,22 +957,14 @@ function calcScores(R) {
 
   const confScore = clamp((baseConfidence + consistencyAdj) * infoFactor, 0, 100);
 
-  let grade, color, confLabel;
-  if (confScore >= 80)      { grade = 'S'; color = '#FFD700'; confLabel = '頂級信心'; }
-  else if (confScore >= 68) { grade = 'A'; color = '#4ade80'; confLabel = '高信心'; }
-  else if (confScore >= 56) { grade = 'B'; color = '#4da3ff'; confLabel = '中等'; }
-  else if (confScore >= 44) { grade = 'C'; color = '#ffb347'; confLabel = '偏低'; }
-  else if (confScore >= 32) { grade = 'D'; color = '#ff8c8c'; confLabel = '低'; }
-  else                      { grade = 'E'; color = '#ff4d4d'; confLabel = '不建議'; }
+  /* ★ 用統一門檻表查找等級（6 等級） */
+  const tier = GRADE_THRESHOLDS.find(t => confScore >= t.min);
+  const grade = tier.grade;
+  const color = tier.color;
+  const confLabel = tier.label;
 
-  let stars;
-  if (confScore >= 80) stars = 6;
-  else if (confScore >= 68) stars = 5;
-  else if (confScore >= 56) stars = 4;
-  else if (confScore >= 44) stars = 3;
-  else if (confScore >= 32) stars = 2;
-  else if (confScore >= 20) stars = 1;
-  else stars = 0;
+  /* 星級：S=6★ / A=5★ / B=4★ / C=3★ / D=2★ / E=1★ */
+  const stars = Math.max(1, 6 - GRADE_THRESHOLDS.indexOf(tier));
 
   /* 價值分 */
   let valueScore = null, maxEdge = null, bestOutcome = null, edges = null, valueGrade = null;
@@ -1447,7 +1477,6 @@ function predict(skipScroll, skipRecord) {
   const R = Engine.compute(input);
   const CF = calcScores(R);
 
-  /* 模式狀態列 */
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `<div class="mode-status-row"><span class="active-tags-wrap" id="activeTagsBox"></span></div>`;
   } else if (R.partialOdds) {
@@ -1460,7 +1489,6 @@ function predict(skipScroll, skipRecord) {
   renderValue(R, CF);
   renderPlayability(R, CF);
 
-  /* 比分卡片 */
   const labels = ['首選比分','次選比分'];
   const getStar = s => {
     if (s.p >= STAR_GOLD)   return `<div class="star gold">★</div>`;
@@ -1484,7 +1512,6 @@ function predict(skipScroll, skipRecord) {
     </div>
   `).join('');
 
-  /* 雙選球隊入球數 */
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(R.hGoalProbs);
   const top2A = getTop2(R.aGoalProbs);
@@ -1504,7 +1531,6 @@ function predict(skipScroll, skipRecord) {
     </div>
   `;
 
-  /* 大細 + BTTS */
   const renderOU = ou => {
     if (ou.fuzzy) return { text: '模糊', cls: 'fuzzy', sub: '' };
     return {
@@ -1543,7 +1569,6 @@ function predict(skipScroll, skipRecord) {
     </div>
   `;
 
-  /* 右側生效標籤 */
   if (R.hasOdds) {
     const box = $('activeTagsBox');
     if (box) {
@@ -1558,7 +1583,6 @@ function predict(skipScroll, skipRecord) {
     }
   }
 
-  /* λ 資訊 */
   const hAmp = R.hasOdds ? ` (x${R.hLambdaRatio.toFixed(2)})` : '';
   const aAmp = R.hasOdds ? ` (x${R.aLambdaRatio.toFixed(2)})` : '';
   $('lam').innerHTML = `
@@ -1566,7 +1590,6 @@ function predict(skipScroll, skipRecord) {
     <div>最終客期望入球 <b>${R.final_lA.toFixed(2)}</b>${aAmp}</div>
   `;
 
-  /* 賽果機率 */
   const prob = R.prob;
   let predName = '和局';
   if (prob.h > 50) predName = '主勝';
@@ -1591,7 +1614,6 @@ function predict(skipScroll, skipRecord) {
     </div>
   `;
 
-  /* Top 10 比分表 */
   const filteredList = R.list.filter(s => s.p >= 0.01).slice(0, 10);
   $('topList').innerHTML = `
     <table aria-label="完整比分機率分佈">
@@ -1610,7 +1632,6 @@ function predict(skipScroll, skipRecord) {
     </table>
   `;
 
-  /* 能力值 */
   if (R.showRating) {
     const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
     if (R.oddH < R.oddA) {
@@ -1662,7 +1683,6 @@ function predict(skipScroll, skipRecord) {
     $('btnSave3').style.display = 'none';
   }
 
-  /* 自動記錄到回測庫 */
   if (!skipRecord) {
     try {
       const rec = {
@@ -1747,6 +1767,12 @@ function predictedOutcome(rec) {
   return 'A';
 }
 
+/* 從 GRADE_THRESHOLDS 動態取得等級顏色 */
+function gradeColorOf(grade) {
+  const t = GRADE_THRESHOLDS.find(x => x.grade === grade);
+  return t ? t.color : '#888';
+}
+
 function renderBacktest() {
   const h = loadHistory();
   const settled = h.filter(r => r.result);
@@ -1772,8 +1798,8 @@ function renderBacktest() {
   `;
 
   const gradesBox = $('btGrades');
-  const gradeOrder = ['S','A','B','C','D','E'];
-  const gradeColors = { S: '#FFD700', A: '#4ade80', B: '#4da3ff', C: '#ffb347', D: '#ff8c8c', E: '#ff4d4d' };
+  /* 動態生成等級順序（從高到低） */
+  const gradeOrder = GRADE_THRESHOLDS.map(t => t.grade);
   const byGrade = {};
   for (const r of settled) {
     const g = r.grade;
@@ -1786,7 +1812,7 @@ function renderBacktest() {
     const d = byGrade[g];
     const hr = (d.hit / d.total * 100).toFixed(0);
     const br = (d.brierSum / d.total).toFixed(3);
-    return `<span class="bt-grade-chip"><b style="color:${gradeColors[g]}">${g}</b> ${d.hit}/${d.total} · ${hr}% · B=${br}</span>`;
+    return `<span class="bt-grade-chip"><b style="color:${gradeColorOf(g)}">${g}</b> ${d.hit}/${d.total} · ${hr}% · B=${br}</span>`;
   }).join('');
   gradesBox.innerHTML = gradeChips || '<span style="color:var(--muted);font-size:12px;padding:0 20px;">暫無已結算記錄</span>';
 
@@ -1799,7 +1825,7 @@ function renderBacktest() {
   listBox.innerHTML = recent.map(r => {
     const ts = new Date(r.ts);
     const timeStr = `${ts.getMonth()+1}/${ts.getDate()} ${String(ts.getHours()).padStart(2,'0')}:${String(ts.getMinutes()).padStart(2,'0')}`;
-    const confColor = { S: '#FFD700', A: '#4ade80', B: '#4da3ff', C: '#ffb347', D: '#ff8c8c', E: '#ff4d4d' }[r.grade] || '#888';
+    const confColor = gradeColorOf(r.grade);
     const valueStr = r.valueScore !== null
       ? `<span style="color:#a78bfa;">V ${r.valueScore.toFixed(0)}</span>`
       : '<span style="color:var(--muted);">—</span>';
