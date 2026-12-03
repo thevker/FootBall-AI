@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 · 終極融合版</title>
+<title>專屬預測器 · 分位校準版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -37,7 +37,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px;display:flex;align-items:ce
   -webkit-tap-highlight-color:transparent;transition:all .15s;white-space:nowrap;
 }
 .seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
-.seg button:active{transform:none}
 
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
@@ -47,7 +46,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px;display:flex;align-items:ce
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px}
 
 input { font-size: 16px !important; outline: none; transition: border-color 0.15s; -webkit-appearance: none; }
-
 .num-input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#151515;color:var(--txt);font-variant-numeric:tabular-nums}
 .num-input:focus{border-color:var(--accent2)}
 .num-input.invalid { border-color: var(--error); animation: shake 0.3s; }
@@ -68,7 +66,6 @@ input { font-size: 16px !important; outline: none; transition: border-color 0.15
 button{padding:14px;border:0;border-radius:14px;cursor:pointer;font-size:16px;font-weight:800;color:#06231a;background:linear-gradient(135deg,#3ddc97,#4da3ff);flex:1; -webkit-tap-highlight-color: transparent;}
 button:active{transform:translateY(1px)}
 button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:600;padding:14px 20px}
-button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba(77,163,255,.08)}
 
 #result{display:none;margin-top:26px}
 #result.show{display:block;animation:fade .3s ease}
@@ -125,7 +122,6 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
   border: 2px solid var(--line);
   border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
-  transition: border-color .3s, box-shadow .3s;
 }
 .conf-grade { font-size: 42px; font-weight: 900; line-height: 1; min-width: 52px; text-align: center; letter-spacing: -2px; }
 .conf-body { flex: 0 0 auto; }
@@ -147,38 +143,6 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
   .conf-metrics { justify-content: flex-start; }
   .conf-grade { font-size: 32px; min-width: 46px; }
   .conf-score { font-size: 20px; }
-}
-
-/* ===== 價值評分卡 ===== */
-.value-card {
-  display: flex; align-items: center; gap: 14px;
-  background: linear-gradient(135deg, #262233 0%, #1a1722 100%);
-  border: 2px solid var(--line);
-  border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
-}
-.value-card.high { border-color: rgba(167,139,250,.6); box-shadow: 0 0 20px -10px rgba(167,139,250,.8); }
-.value-card.negative { border-color: rgba(255,77,77,.4); }
-.val-grade { font-size: 42px; font-weight: 900; line-height: 1; min-width: 52px; text-align: center; letter-spacing: -2px; color: var(--value); }
-.value-card.negative .val-grade { color: #ff4d4d; }
-.val-body { flex: 0 0 auto; }
-.val-score { font-size: 24px; font-weight: 800; color: var(--txt); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.val-score small { font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 2px; }
-.val-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin-top: 3px; font-weight: 600; }
-.val-mid { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
-.val-edges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; font-size: 11px; }
-.val-edge { padding: 3px 8px; border-radius: 6px; background: #1a1a1a; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.val-edge.pos { color: #a78bfa; border-color: rgba(167,139,250,.5); background: rgba(167,139,250,.1); font-weight: 800; }
-.val-edge.neg { color: var(--muted); }
-.val-hint { font-size: 11px; color: var(--muted); text-align: right; }
-.val-hint b { color: var(--value); }
-
-@media(max-width:520px){
-  .value-card { flex-wrap: wrap; gap: 10px; }
-  .val-mid { flex: 1 1 100%; align-items: flex-start; }
-  .val-edges { justify-content: flex-start; }
-  .val-hint { text-align: left; }
-  .val-grade { font-size: 32px; min-width: 46px; }
-  .val-score { font-size: 20px; }
 }
 
 /* ===== 可玩性評估卡 ===== */
@@ -220,17 +184,6 @@ button.ghost:active{color:var(--txt);border-color:var(--accent2);background:rgba
 .play-chip.neutral { color: var(--muted); }
 .play-hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
 .play-hint b { color: var(--warn); }
-
-/* ===== 等級門檻圖例 ===== */
-.grade-legend {
-  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-.grade-legend .lg-label { font-size: 10px; color: var(--muted); letter-spacing: .5px; margin-right: 2px; align-self: center; }
-.grade-legend .lg-chip {
-  font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px;
-  background: #1a1a1a; border: 1px solid var(--line); font-variant-numeric: tabular-nums;
-}
 
 /* 比分卡片 */
 .scores{ display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px; }
@@ -425,8 +378,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">終極融合版</span></h1>
-  <p class="sub">融合防坑機制（期望值 λ、比分離散度）與可信度（市場共振、6 顆星硬性門檻）。等級：S≥70 / A≥60 / B≥50 / C≥40 / D≥30 / E&lt;30。</p>
+  <h1>專屬預測器 <span class="version-tag">分位校準版</span></h1>
+  <p class="sub">零手調權重。以「理論分布窮舉」自動校準，用 λ 桶內 P12 分位排序，三項否決只降不升。等級：S=前10% / A=前25% / B=前50% / C=前75% / D=前90% / E=其餘。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -479,7 +432,7 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則計算價值分與市場一致性</span></div>
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則計算 λ 校準與市場一致性提示</span></div>
     <div class="odds-inputs">
       <input type="text" inputmode="decimal" class="num-input" id="oddH" aria-label="主勝賠率">
       <input type="text" inputmode="decimal" class="num-input" id="oddD" aria-label="和局賠率">
@@ -506,32 +459,28 @@ svg { width: 140px; height: 140px; }
     <div id="capture0" class="capture-block">
       <div id="modeStatus"></div>
       <div id="confBox"></div>
-      <div id="valueBox"></div>
       <div id="playBox"></div>
-      <div class="grade-legend">
-        <span class="lg-label">信心門檻</span>
-        <span class="lg-chip" style="color:#FFD700;">S ≥70</span>
-        <span class="lg-chip" style="color:#4da3ff;">A ≥60</span>
-        <span class="lg-chip" style="color:#4ade80;">B ≥50</span>
-        <span class="lg-chip" style="color:#ffb347;">C ≥40</span>
-        <span class="lg-chip" style="color:#9ca3af;">D ≥30</span>
-        <span class="lg-chip" style="color:#ff4d4d;">E &lt;30</span>
+      <div class="grade-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);">
+        <span style="font-size:10px;color:var(--muted);letter-spacing:.5px;align-self:center;margin-right:2px;">分位門檻</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S ≥90%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A ≥75%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B ≥50%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C ≥25%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D ≥10%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E &lt;10%</span>
       </div>
     </div>
 
     <div id="capture1" class="capture-block">
       <div class="scores" id="scores"></div>
-
       <div class="extra-box">
         <div class="extra-title">雙選球隊入球數</div>
         <div class="tg-cards" id="teamGoals"></div>
       </div>
-
       <div class="extra-box">
         <div class="extra-title">各隊大細 & BTTS</div>
         <div class="ou-cards" id="ouCards"></div>
       </div>
-
       <div class="lam" id="lam"></div>
     </div>
 
@@ -602,7 +551,7 @@ svg { width: 140px; height: 140px; }
 
 <script>
 /* ============================================================
- *  常數與配置
+ *  常數
  * ============================================================ */
 const $ = id => document.getElementById(id);
 const MAXG = 15;
@@ -613,41 +562,21 @@ const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
 
-const FILTER = {
-  lamGap:   0.6,
-  lamRatio: 1.4,
-  lamSumMin:1.8,
-  lamSumMax:3.8,
-  perplexMax: 15
-};
-
-const GRADE_THRESHOLDS = [
-  { min: 70,         grade: 'S', color: '#FFD700', label: '頂級信心' },
-  { min: 60,         grade: 'A', color: '#4da3ff', label: '高信心' },
-  { min: 50,         grade: 'B', color: '#4ade80', label: '中等' },
-  { min: 40,         grade: 'C', color: '#ffb347', label: '偏低' },
-  { min: 30,         grade: 'D', color: '#9ca3af', label: '低' },
-  { min: -Infinity,  grade: 'E', color: '#ff4d4d', label: '不建議' }
-];
+const GRADES = ['S', 'A', 'B', 'C', 'D', 'E'];
+const GRADE_COLORS = ['#FFD700', '#4da3ff', '#4ade80', '#ffb347', '#9ca3af', '#ff4d4d'];
+const GRADE_LABELS = ['頂級分位', '高信心', '中等', '偏低', '低', '不建議'];
 
 let currentMode = 'standard';
 let ampMode = 'draw';
 let filterMode = 'on';
 
 /* ============================================================
- *  工具函式
+ *  工具
  * ============================================================ */
 const clamp = (v, min, max) => Math.max(Math.min(v, max), min);
 const clampNum = (v, min, max) => isFinite(v) ? clamp(v, min, max) : NaN;
 const pct = p => (p * 100).toFixed(1) + '%';
 const pctNum = p => (p * 100).toFixed(1);
-
-function sigmoidRise(x, x0, k) {
-  return 100 / (1 + Math.exp(-k * (x - x0)));
-}
-function sigmoidFall(x, x0, k) {
-  return 100 / (1 + Math.exp(k * (x - x0)));
-}
 
 function poissonRow(l, maxG) {
   const arr = new Array(maxG + 1);
@@ -677,7 +606,6 @@ function autoOU(probs, opts = {}) {
   const threshold = opts.threshold ?? OU_THRESHOLD;
 
   let bestBig = null, bestSmall = null;
-
   for (let L = minBig; L <= maxBig + 0.01; L += 1) {
     const need = Math.ceil(L);
     let pBig = 0;
@@ -691,7 +619,6 @@ function autoOU(probs, opts = {}) {
     const pSmall = 1 - pBig;
     if (pSmall >= threshold && (!bestSmall || L < bestSmall.line)) bestSmall = { line: L, dir: '細', prob: pSmall };
   }
-
   if (bestBig && bestSmall) return bestBig.prob >= bestSmall.prob ? bestBig : bestSmall;
   return bestBig || bestSmall || { fuzzy: true };
 }
@@ -705,16 +632,13 @@ const OU_OPTS_TOTAL = { minBig: 1.5, maxBig: 4.5, minSmall: 0.5, maxSmall: 3.5 }
 const Engine = {
   compute(p) {
     const isSimple = !!p.isSimple;
-
     const hStatus = isSimple ? NaN : clampNum(p.hStatus, 0, 3);
     const aStatus = isSimple ? NaN : clampNum(p.aStatus, 0, 3);
     const hasStatus = !isSimple && isFinite(hStatus) && isFinite(aStatus);
 
     const hRankRaw = isSimple ? NaN : p.hRank;
     const aRankRaw = isSimple ? NaN : p.aRank;
-    const hasRank = !isSimple
-      && isFinite(hRankRaw) && hRankRaw > 0
-      && isFinite(aRankRaw) && aRankRaw > 0;
+    const hasRank = !isSimple && isFinite(hRankRaw) && hRankRaw > 0 && isFinite(aRankRaw) && aRankRaw > 0;
     const hRank = hasRank ? hRankRaw : 0;
     const aRank = hasRank ? aRankRaw : 0;
 
@@ -724,11 +648,8 @@ const Engine = {
     if (isFinite(oddA) && oddA < 1) oddA = 1;
 
     const hasAnyOdd = isFinite(oddH) || isFinite(oddD) || isFinite(oddA);
-    const hasOdds = isFinite(oddH) && oddH >= 1
-                 && isFinite(oddD) && oddD >= 1
-                 && isFinite(oddA) && oddA >= 1;
+    const hasOdds = isFinite(oddH) && oddH >= 1 && isFinite(oddD) && oddD >= 1 && isFinite(oddA) && oddA >= 1;
     const partialOdds = hasAnyOdd && !hasOdds;
-
     const showRating = !isSimple;
 
     const baseLH = clamp((p.hGF + p.aGA) / 2, 0.05, 6);
@@ -764,8 +685,8 @@ const Engine = {
     let homeWin = 0, draw = 0, awayWin = 0, btts = 0;
     let final_lH = 0, final_lA = 0;
     const list = [];
-    const hGoalProbs     = new Array(MAXG + 1).fill(0);
-    const aGoalProbs     = new Array(MAXG + 1).fill(0);
+    const hGoalProbs = new Array(MAXG + 1).fill(0);
+    const aGoalProbs = new Array(MAXG + 1).fill(0);
     const totalGoalProbs = new Array(MAXG * 2 + 1).fill(0);
 
     for (let i = 0; i <= MAXG; i++) {
@@ -834,140 +755,204 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★ 評分引擎（融合版）
+ *  ★ 校準系統（零參數，理論分布窮舉）
+ * ============================================================ */
+const CALIB_STEP = 0.05;
+const CALIB_MIN_L = 0.2;
+const CALIB_MAX_L = 4.0;
+const CALIB_BUCKET_WIDTH = 0.5;
+
+let CALIB = null;
+
+function quantile(sorted, q) {
+  if (!sorted || sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  if (sorted[base + 1] !== undefined) {
+    return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+  }
+  return sorted[base];
+}
+
+function buildCalibration() {
+  const buckets = {};
+
+  const lambdas = [];
+  for (let l = CALIB_MIN_L; l <= CALIB_MAX_L + 1e-9; l += CALIB_STEP) {
+    lambdas.push(Math.round(l * 1000) / 1000);
+  }
+
+  const poissonCache = {};
+  const getRow = (l) => {
+    const key = l.toFixed(3);
+    if (!poissonCache[key]) poissonCache[key] = poissonRow(l, MAXG);
+    return poissonCache[key];
+  };
+
+  for (const lh of lambdas) {
+    const pH = getRow(lh);
+    for (const la of lambdas) {
+      const pA = getRow(la);
+
+      let maxP = 0, secondP = 0, sumP2 = 0;
+      for (let i = 0; i <= MAXG; i++) {
+        const pi = pH[i];
+        for (let j = 0; j <= MAXG; j++) {
+          const q = pi * pA[j];
+          if (q > maxP) { secondP = maxP; maxP = q; }
+          else if (q > secondP) { secondP = q; }
+          sumP2 += q * q;
+        }
+      }
+      const p12 = maxP + secondP;
+      const neff = 1 / Math.max(sumP2, 1e-12);
+
+      const sum = lh + la;
+      const key = (Math.floor(sum / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+      if (!buckets[key]) buckets[key] = { p12: [], ratio: [], neff: [] };
+      buckets[key].p12.push(p12);
+      buckets[key].ratio.push(secondP > 1e-12 ? maxP / secondP : 100);
+      buckets[key].neff.push(neff);
+    }
+  }
+
+  const result = {};
+  for (const key in buckets) {
+    const { p12, ratio, neff } = buckets[key];
+    result[key] = {
+      key,
+      p12Sorted: p12.sort((a, b) => a - b),
+      ratioMedian: quantile(ratio.sort((a, b) => a - b), 0.5),
+      neffP75: quantile(neff.sort((a, b) => a - b), 0.75),
+      count: p12.length
+    };
+  }
+  return result;
+}
+
+function ensureCalibration() {
+  if (!CALIB) CALIB = buildCalibration();
+}
+
+function getBucket(sumLambda) {
+  if (!CALIB) return null;
+  const key = (Math.floor(sumLambda / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+  if (CALIB[key]) return CALIB[key];
+  const keys = Object.keys(CALIB).map(Number).sort((a, b) => a - b);
+  if (keys.length === 0) return null;
+  let closest = keys[0];
+  for (const k of keys) {
+    if (Math.abs(k - sumLambda) < Math.abs(closest - sumLambda)) closest = k;
+  }
+  return CALIB[closest.toFixed(1)];
+}
+
+function findPercentile(sorted, value) {
+  if (!sorted || sorted.length === 0) return 0.5;
+  let lo = 0, hi = sorted.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] < value) lo = mid + 1;
+    else hi = mid;
+  }
+  if (sorted[lo] < value) lo = sorted.length - 1;
+  return lo / Math.max(sorted.length - 1, 1);
+}
+
+function gradeFromRank(rankPct) {
+  if (rankPct >= 0.90) return 0;
+  if (rankPct >= 0.75) return 1;
+  if (rankPct >= 0.50) return 2;
+  if (rankPct >= 0.25) return 3;
+  if (rankPct >= 0.10) return 4;
+  return 5;
+}
+
+/* ============================================================
+ *  ★ 評分：分位排序 + 三項否決
  * ============================================================ */
 function calcScores(R) {
-  const P1  = R.topScores[0] ? R.topScores[0].p : 0;
-  const P2  = R.topScores[1] ? R.topScores[1].p : 0;
+  const P1 = R.topScores[0] ? R.topScores[0].p : 0;
+  const P2 = R.topScores[1] ? R.topScores[1].p : 0;
   const P12 = P1 + P2;
 
   let sumP2 = 0;
   for (const s of R.list) sumP2 += s.p * s.p;
-  const N_eff = 1 / Math.max(sumP2, 1e-9);
+  const neff = 1 / Math.max(sumP2, 1e-9);
 
-  const pRawH = Math.max(R.homeWin, 1e-6);
-  const pRawA = Math.max(R.awayWin, 1e-6);
-  const dirStrength = Math.abs(Math.log(pRawH / pRawA));
-  const max1x2 = Math.max(R.homeWin, R.draw, R.awayWin);
+  const sumLambda = R.lH + R.lA;
+  const bucket = getBucket(sumLambda);
+  const rankPct = bucket ? findPercentile(bucket.p12Sorted, P12) : 0.5;
 
-  const tOU_clear = R.tOU.fuzzy ? 0 : clamp((R.tOU.prob - OU_THRESHOLD) / (1 - OU_THRESHOLD), 0, 1);
-  const btts_dist = Math.abs(R.btts - 0.5);
-  const btts_clear = btts_dist <= 0.05 ? 0.4 : (btts_dist / 0.5);
+  let gradeIdx = gradeFromRank(rankPct);
+  const vetoes = [];
+  const hints = [];
 
-  // 1. 基礎分（防坑機制）
-  const sNeff  = sigmoidFall(N_eff, 7.0, 0.35); 
-  const sDir   = sigmoidRise(dirStrength, 0.8, 1.5); 
-  const sP1    = sigmoidRise(P1, 0.11, 22); 
-  const sP12   = sigmoidRise(P12, 0.20, 16); 
-  const sOU    = tOU_clear * 100;
-  const sBTTS  = btts_clear * 100;
+  // Veto 1: 首選突出（P1/P2 ≥ 桶內中位數）
+  const ratio = P2 > 1e-9 ? P1 / P2 : 100;
+  const v1Pass = !bucket || ratio >= bucket.ratioMedian;
+  if (!v1Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
+  vetoes.push({
+    name: '首選突出',
+    pass: v1Pass,
+    value: ratio,
+    threshold: bucket ? bucket.ratioMedian : null,
+    cmp: '>=',
+    fmt: 'x'
+  });
 
-  const baseConfidence =
-    0.25 * sNeff + 0.25 * sDir + 0.16 * sP1 + 0.12 * sP12 + 0.10 * sOU + 0.12 * sBTTS;
+  // Veto 2: 分布集中（Neff ≤ 桶內 75 分位）
+  const v2Pass = !bucket || neff <= bucket.neffP75;
+  if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
+  vetoes.push({
+    name: '分布集中',
+    pass: v2Pass,
+    value: neff,
+    threshold: bucket ? bucket.neffP75 : null,
+    cmp: '<=',
+    fmt: 'n'
+  });
 
-  // 2. 修正項 A：比分一致性（防坑）
-  let consistencyAdj = 0;
-  if (!R.tOU.fuzzy) {
-    let consistent = 0, inconsistent = 0;
-    for (const s of R.list) {
-      const total = s.h + s.a;
-      const isBig = total > R.tOU.line;
-      const isConsistent = (R.tOU.dir === '大') === isBig;
-      if (isConsistent) consistent += s.p;
-      else inconsistent += s.p;
-    }
-    consistencyAdj = clamp((consistent - inconsistent) * 5, -5, 5);
-  }
+  // Veto 3: λ 正常（1.5 ≤ λ和 ≤ 4.5）
+  const v3Pass = sumLambda >= 1.5 && sumLambda <= 4.5;
+  if (!v3Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
+  vetoes.push({
+    name: 'λ 正常',
+    pass: v3Pass,
+    value: sumLambda,
+    threshold: null,
+    cmp: 'range',
+    fmt: 'n'
+  });
 
-  // 3. 修正項 B：市場共振（可信度）
-  let marketAdj = 0, marketHome = null, diffPct = 0;
+  gradeIdx = Math.min(gradeIdx, 5);
+
+  // 提示層（不降級）
+  const dataComplete = R.isSimple ? R.hasOdds : (R.hasOdds && R.hasStatus && R.hasRank);
+  hints.push({ name: '數據完整', pass: dataComplete });
+
+  let marketDiff = null, marketPass = null;
   if (R.hasOdds) {
     const invH = 1 / R.oddH, invD = 1 / R.oddD, invA = 1 / R.oddA;
-    const sum = invH + invD + invA;
-    marketHome = invH / sum * 100;
-    diffPct = Math.abs(R.prob.h - marketHome);
-    if (diffPct < 3)       marketAdj = +10;
-    else if (diffPct < 6)  marketAdj = +6;
-    else if (diffPct < 10) marketAdj = +2;
-    else if (diffPct > 20) marketAdj = -10;
-    else if (diffPct > 15) marketAdj = -6;
-    else if (diffPct > 10) marketAdj = -2;
+    const sumInv = invH + invD + invA;
+    const marketH = invH / sumInv * 100;
+    marketDiff = Math.abs(R.prob.h - marketH);
+    marketPass = marketDiff <= 15;
+    hints.push({ name: '市場一致', pass: marketPass, value: marketDiff, threshold: 15 });
   }
 
-  // 4. 資訊完整度乘數（防坑）
-  let infoFactor = 0.95;
-  if (R.hasOdds) infoFactor += 0.05;
-  infoFactor = Math.min(infoFactor, 1.0);
-
-  // 5. 總分計算
-  const confScore = clamp((baseConfidence + consistencyAdj + marketAdj) * infoFactor, 0, 100);
-
-  const tier = GRADE_THRESHOLDS.find(t => confScore >= t.min);
-  const grade = tier.grade;
-  const color = tier.color;
-  const confLabel = tier.label;
-
-  // 6. 硬性星級條件（可信度）
-  const checks = {
-    p1:   P1 >= 0.11,
-    p12:  P12 >= 0.20,
-    dir:  max1x2 >= 0.45,
-    gap:  (P2 <= 0) || (P1 / P2) >= 1.10,
-    ou:   !R.tOU.fuzzy,
-    btts: (R.btts >= BTTS_HIGH || R.btts <= BTTS_LOW)
-  };
-  const passCount = Object.values(checks).filter(Boolean).length;
-
-  // 價值分（防坑）
-  let valueScore = null, maxEdge = null, bestOutcome = null, edges = null, valueGrade = null;
-  if (R.hasOdds) {
-    const invH = 1 / R.oddH, invD = 1 / R.oddD, invA = 1 / R.oddA;
-    const sum = invH + invD + invA;
-    const qH = invH / sum, qD = invD / sum, qA = invA / sum;
-
-    const eH = (R.prob.h / 100) - qH;
-    const eD = (R.prob.d / 100) - qD;
-    const eA = (R.prob.a / 100) - qA;
-    edges = { h: eH, d: eD, a: eA, qH, qD, qA };
-
-    maxEdge = Math.max(eH, eD, eA);
-    if (maxEdge === eH) bestOutcome = 'H';
-    else if (maxEdge === eD) bestOutcome = 'D';
-    else bestOutcome = 'A';
-
-    valueScore = sigmoidRise(maxEdge, 0, 25);
-
-    if (maxEdge >= 0.10)      valueGrade = '極高價值';
-    else if (maxEdge >= 0.04) valueGrade = '有價值';
-    else if (maxEdge >= -0.02)valueGrade = '中性';
-    else if (maxEdge >= -0.08)valueGrade = '市場高估';
-    else                      valueGrade = '無價值';
-  }
-
-  // 可玩性篩選（防坑）
-  const lamGap   = Math.abs(R.lH - R.lA);
-  const lamRatio = Math.max(R.lH, R.lA) / Math.max(Math.min(R.lH, R.lA), 0.1);
-  const lamSum   = R.lH + R.lA;
-
-  const filters = {
-    lamGap:   { pass: lamGap   >= FILTER.lamGap,     value: lamGap,   label: 'λ 差' },
-    lamRatio: { pass: lamRatio >= FILTER.lamRatio,   value: lamRatio, label: 'λ 比' },
-    lamSum:   { pass: lamSum >= FILTER.lamSumMin && lamSum <= FILTER.lamSumMax, value: lamSum, label: 'λ 和' },
-    entropy:  { pass: N_eff <= FILTER.perplexMax, value: N_eff, label: '有效比分' }
-  };
-  
-  const allFiltersPass = Object.values(filters).every(f => f.pass);
-  // 終極防坑：即使 λ 過關，信心 < 50 也不准玩
-  const playable = allFiltersPass && (confScore >= 50);
+  const passCount = vetoes.filter(v => v.pass).length;
 
   return {
-    confScore, grade, color, confLabel, stars: passCount, // 這裡改用 passCount 當星數
-    baseConfidence, consistencyAdj, marketAdj, infoFactor,
-    parts: { sNeff, sDir, sP1, sP12, sOU, sBTTS },
-    metrics: { P1, P2, P12, N_eff, dirStrength, tOU_clear, btts_clear, max1x2, diffPct },
-    valueScore, maxEdge, bestOutcome, edges, valueGrade,
-    filters, playable, allFiltersPass,
-    lamGap, lamRatio, lamSum
+    rankPct, gradeIdx,
+    grade: GRADES[gradeIdx],
+    gradeColor: GRADE_COLORS[gradeIdx],
+    gradeLabel: GRADE_LABELS[gradeIdx],
+    P1, P2, P12, neff, ratio, sumLambda,
+    vetoes, hints, passCount,
+    marketDiff, marketPass, dataComplete,
+    bucketKey: bucket ? bucket.key : null
   };
 }
 
@@ -975,102 +960,23 @@ function calcScores(R) {
  *  渲染：信心卡
  * ============================================================ */
 function renderConfidence(R, CF) {
-  const starsStr = '★'.repeat(CF.stars) + '☆'.repeat(6 - CF.stars);
-
-  let consistencyHtml = '';
-  if (Math.abs(CF.consistencyAdj) > 0.1) {
-    const cls = CF.consistencyAdj > 0 ? 'good' : 'bad';
-    const sign = CF.consistencyAdj > 0 ? '+' : '';
-    consistencyHtml = `<span class="conf-adj ${cls}">比分一致性 ${sign}${CF.consistencyAdj.toFixed(1)}</span>`;
-  }
-
-  let marketHtml = '';
-  if (R.hasOdds && CF.marketAdj !== 0) {
-    const cls = CF.marketAdj > 0 ? 'good' : 'bad';
-    const sign = CF.marketAdj > 0 ? '+' : '';
-    marketHtml = `<span class="conf-adj ${cls}">市場共振 ${sign}${CF.marketAdj}（差${CF.metrics.diffPct.toFixed(1)}%）</span>`;
-  } else if (R.hasOdds) {
-    marketHtml = `<span class="conf-adj none">市場中性</span>`;
-  }
-
-  let infoHtml = '';
-  if (CF.infoFactor < 0.999) {
-    infoHtml = `<span class="conf-adj none">純數據 ×${CF.infoFactor.toFixed(2)}</span>`;
-  }
+  const pctStr = (CF.rankPct * 100).toFixed(1);
+  const stars = '★'.repeat(CF.passCount) + '☆'.repeat(CF.vetoes.length - CF.passCount);
 
   $('confBox').innerHTML = `
-    <div class="confidence-card" style="border-color:${CF.color}; box-shadow:0 0 20px -8px ${CF.color};">
-      <div class="conf-grade" style="color:${CF.color}; text-shadow:0 0 16px ${CF.color}88;">${CF.grade}</div>
+    <div class="confidence-card" style="border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};">
+      <div class="conf-grade" style="color:${CF.gradeColor}; text-shadow:0 0 16px ${CF.gradeColor}88;">${CF.grade}</div>
       <div class="conf-body">
-        <div class="conf-score">${CF.confScore.toFixed(1)}<small> / 100</small></div>
-        <div class="conf-label">信心 · ${CF.confLabel}</div>
+        <div class="conf-score">${pctStr}<small> 分位</small></div>
+        <div class="conf-label">勝過 ${pctStr}% 同類比賽</div>
       </div>
       <div class="conf-mid">
-        <div class="conf-stars" style="color:${CF.color};">${starsStr} <span style="color:var(--muted); font-size:11px;">(${CF.stars}/6)</span></div>
+        <div class="conf-stars" style="color:${CF.gradeColor};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
         <div class="conf-metrics">
-          <span>有效比分 <b>${CF.metrics.N_eff.toFixed(1)}</b></span>
-          <span>方向強度 <b>${CF.metrics.dirStrength.toFixed(2)}</b></span>
-          <span>首選 <b>${(CF.metrics.P1 * 100).toFixed(1)}%</b></span>
-          <span>前二 <b>${(CF.metrics.P12 * 100).toFixed(1)}%</b></span>
+          <span>首選命中 <b>${(CF.P1 * 100).toFixed(1)}%</b></span>
+          <span>前二命中 <b>${(CF.P12 * 100).toFixed(1)}%</b></span>
+          <span>有效比分 <b>${CF.neff.toFixed(1)}</b></span>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-          ${consistencyHtml}${marketHtml}${infoHtml}
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-/* ============================================================
- *  渲染：價值卡
- * ============================================================ */
-function renderValue(R, CF) {
-  const box = $('valueBox');
-  if (CF.valueScore === null) {
-    box.innerHTML = '';
-    return;
-  }
-
-  const isHigh = CF.maxEdge >= 0.04;
-  const isNeg  = CF.maxEdge < -0.02;
-  const cardCls = isHigh ? 'high' : (isNeg ? 'negative' : '');
-
-  const edgeLabel = { H: '主勝', D: '和局', A: '客勝' };
-  const fmtEdge = e => (e >= 0 ? '+' : '') + (e * 100).toFixed(1) + '%';
-
-  const gradeLetter = CF.maxEdge >= 0.10 ? 'V+' :
-                     CF.maxEdge >= 0.04 ? 'V' :
-                     CF.maxEdge >= -0.02 ? 'V0' :
-                     CF.maxEdge >= -0.08 ? 'V-' : 'X';
-
-  const gradeColor = CF.maxEdge >= 0.04 ? '#a78bfa' : (CF.maxEdge < -0.02 ? '#ff4d4d' : '#888');
-
-  let hint = '';
-  if (CF.maxEdge >= 0.04) {
-    hint = `模型看好 <b>${edgeLabel[CF.bestOutcome]}</b>，市場低估`;
-  } else if (CF.maxEdge < -0.02) {
-    hint = `市場較模型樂觀，無明顯價值`;
-  } else {
-    hint = `模型與市場基本一致`;
-  }
-
-  const edgeHtml = ['h','d','a'].map(k => {
-    const e = CF.edges[k];
-    const cls = e >= 0.02 ? 'pos' : 'neg';
-    const label = { h: '主', d: '和', a: '客' }[k];
-    return `<span class="val-edge ${cls}">${label} ${fmtEdge(e)}</span>`;
-  }).join('');
-
-  box.innerHTML = `
-    <div class="value-card ${cardCls}">
-      <div class="val-grade" style="color:${gradeColor};">${gradeLetter}</div>
-      <div class="val-body">
-        <div class="val-score">${CF.valueScore.toFixed(1)}<small> / 100</small></div>
-        <div class="val-label">價值 · ${CF.valueGrade || '—'}</div>
-      </div>
-      <div class="val-mid">
-        <div class="val-edges">${edgeHtml}</div>
-        <div class="val-hint">${hint}</div>
       </div>
     </div>
   `;
@@ -1081,7 +987,6 @@ function renderValue(R, CF) {
  * ============================================================ */
 function renderPlayability(R, CF) {
   const box = $('playBox');
-
   if (filterMode === 'off') {
     box.innerHTML = '';
     box.style.display = 'none';
@@ -1089,48 +994,59 @@ function renderPlayability(R, CF) {
   }
   box.style.display = 'block';
 
-  const chip = f => {
-    const val = f.value.toFixed(2);
-    return `<span class="play-chip ${f.pass ? 'pass' : 'fail'}">
-      ${f.label} <span class="chip-val">${val}</span>
-      <span class="chip-mark">${f.pass ? '✓' : '✗'}</span>
+  const renderVeto = v => {
+    const cls = v.pass ? 'pass' : 'fail';
+    let valStr = '';
+    if (v.cmp === 'range') {
+      valStr = `${v.value.toFixed(2)}${v.pass ? ' 在 1.5–4.5' : ' 超出 1.5–4.5'}`;
+    } else if (v.threshold !== null && v.threshold !== undefined) {
+      valStr = `${v.value.toFixed(2)} ${v.cmp} ${v.threshold.toFixed(2)}`;
+    } else {
+      valStr = v.value.toFixed(2);
+    }
+    return `<span class="play-chip ${cls}">
+      ${v.name} <span class="chip-val">${valStr}</span>
+      <span class="chip-mark">${v.pass ? '✓' : '✗'}</span>
     </span>`;
   };
 
-  const chips = Object.values(CF.filters).map(chip).join('');
+  const vetoChips = CF.vetoes.map(renderVeto).join('');
 
-  let consistencyChip;
-  if (CF.consistencyAdj > 0.5) {
-    consistencyChip = `<span class="play-chip pass">比分一致性 <span class="chip-mark">✓</span></span>`;
-  } else if (CF.consistencyAdj < -0.5) {
-    consistencyChip = `<span class="play-chip fail">比分一致性 <span class="chip-mark">✗</span></span>`;
-  } else {
-    consistencyChip = `<span class="play-chip neutral">比分一致性 <span class="chip-mark">—</span></span>`;
-  }
+  const hintChips = CF.hints.map(h => {
+    const cls = h.pass ? 'pass' : 'neutral';
+    let valStr = '';
+    if (h.value !== undefined) {
+      valStr = ` (${h.value.toFixed(2)}${h.threshold ? ` / ≤${h.threshold}` : ''})`;
+    }
+    return `<span class="play-chip ${cls}">
+      ${h.name}${valStr} <span class="chip-mark">${h.pass ? '✓' : '—'}</span>
+    </span>`;
+  }).join('');
+
+  const allVetoPass = CF.passCount === CF.vetoes.length;
+  const playable = allVetoPass && CF.rankPct >= 0.50;
 
   let verdict, hint;
-  if (CF.playable && CF.confScore >= 50) {
+  if (playable) {
     verdict = '<span class="play-verdict yes">✓ 可以打</span>';
     hint = '';
   } else {
     verdict = '<span class="play-verdict no">✗ 建議觀望</span>';
-    if (CF.confScore < 50) {
-      hint = `<div class="play-hint">⚠️ 本場比賽雖然數據結構尚可，但「整體信心度偏低（<50分）」，比分分佈容易發散或爆冷。<b>建議跳過或小注</b>。</div>`;
+    if (CF.rankPct < 0.50) {
+      hint = `<div class="play-hint">⚠️ 命中分位低於同類比賽中位數（<b>${(CF.rankPct * 100).toFixed(1)}%</b>），<b>建議跳過</b>。</div>`;
     } else {
-      hint = `<div class="play-hint">⚠️ 未通過部分篩選條件，此場預測穩定性偏低。<b>建議跳過或小注</b>，或切換「篩選 → 關閉」查看完整預測。</div>`;
+      hint = `<div class="play-hint">⚠️ 未通過部分穩定性檢查，<b>建議小注或跳過</b>。</div>`;
     }
   }
 
   box.innerHTML = `
-    <div class="playability-card ${CF.playable && CF.confScore >= 50 ? 'playable' : 'not-playable'}">
+    <div class="playability-card ${playable ? 'playable' : 'not-playable'}">
       <div class="play-header">
-        <span class="play-title">🎯 可玩性評估</span>
+        <span class="play-title">🎯 穩定性檢查 (${CF.passCount}/${CF.vetoes.length})</span>
         ${verdict}
       </div>
-      <div class="play-filters">
-        ${chips}
-        ${consistencyChip}
-      </div>
+      <div class="play-filters">${vetoChips}</div>
+      <div class="play-filters" style="margin-top:6px; opacity:0.7;">${hintChips}</div>
       ${hint}
     </div>
   `;
@@ -1259,7 +1175,7 @@ function backToInput() {
 }
 
 /* ============================================================
- *  能力值雷達
+ *  雷達與戰力
  * ============================================================ */
 function getGradeByPercent(p) {
   if (p < 25) return { grade: 'E', color: '#ff4d4d' };
@@ -1395,6 +1311,8 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
  *  主流程
  * ============================================================ */
 function predict(skipScroll) {
+  ensureCalibration();
+
   ['hGF','hGA','aGF','aGA','hStatus','aStatus','hRank','aRank','oddH','oddD','oddA'].forEach(id => {
     const el = $(id);
     if (el && el.value.trim() !== '') normalizeInput(el);
@@ -1419,7 +1337,6 @@ function predict(skipScroll) {
   }
 
   const isSimple = currentMode === 'simple';
-
   const parseRank = id => {
     if (isSimple) return NaN;
     const el = $(id);
@@ -1447,6 +1364,7 @@ function predict(skipScroll) {
   const R = Engine.compute(input);
   const CF = calcScores(R);
 
+  // 模式標籤
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `<div class="mode-status-row"><span class="active-tags-wrap" id="activeTagsBox"></span></div>`;
   } else if (R.partialOdds) {
@@ -1456,9 +1374,9 @@ function predict(skipScroll) {
   }
 
   renderConfidence(R, CF);
-  renderValue(R, CF);
   renderPlayability(R, CF);
 
+  // 比分卡片
   const labels = ['首選比分','次選比分'];
   const getStar = s => {
     if (s.p >= STAR_GOLD)   return `<div class="star gold">★</div>`;
@@ -1660,6 +1578,15 @@ function predict(skipScroll) {
 
   $('result').classList.add('show');
   if (!skipScroll) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ============================================================
+ *  預初始化校準
+ * ============================================================ */
+if (typeof requestIdleCallback === 'function') {
+  requestIdleCallback(() => { if (!CALIB) CALIB = buildCalibration(); });
+} else {
+  setTimeout(() => { if (!CALIB) CALIB = buildCalibration(); }, 300);
 }
 </script>
 </body>
