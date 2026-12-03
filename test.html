@@ -361,7 +361,7 @@ svg { width: 140px; height: 140px; }
 .left-area { flex: 1; display: flex; align-items: center; gap: 6px; }
 .right-area { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 4px; flex-wrap: wrap;}
 
-/* 新增：包裹上下盤與排名的群組，確保不換行 */
+/* 包裹上下盤與排名的群組，確保不換行 */
 .badge-group { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
 
 .team-title { font-size: 15px; font-weight: bold; }
@@ -710,8 +710,7 @@ const FILTER = {
   perplexMax: 15
 };
 
-/* ★ 等級門檻（6 等級，分界點 30/40/50/60/70）
-   A=藍、B=綠（與原版色相對調），D=灰 */
+/* ★ 等級門檻（回歸合理門檻，A=藍、B=綠，D=灰） */
 const GRADE_THRESHOLDS = [
   { min: 70,         grade: 'S', color: '#FFD700', label: '頂級信心' },
   { min: 60,         grade: 'A', color: '#4da3ff', label: '高信心' },
@@ -822,7 +821,6 @@ const Engine = {
                  && isFinite(oddA) && oddA >= 1;
     const partialOdds = hasAnyOdd && !hasOdds;
 
-    /* 修改：只要不是簡易模式，就顯示能力值（狀態與排名僅供 UI 顯示） */
     const showRating = !isSimple;
 
     const baseLH = clamp((p.hGF + p.aGA) / 2, 0.05, 6);
@@ -943,18 +941,21 @@ function calcScores(R) {
   const pRawA = Math.max(R.awayWin, 1e-6);
   const dirStrength = Math.abs(Math.log(pRawH / pRawA));
 
+  // 修正 BTTS 的計算：不再給予 49% 接近 0 的極刑，而是給予中庸分
   const tOU_clear = R.tOU.fuzzy ? 0 : clamp((R.tOU.prob - OU_THRESHOLD) / (1 - OU_THRESHOLD), 0, 1);
-  const btts_clear = clamp(Math.abs(R.btts - 0.5) * 2, 0, 1);
+  const btts_dist = Math.abs(R.btts - 0.5); // 0 ~ 0.5
+  const btts_clear = btts_dist <= 0.05 ? 0.4 : (btts_dist / 0.5); // 40%~100% 平滑過渡
 
-  const sNeff  = sigmoidFall(N_eff, 6.0, 0.35);
-  const sDir   = sigmoidRise(dirStrength, 0.9, 1.5);
-  const sP1    = sigmoidRise(P1, 0.12, 22);
-  const sP12   = sigmoidRise(P12, 0.22, 16);
+  const sNeff  = sigmoidFall(N_eff, 7.0, 0.35);
+  const sDir   = sigmoidRise(dirStrength, 0.8, 1.5); 
+  const sP1    = sigmoidRise(P1, 0.11, 22); 
+  const sP12   = sigmoidRise(P12, 0.20, 16); 
   const sOU    = tOU_clear * 100;
   const sBTTS  = btts_clear * 100;
 
+  // 均衡權重，不讓任何單一指標獨大
   const baseConfidence =
-    0.20 * sNeff + 0.25 * sDir + 0.16 * sP1 + 0.12 * sP12 + 0.10 * sOU + 0.17 * sBTTS;
+    0.25 * sNeff + 0.25 * sDir + 0.16 * sP1 + 0.12 * sP12 + 0.10 * sOU + 0.12 * sBTTS;
 
   let consistencyAdj = 0;
   if (!R.tOU.fuzzy) {
@@ -966,12 +967,13 @@ function calcScores(R) {
       if (isConsistent) consistent += s.p;
       else inconsistent += s.p;
     }
-    consistencyAdj = clamp((consistent - inconsistent) * 8, -8, 8);
+    // 降低懲罰力度 (從8降到5)
+    consistencyAdj = clamp((consistent - inconsistent) * 5, -5, 5);
   }
 
-  /* 修改：資訊完整度乘數只受「是否有賠率」影響，狀態與排名不再影響評分 */
-  let infoFactor = 0.85;
-  if (R.hasOdds) infoFactor += 0.15;
+  /* 資訊完整度：無賠率只打 95 折，不再重罰 */
+  let infoFactor = 0.95;
+  if (R.hasOdds) infoFactor += 0.05;
   infoFactor = Math.min(infoFactor, 1.0);
 
   const confScore = clamp((baseConfidence + consistencyAdj) * infoFactor, 0, 100);
@@ -1021,7 +1023,10 @@ function calcScores(R) {
     lamSum:   { pass: lamSum >= FILTER.lamSumMin && lamSum <= FILTER.lamSumMax, value: lamSum, label: 'λ 和' },
     entropy:  { pass: N_eff <= FILTER.perplexMax, value: N_eff, label: '有效比分' }
   };
-  const playable = Object.values(filters).every(f => f.pass);
+  
+  // 矛盾修正：只有當信心 ≥ 50 (B級) 且 所有 λ 過關時，才亮綠燈
+  const allFiltersPass = Object.values(filters).every(f => f.pass);
+  const playable = allFiltersPass && (confScore >= 50);
 
   return {
     confScore, grade, color, confLabel, stars,
@@ -1029,7 +1034,7 @@ function calcScores(R) {
     parts: { sNeff, sDir, sP1, sP12, sOU, sBTTS },
     metrics: { P1, P2, P12, N_eff, dirStrength, tOU_clear, btts_clear },
     valueScore, maxEdge, bestOutcome, edges, valueGrade,
-    filters, playable,
+    filters, playable, allFiltersPass,
     lamGap, lamRatio, lamSum
   };
 }
@@ -1162,16 +1167,22 @@ function renderPlayability(R, CF) {
     consistencyChip = `<span class="play-chip neutral">比分一致性 <span class="chip-mark">—</span></span>`;
   }
 
-  const verdict = CF.playable
-    ? '<span class="play-verdict yes">✓ 可以打</span>'
-    : '<span class="play-verdict no">✗ 建議觀望</span>';
-
-  const hint = CF.playable
-    ? ''
-    : `<div class="play-hint">⚠️ 未通過全部篩選條件，此場預測穩定性偏低。<b>建議跳過或小注</b>，或切換「篩選 → 關閉」查看完整預測。</div>`;
+  // 新增：如果信心分太低，強制不顯示綠燈
+  let verdict, hint;
+  if (CF.playable && CF.confScore >= 50) {
+    verdict = '<span class="play-verdict yes">✓ 可以打</span>';
+    hint = '';
+  } else {
+    verdict = '<span class="play-verdict no">✗ 建議觀望</span>';
+    if (CF.confScore < 50) {
+      hint = `<div class="play-hint">⚠️ 本場比賽雖然數據結構尚可，但「整體信心度偏低（<50分）」，比分分佈容易發散或爆冷。<b>建議跳過或小注</b>。</div>`;
+    } else {
+      hint = `<div class="play-hint">⚠️ 未通過部分篩選條件，此場預測穩定性偏低。<b>建議跳過或小注</b>，或切換「篩選 → 關閉」查看完整預測。</div>`;
+    }
+  }
 
   box.innerHTML = `
-    <div class="playability-card ${CF.playable ? 'playable' : 'not-playable'}">
+    <div class="playability-card ${CF.playable && CF.confScore >= 50 ? 'playable' : 'not-playable'}">
       <div class="play-header">
         <span class="play-title">🎯 可玩性評估</span>
         ${verdict}
