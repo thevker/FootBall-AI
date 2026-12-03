@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 · 雙選特化版</title>
+<title>專屬預測器 · 雙選特化版 (二維校準)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -374,8 +374,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">雙選特化版</span></h1>
-  <p class="sub">專為「首選 + 次選」雙選策略優化。拔除首選突出懲罰，以「前二名命中機率（P12）」的分位數作為絕對核心，結合分佈集中度與 λ 正常性進行防坑檢查。</p>
+  <h1>專屬預測器 <span class="version-tag">雙選特化版 (二維校準)</span></h1>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。拔除首選突出懲罰，採用「總進球數」與「強弱差距」的二維理論分佈校準，精準識別一強一弱的低比分膠著戰。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -751,7 +751,7 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★ 校準系統（零參數，理論分布窮舉）
+ *  ★ 校準系統（二維：總進球 + 強弱比）
  * ============================================================ */
 const CALIB_STEP = 0.05;
 const CALIB_MIN_L = 0.2;
@@ -805,7 +805,14 @@ function buildCalibration() {
       const neff = 1 / Math.max(sumP2, 1e-12);
 
       const sum = lh + la;
-      const key = (Math.floor(sum / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+      const ratio = Math.max(lh, la) / Math.max(Math.min(lh, la), 0.1);
+      const sumKey = (Math.floor(sum / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+      
+      let ratioKey = 'balanced';
+      if (ratio >= 1.8) ratioKey = 'extreme';
+      else if (ratio >= 1.3) ratioKey = 'moderate';
+
+      const key = `${sumKey}_${ratioKey}`;
       if (!buckets[key]) buckets[key] = { p12: [], neff: [] };
       buckets[key].p12.push(p12);
       buckets[key].neff.push(neff);
@@ -829,17 +836,26 @@ function ensureCalibration() {
   if (!CALIB) CALIB = buildCalibration();
 }
 
-function getBucket(sumLambda) {
+function getBucket(sumLambda, lambdaRatio) {
   if (!CALIB) return null;
-  const key = (Math.floor(sumLambda / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+  const sumKey = (Math.floor(sumLambda / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
+  
+  let ratioKey = 'balanced';
+  if (lambdaRatio >= 1.8) ratioKey = 'extreme';
+  else if (lambdaRatio >= 1.3) ratioKey = 'moderate';
+
+  const key = `${sumKey}_${ratioKey}`;
   if (CALIB[key]) return CALIB[key];
-  const keys = Object.keys(CALIB).map(Number).sort((a, b) => a - b);
-  if (keys.length === 0) return null;
+  
+  const keys = Object.keys(CALIB);
   let closest = keys[0];
+  let minDist = Infinity;
   for (const k of keys) {
-    if (Math.abs(k - sumLambda) < Math.abs(closest - sumLambda)) closest = k;
+    if (k.endsWith(ratioKey)) {
+      return CALIB[k];
+    }
   }
-  return CALIB[closest.toFixed(1)];
+  return CALIB[keys[0]];
 }
 
 function findPercentile(sorted, value) {
@@ -864,7 +880,7 @@ function gradeFromRank(rankPct) {
 }
 
 /* ============================================================
- *  ★ 雙選特化評分：分位排序 + 兩項否決
+ *  ★ 雙選特化評分
  * ============================================================ */
 function calcScores(R) {
   const P1 = R.topScores[0] ? R.topScores[0].p : 0;
@@ -876,7 +892,8 @@ function calcScores(R) {
   const neff = 1 / Math.max(sumP2, 1e-9);
 
   const sumLambda = R.lH + R.lA;
-  const bucket = getBucket(sumLambda);
+  const ratio = Math.max(R.lH, R.lA) / Math.max(Math.min(R.lH, R.lA), 0.1);
+  const bucket = getBucket(sumLambda, ratio);
   const rankPct = bucket ? findPercentile(bucket.p12Sorted, P12) : 0.5;
 
   let gradeIdx = gradeFromRank(rankPct);
@@ -930,7 +947,7 @@ function calcScores(R) {
     grade: GRADES[gradeIdx],
     gradeColor: GRADE_COLORS[gradeIdx],
     gradeLabel: GRADE_LABELS[gradeIdx],
-    P1, P2, P12, neff, sumLambda,
+    P1, P2, P12, neff, sumLambda, ratio,
     vetoes, hints, passCount,
     marketDiff, marketPass, dataComplete,
     bucketKey: bucket ? bucket.key : null
@@ -956,7 +973,7 @@ function renderConfidence(R, CF) {
         <div class="conf-metrics">
           <span>前二命中 <b>${(CF.P12 * 100).toFixed(1)}%</b></span>
           <span>有效比分 <b>${CF.neff.toFixed(1)}</b></span>
-          <span>λ 和 <b>${CF.sumLambda.toFixed(2)}</b></span>
+          <span>強弱比 <b>${CF.ratio.toFixed(2)}x</b></span>
         </div>
       </div>
     </div>
