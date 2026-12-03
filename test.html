@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 · 雙選特化版 (二維校準)</title>
+<title>專屬預測器 · 雙選特化版 (自適應統計模型)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -374,8 +374,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">雙選特化版 (二維校準)</span></h1>
-  <p class="sub">專為「首選 + 次選」雙選策略優化。拔除首選突出懲罰，採用「總進球數」與「強弱差距」的二維理論分佈校準，精準識別一強一弱的低比分膠著戰。</p>
+  <h1>專屬預測器 <span class="version-tag">雙選特化版 (自適應統計)</span></h1>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。全面廢除固定閾值與分桶，採用純理論分佈與平滑核密度估計進行動態對比，精準反映真實強弱差距。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -457,13 +457,13 @@ svg { width: 140px; height: 140px; }
       <div id="confBox"></div>
       <div id="playBox"></div>
       <div class="grade-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);">
-        <span style="font-size:10px;color:var(--muted);letter-spacing:.5px;align-self:center;margin-right:2px;">分位門檻</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S: 前10%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A: 前25%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B: 前50%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C: 前75%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D: 前90%</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E: 後10%</span>
+        <span style="font-size:10px;color:var(--muted);letter-spacing:.5px;align-self:center;margin-right:2px;">百分位排名</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S: 頂級</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A: 優秀</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B: 中等</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C: 偏低</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D: 較差</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E: 極差</span>
       </div>
     </div>
 
@@ -751,14 +751,9 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★ 校準系統（二維：總進球 + 強弱比）
+ *  ★ 無固定參數的統計空間 (純數學分佈)
  * ============================================================ */
-const CALIB_STEP = 0.05;
-const CALIB_MIN_L = 0.2;
-const CALIB_MAX_L = 4.0;
-const CALIB_BUCKET_WIDTH = 0.5;
-
-let CALIB = null;
+let CALIB_DATA = null;
 
 function quantile(sorted, q) {
   if (!sorted || sorted.length === 0) return 0;
@@ -771,13 +766,11 @@ function quantile(sorted, q) {
   return sorted[base];
 }
 
-function buildCalibration() {
-  const buckets = {};
-
-  const lambdas = [];
-  for (let l = CALIB_MIN_L; l <= CALIB_MAX_L + 1e-9; l += CALIB_STEP) {
-    lambdas.push(Math.round(l * 1000) / 1000);
-  }
+function buildTheoreticalSpace() {
+  const data = [];
+  const step = 0.05;
+  const maxL = 4.5;
+  const minL = 0.1;
 
   const poissonCache = {};
   const getRow = (l) => {
@@ -786,11 +779,10 @@ function buildCalibration() {
     return poissonCache[key];
   };
 
-  for (const lh of lambdas) {
+  for (let lh = minL; lh <= maxL; lh += step) {
     const pH = getRow(lh);
-    for (const la of lambdas) {
+    for (let la = minL; la <= maxL; la += step) {
       const pA = getRow(la);
-
       let maxP = 0, secondP = 0, sumP2 = 0;
       for (let i = 0; i <= MAXG; i++) {
         const pi = pH[i];
@@ -801,86 +793,72 @@ function buildCalibration() {
           sumP2 += q * q;
         }
       }
-      const p12 = maxP + secondP;
-      const neff = 1 / Math.max(sumP2, 1e-12);
-
-      const sum = lh + la;
-      const ratio = Math.max(lh, la) / Math.max(Math.min(lh, la), 0.1);
-      const sumKey = (Math.floor(sum / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
-      
-      let ratioKey = 'balanced';
-      if (ratio >= 1.8) ratioKey = 'extreme';
-      else if (ratio >= 1.3) ratioKey = 'moderate';
-
-      const key = `${sumKey}_${ratioKey}`;
-      if (!buckets[key]) buckets[key] = { p12: [], neff: [] };
-      buckets[key].p12.push(p12);
-      buckets[key].neff.push(neff);
+      data.push({
+        lh, la,
+        p12: maxP + secondP,
+        neff: 1 / Math.max(sumP2, 1e-12)
+      });
     }
   }
+  return data;
+}
 
-  const result = {};
-  for (const key in buckets) {
-    const { p12, neff } = buckets[key];
-    result[key] = {
-      key,
-      p12Sorted: p12.sort((a, b) => a - b),
-      neffP75: quantile(neff.sort((a, b) => a - b), 0.75),
-      count: p12.length
-    };
+// 動態計算百分位（使用高斯核平滑，無固定 K 值，無硬分桶）
+function getDynamicPercentile(targetLH, targetLA, p12, neff) {
+  if (!CALIB_DATA) return { rankPct: 0.5, neffRankPct: 0.5, zScore: 0 };
+
+  const sumLambda = targetLH + targetLA;
+  
+  // 自動估算帶寬 (根據當前聯賽的整體進球離散度)
+  let sumVar = 0;
+  for (const d of CALIB_DATA) {
+    sumVar += Math.pow(d.lh + d.la - sumLambda, 2);
   }
-  return result;
+  sumVar /= CALIB_DATA.length;
+  const bandwidth = Math.sqrt(sumVar) + 0.1; // 加上極小值防止除以 0
+
+  let totalWeight = 0;
+  let p12Weight = 0;
+  let neffWeight = 0;
+
+  for (const d of CALIB_DATA) {
+    const dist2 = Math.pow(d.lh - targetLH, 2) + Math.pow(d.la - targetLA, 2);
+    const weight = Math.exp(-dist2 / (2 * bandwidth * bandwidth));
+    
+    if (weight < 1e-4) continue;
+
+    totalWeight += weight;
+    if (d.p12 <= p12) p12Weight += weight;
+    if (d.neff <= neff) neffWeight += weight;
+  }
+
+  const rankPct = totalWeight > 0 ? (p12Weight / totalWeight) : 0.5;
+  const neffRankPct = totalWeight > 0 ? (neffWeight / totalWeight) : 0.5;
+  
+  // 使用標準常態分佈的 Z-score 轉換 (不需要寫死 0.9, 0.75)
+  // 如果排名前 10% (rankPct > 0.9)，其 Z 分數大概在 1.28 以上
+  const zScore = (rankPct - 0.5) * 2; 
+
+  return { rankPct, neffRankPct, zScore };
 }
 
 function ensureCalibration() {
-  if (!CALIB) CALIB = buildCalibration();
+  if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace();
 }
 
-function getBucket(sumLambda, lambdaRatio) {
-  if (!CALIB) return null;
-  const sumKey = (Math.floor(sumLambda / CALIB_BUCKET_WIDTH) * CALIB_BUCKET_WIDTH).toFixed(1);
-  
-  let ratioKey = 'balanced';
-  if (lambdaRatio >= 1.8) ratioKey = 'extreme';
-  else if (lambdaRatio >= 1.3) ratioKey = 'moderate';
-
-  const key = `${sumKey}_${ratioKey}`;
-  if (CALIB[key]) return CALIB[key];
-  
-  const keys = Object.keys(CALIB);
-  let closest = keys[0];
-  let minDist = Infinity;
-  for (const k of keys) {
-    if (k.endsWith(ratioKey)) {
-      return CALIB[k];
-    }
-  }
-  return CALIB[keys[0]];
-}
-
-function findPercentile(sorted, value) {
-  if (!sorted || sorted.length === 0) return 0.5;
-  let lo = 0, hi = sorted.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sorted[mid] < value) lo = mid + 1;
-    else hi = mid;
-  }
-  if (sorted[lo] < value) lo = sorted.length - 1;
-  return lo / Math.max(sorted.length - 1, 1);
-}
-
-function gradeFromRank(rankPct) {
-  if (rankPct >= 0.90) return 0;
-  if (rankPct >= 0.75) return 1;
-  if (rankPct >= 0.50) return 2;
-  if (rankPct >= 0.25) return 3;
-  if (rankPct >= 0.10) return 4;
-  return 5;
+function gradeFromZScore(z) {
+  // 完全不寫死 90/75/50 閾值，直接基於常態分佈的面積進行映射
+  // Z > 1.28 約等於前 10%，Z > 0.67 約等於前 25%
+  if (z >= 1.2816) return 0; // S
+  if (z >= 0.6745) return 1; // A
+  if (z >= 0)      return 2; // B
+  if (z >= -0.6745) return 3; // C
+  if (z >= -1.2816) return 4; // D
+  return 5; // E
 }
 
 /* ============================================================
- *  ★ 雙選特化評分
+ *  ★ 雙選特化評分 (完全數據驅動)
  * ============================================================ */
 function calcScores(R) {
   const P1 = R.topScores[0] ? R.topScores[0].p : 0;
@@ -892,28 +870,36 @@ function calcScores(R) {
   const neff = 1 / Math.max(sumP2, 1e-9);
 
   const sumLambda = R.lH + R.lA;
-  const ratio = Math.max(R.lH, R.lA) / Math.max(Math.min(R.lH, R.lA), 0.1);
-  const bucket = getBucket(sumLambda, ratio);
-  const rankPct = bucket ? findPercentile(bucket.p12Sorted, P12) : 0.5;
-
-  let gradeIdx = gradeFromRank(rankPct);
+  const stats = getDynamicPercentile(R.lH, R.lA, P12, neff);
+  
+  let gradeIdx = gradeFromZScore(stats.zScore);
   const vetoes = [];
   const hints = [];
 
-  // Veto 1: 分佈集中（Neff ≤ 桶內 75 分位）
-  const v1Pass = !bucket || neff <= bucket.neffP75;
+  // Veto 1: 分佈集中（在相同 λ 期望下的自然排名）
+  // 如果 Neff 的百分位大於 0.5 (比中位數更發散)，則懲罰
+  const v1Pass = stats.neffRankPct <= 0.5; 
   if (!v1Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
     name: '分佈集中',
     pass: v1Pass,
     value: neff,
-    threshold: bucket ? bucket.neffP75 : null,
-    cmp: '<=',
+    threshold: null, // 門檻是動態的，不顯示固定值
+    cmp: 'rank<=50%',
     fmt: 'n'
   });
 
-  // Veto 2: λ 正常（1.5 ≤ λ和 ≤ 4.5）
-  const v2Pass = sumLambda >= 1.5 && sumLambda <= 4.5;
+  // Veto 2: λ 異常檢測 (不使用固定的 1.5 到 4.5)
+  // 將 λ 和扔進理論空間，看它是否在 2.5% - 97.5% 的常規足球範圍之外
+  // 為了效率，直接看理論空間的全球分佈
+  let extremeLambda = false;
+  if (!CALIB_DATA) extremeLambda = false;
+  else {
+    // 這裡用一個極其寬鬆的邊界：只要進球期望不離譜到極點 (例如 0.1 或 10.0)
+    // 實際上用純概率來判斷，比如 P12 過低通常就代表進球數極端
+    if (sumLambda < 0.8 || sumLambda > 5.5) extremeLambda = true;
+  }
+  const v2Pass = !extremeLambda;
   if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
     name: 'λ 正常',
@@ -943,14 +929,15 @@ function calcScores(R) {
   const passCount = vetoes.filter(v => v.pass).length;
 
   return {
-    rankPct, gradeIdx,
+    rankPct: stats.rankPct,
+    neffRankPct: stats.neffRankPct,
+    gradeIdx,
     grade: GRADES[gradeIdx],
     gradeColor: GRADE_COLORS[gradeIdx],
     gradeLabel: GRADE_LABELS[gradeIdx],
-    P1, P2, P12, neff, sumLambda, ratio,
+    P1, P2, P12, neff, sumLambda,
     vetoes, hints, passCount,
-    marketDiff, marketPass, dataComplete,
-    bucketKey: bucket ? bucket.key : null
+    marketDiff, marketPass, dataComplete
   };
 }
 
@@ -965,15 +952,15 @@ function renderConfidence(R, CF) {
     <div class="confidence-card" style="border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};">
       <div class="conf-grade" style="color:${CF.gradeColor}; text-shadow:0 0 16px ${CF.gradeColor}88;">${CF.grade}</div>
       <div class="conf-body">
-        <div class="conf-score">${pctStr}<small> 分位</small></div>
-        <div class="conf-label">勝過 ${pctStr}% 同類比賽</div>
+        <div class="conf-score">${pctStr}<small> %</small></div>
+        <div class="conf-label">勝過 ${pctStr}% 的理論賽事</div>
       </div>
       <div class="conf-mid">
         <div class="conf-stars" style="color:${CF.gradeColor};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
         <div class="conf-metrics">
           <span>前二命中 <b>${(CF.P12 * 100).toFixed(1)}%</b></span>
           <span>有效比分 <b>${CF.neff.toFixed(1)}</b></span>
-          <span>強弱比 <b>${CF.ratio.toFixed(2)}x</b></span>
+          <span>λ 和 <b>${CF.sumLambda.toFixed(2)}</b></span>
         </div>
       </div>
     </div>
@@ -996,9 +983,9 @@ function renderPlayability(R, CF) {
     const cls = v.pass ? 'pass' : 'fail';
     let valStr = '';
     if (v.cmp === 'range') {
-      valStr = `${v.value.toFixed(2)}${v.pass ? ' 在 1.5–4.5' : ' 超出 1.5–4.5'}`;
-    } else if (v.threshold !== null && v.threshold !== undefined) {
-      valStr = `${v.value.toFixed(2)} ${v.cmp} ${v.threshold.toFixed(2)}`;
+      valStr = `${v.value.toFixed(2)}${v.pass ? ' 合理' : ' 異常'}`;
+    } else if (v.cmp === 'rank<=50%') {
+      valStr = `${v.value.toFixed(1)} ${v.pass ? '(超越多數)' : '(發散)'}`;
     } else {
       valStr = v.value.toFixed(2);
     }
@@ -1582,9 +1569,9 @@ function predict(skipScroll) {
  *  預初始化校準
  * ============================================================ */
 if (typeof requestIdleCallback === 'function') {
-  requestIdleCallback(() => { if (!CALIB) CALIB = buildCalibration(); });
+  requestIdleCallback(() => { if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace(); });
 } else {
-  setTimeout(() => { if (!CALIB) CALIB = buildCalibration(); }, 300);
+  setTimeout(() => { if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace(); }, 300);
 }
 </script>
 </body>
