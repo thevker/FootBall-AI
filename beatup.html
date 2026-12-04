@@ -35,13 +35,6 @@
     -webkit-mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
     mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
   }
-  #app.screen-flash::after {
-    content:''; position:absolute; inset:0; pointer-events:none;
-    background:radial-gradient(circle at 50% 45%, var(--flash-color, rgba(46,168,255,.30)), transparent 62%);
-    animation:screenFlash .26s ease-out;
-    z-index:15;
-  }
-  @keyframes screenFlash { 0%{opacity:1} 100%{opacity:0} }
 
   /* ---------- HUD ---------- */
   #hud {
@@ -108,10 +101,10 @@
     flex:1 1 0; max-width:54px;
     height:44px;
     border-radius:12px;
-    border:2px solid rgba(255,255,255,.08);
-    background:rgba(255,255,255,.03);
+    border:2px solid rgba(0,245,255,.28);
+    background:rgba(0,245,255,.075);
     display:grid; place-items:center;
-    color:rgba(255,255,255,.16);
+    color:rgba(155,225,255,.66);
     transition:color .1s, border-color .1s, background .1s, transform .1s, box-shadow .1s;
   }
   .seq-arrow svg {
@@ -144,7 +137,7 @@
     75% { transform:translateX(5px); }
   }
 
-  /* ---------- 下一輪預告（強化可見度） ---------- */
+  /* ---------- 下一輪預告 ---------- */
   #nextWrap {
     display:flex; align-items:center; gap:8px;
     width:100%; padding:0 10px;
@@ -169,10 +162,10 @@
     flex:1 1 0; max-width:54px;
     height:30px;
     border-radius:8px;
-    border:1.5px solid rgba(140,200,255,.24);
-    background:rgba(140,200,255,.07);
+    border:1.5px solid rgba(140,200,255,.34);
+    background:rgba(140,200,255,.09);
     display:grid; place-items:center;
-    color:rgba(175,215,255,.55);
+    color:rgba(190,228,255,.72);
     box-shadow:inset 0 0 8px rgba(140,200,255,.08);
   }
   .next-arrow svg {
@@ -368,11 +361,45 @@
   #saveBox {
     display:none;
     gap:6px;
-    width:100%; max-width:300px;
+    width:100%; max-width:340px;
+    align-items:center;
   }
   #saveBox.show { display:flex; }
+  #avatarInput { display:none; }
+  #avatarPick {
+    flex:0 0 auto;
+    width:44px; height:44px;
+    padding:0;
+    border-radius:50%;
+    border:2px solid rgba(0,245,255,.35);
+    background:rgba(0,245,255,.07);
+    overflow:hidden;
+    display:grid; place-items:center;
+    color:rgba(150,205,255,.75);
+    touch-action:manipulation;
+    transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  #avatarPick:active {
+    transform:scale(.93);
+    border-color:#00f5ff;
+    box-shadow:0 0 16px rgba(0,245,255,.35);
+  }
+  #avatarPreview {
+    width:100%; height:100%;
+    display:grid; place-items:center;
+    color:inherit;
+  }
+  #avatarPreview img {
+    width:100%; height:100%;
+    object-fit:cover; display:block;
+  }
+  #avatarPreview svg {
+    width:62%; height:62%;
+    fill:currentColor; display:block;
+  }
+
   #nameInput {
-    flex:1 1 auto; min-width:0;
+    flex:1 1 auto; min-width:60px;
     padding:10px 12px;
     border-radius:10px;
     border:1px solid rgba(0,245,255,.3);
@@ -418,6 +445,24 @@
     border-radius:4px;
   }
   .brow .rk { flex:0 0 12px; text-align:right; color:rgba(140,200,255,.35); font-variant-numeric:tabular-nums; }
+  .brow .bav {
+    flex:0 0 auto;
+    width:16px; height:16px;
+    border-radius:50%;
+    border:1px solid rgba(0,245,255,.3);
+    background:rgba(0,245,255,.08);
+    overflow:hidden;
+    display:grid; place-items:center;
+    color:rgba(140,200,255,.6);
+  }
+  .brow .bav img {
+    width:100%; height:100%;
+    object-fit:cover; display:block;
+  }
+  .brow .bav svg {
+    width:70%; height:70%;
+    fill:currentColor; display:block;
+  }
   .brow .nm {
     flex:1 1 auto; min-width:0;
     text-align:left;
@@ -485,8 +530,12 @@
       <div id="ovDesc"></div>
       <div id="ovStats"></div>
       <div id="saveBox">
+        <input id="avatarInput" type="file" accept="image/*" hidden>
+        <button id="avatarPick" type="button" title="Upload avatar">
+          <span id="avatarPreview"></span>
+        </button>
         <input id="nameInput" type="text" maxlength="10" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
-        <button id="saveBtn">SAVE</button>
+        <button id="saveBtn" type="button">SAVE</button>
       </div>
       <div id="boards">
         <div class="board">
@@ -520,13 +569,13 @@
   var MAX_MISS    = 3;
   var MULT_STEP   = 1.05;
   var STYLE_EVERY = 4;
+  var MIX_SIZE    = 3;
 
   var LS_SCORE = 'beatup_lb_score_v3';
   var LS_BPM   = 'beatup_lb_bpm_v3';
   var LS_NAME  = 'beatup_name_v2';
   var LB_SIZE  = 8;
 
-  /* Judgement windows are expressed in beats (relative to the note time) */
   var GRADES = [
     { key:'perfect', label:'PERFECT', base:500, win:0.12 },
     { key:'great',   label:'GREAT',   base:250, win:0.25 },
@@ -709,7 +758,26 @@
     }
   ];
 
+  /* 主要 EDM 風格池（用名稱對應回 STYLES 索引） */
+  var EDM_STYLE_NAMES = ['NEON','TRANCE','ACID','HARDCORE','DUBSTEP','ELECTRO','DNB','SYNTHWAVE'];
+  var EDM_POOL = (function () {
+    var out = [];
+    EDM_STYLE_NAMES.forEach(function (n) {
+      for (var i = 0; i < STYLES.length; i++) {
+        if (STYLES[i].name === n) { out.push(i); break; }
+      }
+    });
+    return out;
+  })();
+
   var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
+  /* 預設匿名頭像（問號人） */
+  var DEFAULT_AVATAR_SVG =
+    '<svg viewBox="0 0 24 24" fill="currentColor">' +
+      '<circle cx="12" cy="7.6" r="3.6"/>' +
+      '<path d="M12 13.2c-4.1 0-7.5 2.5-7.5 6.5V21h15v-1.3c0-4-3.4-6.5-7.5-6.5z"/>' +
+    '</svg>';
 
   /* =========================================================
      DOM
@@ -734,6 +802,9 @@
   var saveBox    = $('saveBox');
   var nameInput  = $('nameInput');
   var saveBtn    = $('saveBtn');
+  var avatarInput   = $('avatarInput');
+  var avatarPick    = $('avatarPick');
+  var avatarPreview = $('avatarPreview');
   var boardsEl   = $('boards');
   var scoreBoardEl = $('scoreBoard');
   var bpmBoardEl   = $('bpmBoard');
@@ -813,7 +884,6 @@
     musicBus.gain.linearRampToValueAtTime(0.0001, t + 0.35);
   }
 
-  /* ---------- drums ---------- */
   function kick(t, vol) {
     vol = vol == null ? 1 : vol;
     var o = ac.createOscillator();
@@ -885,7 +955,6 @@
     src.start(t); src.stop(t + dur + 0.02);
   }
 
-  /* ---------- tonal ---------- */
   function bass(t, freq, dur, st) {
     var o = ac.createOscillator();
     o.type = st.bassWave;
@@ -933,7 +1002,6 @@
     });
   }
 
-  /* ---------- SFX through master ---------- */
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
@@ -1007,7 +1075,7 @@
      STATE
      ========================================================= */
   var S = {
-    phase: 'idle',          // idle | starting | playing | over
+    phase: 'idle',
     saved: false,
     muted: false,
 
@@ -1021,6 +1089,8 @@
     round: null,
     next: null,
     ptr: 0,
+
+    avatar: null,
 
     rafId: null
   };
@@ -1052,21 +1122,96 @@
   }
 
   /* =========================================================
+     AVATAR
+     ========================================================= */
+  function setAvatarPreview(dataUrl) {
+    if (!avatarPreview) return;
+    avatarPreview.innerHTML = dataUrl
+      ? '<img src="' + dataUrl + '" alt="">'
+      : DEFAULT_AVATAR_SVG;
+  }
+
+  function avatarNode(avatar) {
+    var el = document.createElement('span');
+    el.className = 'bav';
+    if (avatar) {
+      var img = document.createElement('img');
+      img.src = avatar;
+      img.alt = '';
+      el.appendChild(img);
+    } else {
+      el.innerHTML = DEFAULT_AVATAR_SVG;
+    }
+    return el;
+  }
+
+  /* 裁切為正方形並壓縮成 96x96 JPEG，降低 localStorage 用量 */
+  function compressImage(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var size = 96;
+          var cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          var ctx = cv.getContext('2d');
+          var w = img.width || 1;
+          var h = img.height || 1;
+          var s = Math.min(w, h);
+          var sx = (w - s) / 2;
+          var sy = (h - s) / 2;
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+          cb(cv.toDataURL('image/jpeg', 0.72));
+        } catch (err) { cb(null); }
+      };
+      img.onerror = function () { cb(null); };
+      img.src = e.target.result;
+    };
+    reader.onerror = function () { cb(null); };
+    reader.readAsDataURL(file);
+  }
+
+  /* =========================================================
      TIME / CHART
      ========================================================= */
   function nowRel() {
     return ac ? (ac.currentTime - S.audioStart) : 0;
   }
 
+  /* 每 STYLE_EVERY 輪為一個 block，從 EDM 池抽 MIX_SIZE 種風格輪替。
+     用快取確保同一 block 內重複呼叫得到相同結果（調度與 HUD 才會一致）。 */
+  var _styleBlocks = {};
+
+  function styleBlockMix(blockIndex) {
+    if (_styleBlocks[blockIndex]) return _styleBlocks[blockIndex];
+
+    var pool = EDM_POOL.slice();
+    var mix = [];
+    for (var i = 0; i < MIX_SIZE && pool.length; i++) {
+      var p = Math.floor(Math.random() * pool.length);
+      mix.push(pool.splice(p, 1)[0]);
+    }
+    _styleBlocks[blockIndex] = mix;
+
+    var keys = Object.keys(_styleBlocks);
+    if (keys.length > 16) {
+      keys.sort(function (a, b) { return a - b; });
+      for (var k = 0; k < keys.length - 16; k++) delete _styleBlocks[keys[k]];
+    }
+    return mix;
+  }
+
   function styleFor(index) {
-    return STYLES[Math.floor(index / STYLE_EVERY) % STYLES.length];
+    var block = Math.floor(index / STYLE_EVERY);
+    var mix = styleBlockMix(block);
+    return STYLES[mix[index % mix.length]] || STYLES[0];
   }
 
   function multFor(index) {
     return Math.pow(MULT_STEP, index);
   }
 
-  /* completely random — no anti-repeat */
   function randomDir() {
     return DIRS[Math.floor(Math.random() * DIRS.length)];
   }
@@ -1153,7 +1298,7 @@
         if (bar === 1 || bar === 3) snare(t, s);
         if (bar === 2) snare(t + beatLen * 0.5, s * 0.6);
         break;
-      default: /* basic */
+      default:
         if (bar === 0) kick(t, k);
         if (bar === 2) { kick(t, k * 0.8); kick(t + beatLen * 0.5, k * 0.5); }
         if (bar === 1 || bar === 3) snare(t, s);
@@ -1170,7 +1315,6 @@
     var c0 = st.chords[ci % st.chords.length];
     var c1 = st.chords[(ci + 1) % st.chords.length];
 
-    /* riser + crash on style change */
     if (r.index > 0 && r.index % STYLE_EVERY === 0) {
       riser(abs - beatLen * 2, beatLen * 2);
       crash(abs, 0.16);
@@ -1185,17 +1329,14 @@
 
       scheduleDrums(st, t, beatLen, bar);
 
-      /* hats */
       var hs = st.hatSplit;
       for (var h = 0; h < hs; h++) {
         var hv = st.hatVol * (h === 0 ? 1 : (h === hs - 1 ? 0.6 : 0.78));
         hat(t + h * beatLen / hs, hv);
       }
 
-      /* bass */
       bass(t, c.bass, beatLen * 0.85, st);
 
-      /* arp */
       pluck(t, c.arp[i % c.arp.length], st.pluckVol, st);
       if (st.arpDouble) {
         pluck(t + beatLen * 0.5, c.arp[(i + 2) % c.arp.length], st.pluckVol * 0.6, st);
@@ -1204,18 +1345,6 @@
 
     pad(abs, c0.pad, beatLen * 4, st);
     pad(abs + beatLen * 4, c1.pad, beatLen * 4, st);
-  }
-
-  /* =========================================================
-     SCREEN FLASH
-     ========================================================= */
-  function screenFlash(rgba) {
-    appEl.style.setProperty('--flash-color', rgba);
-    appEl.classList.remove('screen-flash');
-    void appEl.offsetWidth;
-    appEl.classList.add('screen-flash');
-    clearTimeout(appEl._ft);
-    appEl._ft = setTimeout(function () { appEl.classList.remove('screen-flash'); }, 280);
   }
 
   /* =========================================================
@@ -1231,7 +1360,6 @@
       return;
     }
 
-    /* release any focused input so keyboard works again */
     try {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     } catch (e) {}
@@ -1373,7 +1501,6 @@
       xperEl.classList.remove('big');
       void xperEl.offsetWidth;
       if (S.xper >= 2) xperEl.classList.add('big');
-      screenFlash('rgba(46,168,255,.30)');
     } else {
       S.xper = 0;
     }
@@ -1424,13 +1551,10 @@
 
     var dtBeats = (nowRel() - note.time) / S.round.beatLen;
 
-    /* way too early → ignore (no penalty) */
     if (dtBeats < -BAD_WIN) return;
 
-    /* wrong direction → MISS */
     if (dir !== note.dir) { resolveMiss(); return; }
 
-    /* too late */
     if (dtBeats > BAD_WIN) { resolveMiss(); return; }
 
     var g = gradeFor(Math.abs(dtBeats));
@@ -1526,7 +1650,6 @@
   }
 
   function render(t) {
-    /* countdown */
     var preLen = PRE_BEATS * (60 / START_BPM);
     if (t < preLen) {
       if (t < 0) {
@@ -1544,7 +1667,6 @@
       countEl.classList.remove('show');
     }
 
-    /* sequence */
     if (!S.round) return;
     var els = seqEl.children;
     for (var i = 0; i < S.round.notes.length; i++) {
@@ -1607,6 +1729,7 @@
       vl.textContent = String(field === 'score' ? e.score : e.bpm);
 
       row.appendChild(rk);
+      row.appendChild(avatarNode(e.avatar));
       row.appendChild(nm);
       row.appendChild(vl);
       el.appendChild(row);
@@ -1618,12 +1741,13 @@
     fillBoard(bpmBoardEl, loadBoard(LS_BPM), 'bpm', hlTs);
   }
 
-  function saveScore(name) {
+  function saveScore(name, avatar) {
     var entry = {
       name: name,
       score: S.score,
       bpm: S.bpm,
       xper: S.peakXPer,
+      avatar: avatar || null,
       ts: Date.now()
     };
 
@@ -1654,12 +1778,13 @@
       '<b style="color:#ff3860">MISS 0</b><br>' +
       'Chain PERFECTs to build <b>X-PER</b>.<br>' +
       'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
-      'Music style changes every 4 rounds (12 styles).<br>' +
+      'Music: 3 <em>EDM</em> styles mixed, reshuffled every 4 rounds.<br>' +
       '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
     ovStats.classList.remove('show');
     ovStats.innerHTML = '';
     saveBox.classList.remove('show');
+    setAvatarPreview(S.avatar);
     boardsEl.classList.add('show');
     renderBoards();
 
@@ -1683,6 +1808,7 @@
     saveBox.classList.add('show');
     nameInput.value = loadName();
     saveBtn.textContent = 'SAVE';
+    setAvatarPreview(S.avatar);
 
     boardsEl.classList.remove('show');
     renderBoards();
@@ -1698,7 +1824,7 @@
     if (!nm) nm = 'PLAYER';
 
     saveName(nm);
-    var ts = saveScore(nm);
+    var ts = saveScore(nm, S.avatar);
     S.saved = true;
 
     saveBox.classList.remove('show');
@@ -1718,6 +1844,21 @@
       doSave();
       nameInput.blur();
     }
+  });
+
+  avatarPick.addEventListener('click', function () {
+    avatarInput.click();
+  });
+
+  avatarInput.addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    compressImage(f, function (data) {
+      if (!data) return;
+      S.avatar = data;
+      setAvatarPreview(data);
+    });
+    avatarInput.value = '';
   });
 
   stopBtn.addEventListener('click', function () {
@@ -1747,6 +1888,7 @@
      INIT
      ========================================================= */
   updateHUD();
+  setAvatarPreview(S.avatar);
   showStartPanel();
 
 })();
