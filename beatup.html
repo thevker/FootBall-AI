@@ -250,6 +250,9 @@
     gap:8px;
     padding:4px 12px 8px;
   }
+  #pad.four { grid-template-rows:repeat(2,1fr); }
+  #pad.four .dir-btn[data-dir="left"],
+  #pad.four .dir-btn[data-dir="right"] { display:none; }
 
   .dir-btn {
     border:2px solid rgba(0,245,255,.22);
@@ -373,6 +376,30 @@
   }
   #ovDesc em { font-style:normal; color:#00f5ff; font-weight:700; }
   #ovDesc b { color:#ffd23f; font-weight:700; }
+
+  /* ---------- 模式選擇 ---------- */
+  #modeSelect {
+    display:flex; gap:8px;
+    margin:2px 0 2px;
+  }
+  .mode-btn {
+    padding:9px 15px;
+    border-radius:11px;
+    border:1px solid rgba(0,245,255,.28);
+    background:rgba(0,245,255,.055);
+    color:rgba(175,220,255,.7);
+    font-family:inherit; font-size:12px; font-weight:800;
+    letter-spacing:1.4px;
+    touch-action:manipulation;
+    transition:.15s;
+  }
+  .mode-btn.active {
+    background:linear-gradient(135deg, rgba(0,245,255,.30), rgba(77,255,210,.18));
+    border-color:#00f5ff;
+    color:#ffffff;
+    box-shadow:0 0 18px rgba(0,245,255,.42), inset 0 0 12px rgba(0,245,255,.18);
+  }
+  .mode-btn:active { transform:scale(.96); }
 
   #ovStats {
     display:none;
@@ -565,7 +592,7 @@
     <div class="stat"><span>SCORE</span><b id="score">0</b></div>
     <div class="stat"><span>BPM</span><b id="bpm">120</b></div>
     <div class="stat"><span>X-PER</span><b id="xper">0</b></div>
-    <div class="stat"><span>MISS</span><b id="missPips"><i></i><i></i><i></i></b></div>
+    <div class="stat"><span>MISS</span><b id="missPips"><i></i><i></i><i></i><i></i><i></i></b></div>
   </header>
 
   <main id="stage">
@@ -593,6 +620,12 @@
       <div id="ovTitle">BEAT UP</div>
       <div id="ovDev">DEVELOPER · SIBU</div>
       <div id="ovDesc"></div>
+
+      <div id="modeSelect">
+        <button class="mode-btn active" data-mode="six" type="button">六方向 ×1.00</button>
+        <button class="mode-btn" data-mode="four" type="button">四方向 ×0.75</button>
+      </div>
+
       <div id="ovStats"></div>
       <div id="saveBox">
         <input id="avatarInput" type="file" accept="image/*" hidden>
@@ -625,16 +658,17 @@
   /* =========================================================
      CONSTANTS
      ========================================================= */
-  var DIRS = ['ul', 'ur', 'left', 'right', 'dl', 'dr'];
+  var DIRS_SIX  = ['ul', 'ur', 'left', 'right', 'dl', 'dr'];
+  var DIRS_FOUR = ['ul', 'ur', 'dl', 'dr'];
 
   var PRE_BEATS   = 4;
   var ROUND_NOTES = 8;
   var START_BPM   = 120;
   var BPM_STEP    = 5;
-  var MAX_MISS    = 3;
+  var MAX_MISS    = 5;          // 5 次機會
   var MULT_STEP   = 1.05;
   var STYLE_EVERY = 4;
-  var MIX_SIZE    = 3;
+  var MIX_CAP     = 8;          // 風格池上限（超過淘汰最舊的）
 
   var LS_SCORE  = 'beatup_lb_score_v3';
   var LS_BPM    = 'beatup_lb_bpm_v3';
@@ -651,298 +685,7 @@
   ];
   var BAD_WIN = GRADES[GRADES.length - 1].win;
 
-  /* =========================================================
-     TONES（20 種音色配方）
-     ========================================================= */
-  var TONES = {
-    bright:   { bassWave:'sawtooth', bassCut:900,  bassVol:0.22, pluckWave:'sawtooth', pluckVol:0.045, pluckDecay:0.15, padWave:'sawtooth', padCut:1200, padVol:0.045, hatVol:0.045, hatSplit:2, kickVol:0.95, snareVol:0.78, arpDouble:false },
-    warm:     { bassWave:'triangle', bassCut:600,  bassVol:0.20, pluckWave:'triangle', pluckVol:0.045, pluckDecay:0.28, padWave:'triangle', padCut:900,  padVol:0.045, hatVol:0.040, hatSplit:2, kickVol:0.92, snareVol:0.72, arpDouble:false },
-    dark:     { bassWave:'sawtooth', bassCut:400,  bassVol:0.24, pluckWave:'square',   pluckVol:0.035, pluckDecay:0.18, padWave:'sawtooth', padCut:600,  padVol:0.040, hatVol:0.038, hatSplit:2, kickVol:1.00, snareVol:0.75, arpDouble:false },
-    acid:     { bassWave:'sawtooth', bassCut:1300, bassVol:0.26, pluckWave:'square',   pluckVol:0.030, pluckDecay:0.08, padWave:'sawtooth', padCut:1800, padVol:0.030, hatVol:0.040, hatSplit:4, kickVol:0.95, snareVol:0.68, arpDouble:false },
-    deep:     { bassWave:'sine',     bassCut:300,  bassVol:0.36, pluckWave:'triangle', pluckVol:0.045, pluckDecay:0.32, padWave:'triangle', padCut:800,  padVol:0.035, hatVol:0.040, hatSplit:2, kickVol:1.00, snareVol:0.72, arpDouble:false },
-    lush:     { bassWave:'sawtooth', bassCut:700,  bassVol:0.20, pluckWave:'sawtooth', pluckVol:0.038, pluckDecay:0.22, padWave:'sawtooth', padCut:1400, padVol:0.055, hatVol:0.042, hatSplit:3, kickVol:0.95, snareVol:0.75, arpDouble:true  },
-    thin:     { bassWave:'square',   bassCut:550,  bassVol:0.16, pluckWave:'square',   pluckVol:0.028, pluckDecay:0.12, padWave:'square',   padCut:800,  padVol:0.028, hatVol:0.036, hatSplit:2, kickVol:0.88, snareVol:0.65, arpDouble:false },
-    soft:     { bassWave:'triangle', bassCut:500,  bassVol:0.18, pluckWave:'triangle', pluckVol:0.040, pluckDecay:0.30, padWave:'triangle', padCut:1000, padVol:0.050, hatVol:0.035, hatSplit:2, kickVol:0.85, snareVol:0.65, arpDouble:false },
-    gritty:   { bassWave:'square',   bassCut:750,  bassVol:0.24, pluckWave:'square',   pluckVol:0.038, pluckDecay:0.10, padWave:'square',   padCut:1200, padVol:0.035, hatVol:0.045, hatSplit:3, kickVol:1.00, snareVol:0.85, arpDouble:false },
-    glass:    { bassWave:'triangle', bassCut:800,  bassVol:0.18, pluckWave:'triangle', pluckVol:0.055, pluckDecay:0.20, padWave:'sine',     padCut:2000, padVol:0.040, hatVol:0.045, hatSplit:3, kickVol:0.90, snareVol:0.70, arpDouble:true  },
-    metal:    { bassWave:'square',   bassCut:650,  bassVol:0.26, pluckWave:'square',   pluckVol:0.035, pluckDecay:0.07, padWave:'sawtooth', padCut:1500, padVol:0.040, hatVol:0.050, hatSplit:4, kickVol:1.05, snareVol:0.90, arpDouble:false },
-    dusty:    { bassWave:'triangle', bassCut:450,  bassVol:0.20, pluckWave:'triangle', pluckVol:0.038, pluckDecay:0.35, padWave:'triangle', padCut:700,  padVol:0.030, hatVol:0.030, hatSplit:2, kickVol:0.85, snareVol:0.60, arpDouble:false },
-    neon:     { bassWave:'sawtooth', bassCut:1000, bassVol:0.22, pluckWave:'sawtooth', pluckVol:0.045, pluckDecay:0.18, padWave:'sawtooth', padCut:1500, padVol:0.045, hatVol:0.042, hatSplit:3, kickVol:0.95, snareVol:0.75, arpDouble:true  },
-    tape:     { bassWave:'triangle', bassCut:520,  bassVol:0.20, pluckWave:'triangle', pluckVol:0.040, pluckDecay:0.26, padWave:'triangle', padCut:850,  padVol:0.042, hatVol:0.036, hatSplit:2, kickVol:0.88, snareVol:0.68, arpDouble:false },
-    chip:     { bassWave:'square',   bassCut:900,  bassVol:0.16, pluckWave:'square',   pluckVol:0.045, pluckDecay:0.10, padWave:'square',   padCut:1400, padVol:0.028, hatVol:0.040, hatSplit:4, kickVol:0.85, snareVol:0.65, arpDouble:true  },
-    organ:    { bassWave:'triangle', bassCut:600,  bassVol:0.20, pluckWave:'triangle', pluckVol:0.045, pluckDecay:0.40, padWave:'sine',     padCut:1100, padVol:0.050, hatVol:0.035, hatSplit:2, kickVol:0.85, snareVol:0.68, arpDouble:false },
-    pluck:    { bassWave:'triangle', bassCut:550,  bassVol:0.18, pluckWave:'triangle', pluckVol:0.055, pluckDecay:0.12, padWave:'triangle', padCut:900,  padVol:0.028, hatVol:0.042, hatSplit:3, kickVol:0.90, snareVol:0.72, arpDouble:true  },
-    ambient:  { bassWave:'sine',     bassCut:280,  bassVol:0.20, pluckWave:'sine',     pluckVol:0.030, pluckDecay:0.60, padWave:'sine',     padCut:1500, padVol:0.070, hatVol:0.022, hatSplit:1, kickVol:0.65, snareVol:0.45, arpDouble:false },
-    supersaw: { bassWave:'sawtooth', bassCut:1100, bassVol:0.22, pluckWave:'sawtooth', pluckVol:0.040, pluckDecay:0.25, padWave:'sawtooth', padCut:1800, padVol:0.060, hatVol:0.045, hatSplit:4, kickVol:1.00, snareVol:0.80, arpDouble:true  },
-    sub:      { bassWave:'sine',     bassCut:250,  bassVol:0.42, pluckWave:'triangle', pluckVol:0.035, pluckDecay:0.30, padWave:'triangle', padCut:650,  padVol:0.030, hatVol:0.038, hatSplit:2, kickVol:1.05, snareVol:0.70, arpDouble:false }
-  };
-
-  /* =========================================================
-     CHORDS（15 種和弦進行，每組 4 個和弦）
-     ========================================================= */
-  var CHORDS = {
-    aMin: [
-      { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,523.25] },
-      { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,440.00] },
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,659.25] },
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,493.88] }
-    ],
-    dMin: [
-      { bass: 73.42, pad:[146.83,174.61,220.00], arp:[293.66,349.23,440.00,587.33] },
-      { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] },
-      { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,698.46] },
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] }
-    ],
-    eMin: [
-      { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88,659.25] },
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
-      { bass:146.83, pad:[293.66,369.99,440.00], arp:[587.33,739.99,880.00,1174.66] }
-    ],
-    gMaj: [
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
-      { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88,659.25] },
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
-      { bass:146.83, pad:[293.66,369.99,440.00], arp:[587.33,739.99,880.00,1174.66] }
-    ],
-    cMaj: [
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
-      { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
-      { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,698.46] },
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] }
-    ],
-    fMaj: [
-      { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,698.46] },
-      { bass: 73.42, pad:[146.83,174.61,220.00], arp:[293.66,349.23,440.00,587.33] },
-      { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] },
-      { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] }
-    ],
-    aPhryg: [
-      { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
-      { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] },
-      { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
-      { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] }
-    ],
-    eDor: [
-      { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88,659.25] },
-      { bass: 92.50, pad:[185.00,220.00,277.18], arp:[369.99,440.00,554.37,739.99] },
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
-      { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] }
-    ],
-    bMin: [
-      { bass: 61.74, pad:[123.47,146.83,185.00], arp:[246.94,293.66,369.99,493.88] },
-      { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
-      { bass: 73.42, pad:[146.83,185.00,220.00], arp:[293.66,369.99,440.00,587.33] },
-      { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] }
-    ],
-    fsMin: [
-      { bass: 92.50, pad:[185.00,220.00,277.18], arp:[369.99,440.00,554.37,739.99] },
-      { bass: 73.42, pad:[146.83,185.00,220.00], arp:[293.66,369.99,440.00,587.33] },
-      { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] },
-      { bass: 82.41, pad:[164.81,207.65,246.94], arp:[329.63,415.30,493.88,659.25] }
-    ],
-    csMin: [
-      { bass: 69.30, pad:[138.59,174.61,207.65], arp:[277.18,349.23,415.30,554.37] },
-      { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] },
-      { bass: 82.41, pad:[164.81,207.65,246.94], arp:[329.63,415.30,493.88,659.25] },
-      { bass:123.47, pad:[246.94,311.13,369.99], arp:[493.88,622.25,739.99,987.77] }
-    ],
-    gsMin: [
-      { bass:103.83, pad:[207.65,246.94,311.13], arp:[415.30,493.88,622.25,830.61] },
-      { bass: 82.41, pad:[164.81,207.65,246.94], arp:[329.63,415.30,493.88,659.25] },
-      { bass:123.47, pad:[246.94,311.13,369.99], arp:[493.88,622.25,739.99,987.77] },
-      { bass: 92.50, pad:[185.00,220.00,277.18], arp:[369.99,440.00,554.37,739.99] }
-    ],
-    bbMin: [
-      { bass:116.54, pad:[233.08,277.18,349.23], arp:[466.16,554.37,698.46,932.33] },
-      { bass: 92.50, pad:[185.00,220.00,277.18], arp:[369.99,440.00,554.37,739.99] },
-      { bass: 69.30, pad:[138.59,174.61,207.65], arp:[277.18,349.23,415.30,554.37] },
-      { bass:103.83, pad:[207.65,261.63,311.13], arp:[415.30,523.25,622.25,830.61] }
-    ],
-    ambient: [
-      { bass: 65.41, pad:[130.81,164.81,196.00], arp:[261.63,329.63,392.00,523.25] },
-      { bass: 55.00, pad:[110.00,130.81,164.81], arp:[220.00,261.63,329.63,440.00] },
-      { bass: 43.65, pad:[ 87.31,110.00,130.81], arp:[174.61,220.00,261.63,349.23] },
-      { bass: 49.00, pad:[ 98.00,123.47,146.83], arp:[196.00,246.94,293.66,392.00] }
-    ],
-    jazzy: [
-      { bass: 73.42, pad:[146.83,174.61,220.00], arp:[293.66,349.23,440.00,587.33] },
-      { bass: 49.00, pad:[ 98.00,123.47,146.83], arp:[196.00,246.94,293.66,392.00] },
-      { bass: 65.41, pad:[130.81,164.81,196.00], arp:[261.63,329.63,392.00,523.25] },
-      { bass: 55.00, pad:[110.00,138.59,164.81], arp:[220.00,277.18,329.63,440.00] }
-    ]
-  };
-
-  /* =========================================================
-     STYLE DEFS（128 種曲風）
-     ========================================================= */
-  var STYLE_DEFS = [
-    /* House / Techno / Trance / Hard */
-    { name:'HOUSE',              drum:'four',      tone:'bright',   chords:'aMin' },
-    { name:'DEEP HOUSE',         drum:'four',      tone:'deep',     chords:'dMin' },
-    { name:'TECH HOUSE',         drum:'four',      tone:'dark',     chords:'eMin' },
-    { name:'PROGRESSIVE HOUSE',  drum:'four',      tone:'lush',     chords:'gMaj' },
-    { name:'TRIBAL HOUSE',       drum:'four',      tone:'warm',     chords:'aPhryg' },
-    { name:'SOULFUL HOUSE',      drum:'four',      tone:'soft',     chords:'fMaj' },
-    { name:'ACID HOUSE',         drum:'four',      tone:'acid',     chords:'aMin' },
-    { name:'BASS HOUSE',         drum:'four',      tone:'gritty',   chords:'dMin' },
-    { name:'G-HOUSE',            drum:'garage',    tone:'sub',      chords:'eMin' },
-    { name:'ELECTRO HOUSE',      drum:'four',      tone:'neon',     chords:'gMaj' },
-    { name:'FUTURE HOUSE',       drum:'four',      tone:'supersaw', chords:'cMaj' },
-    { name:'TROPICAL HOUSE',     drum:'four',      tone:'glass',    chords:'fMaj' },
-    { name:'TECHNO',             drum:'four',      tone:'dark',     chords:'aPhryg' },
-    { name:'MINIMAL TECHNO',     drum:'four',      tone:'thin',     chords:'eDor' },
-    { name:'DUB TECHNO',         drum:'four',      tone:'deep',     chords:'dMin' },
-    { name:'HARD TECHNO',        drum:'schranz',   tone:'metal',    chords:'aPhryg' },
-    { name:'ACID TECHNO',        drum:'four',      tone:'acid',     chords:'eMin' },
-    { name:'SCHRANZ',            drum:'schranz',   tone:'metal',    chords:'bMin' },
-    { name:'INDUSTRIAL TECHNO',  drum:'hard',      tone:'gritty',   chords:'csMin' },
-    { name:'TRANCE',             drum:'four',      tone:'supersaw', chords:'aMin' },
-    { name:'PSYTRANCE',          drum:'four',      tone:'neon',     chords:'eDor' },
-    { name:'PROGRESSIVE TRANCE', drum:'four',      tone:'lush',     chords:'gMaj' },
-    { name:'UPLIFTING TRANCE',   drum:'four',      tone:'bright',   chords:'cMaj' },
-    { name:'HARD TRANCE',        drum:'hard',      tone:'supersaw', chords:'aMin' },
-    { name:'HARDSTYLE',          drum:'hard',      tone:'gritty',   chords:'dMin' },
-    { name:'RAWSTYLE',           drum:'hard',      tone:'metal',    chords:'bMin' },
-    { name:'FRENCHCORE',         drum:'hard',      tone:'metal',    chords:'fsMin' },
-    { name:'GABBER',             drum:'hard',      tone:'gritty',   chords:'aPhryg' },
-    { name:'MAKINA',             drum:'hard',      tone:'neon',     chords:'eMin' },
-    { name:'HAPPY HARDCORE',     drum:'hard',      tone:'bright',   chords:'cMaj' },
-    { name:'UK HARDCORE',        drum:'hard',      tone:'bright',   chords:'gMaj' },
-    { name:'BOUNCY TECHNO',      drum:'four',      tone:'neon',     chords:'aMin' },
-    { name:'HARD DANCE',         drum:'hard',      tone:'supersaw', chords:'eMin' },
-    { name:'HARD HOUSE',         drum:'hard',      tone:'gritty',   chords:'dMin' },
-
-    /* Bass music */
-    { name:'DUBSTEP',            drum:'half',      tone:'deep',     chords:'eMin' },
-    { name:'RIDDIM',             drum:'half',      tone:'gritty',   chords:'bMin' },
-    { name:'MELODIC DUBSTEP',    drum:'half',      tone:'lush',     chords:'gsMin' },
-    { name:'FUTURE BASS',        drum:'half',      tone:'supersaw', chords:'cMaj' },
-    { name:'DRUM & BASS',        drum:'dnb',       tone:'neon',     chords:'eMin' },
-    { name:'LIQUID DNB',         drum:'dnb',       tone:'soft',     chords:'gMaj' },
-    { name:'NEUROFUNK',          drum:'dnb',       tone:'metal',    chords:'bMin' },
-    { name:'JUMP UP',            drum:'dnb',       tone:'gritty',   chords:'aPhryg' },
-    { name:'JUNGLE',             drum:'dnb',       tone:'warm',     chords:'fMaj' },
-    { name:'BREAKBEAT',          drum:'break',     tone:'neon',     chords:'aMin' },
-    { name:'BIG BEAT',           drum:'break',     tone:'gritty',   chords:'eMin' },
-    { name:'BREAKCORE',          drum:'breakcore', tone:'metal',    chords:'fsMin' },
-    { name:'EXTRATONE',          drum:'breakcore', tone:'neon',     chords:'bMin' },
-    { name:'SPLITTERCORE',       drum:'breakcore', tone:'gritty',   chords:'bbMin' },
-
-    /* Trap / Hip-hop / Urban */
-    { name:'TRAP',               drum:'trap',      tone:'sub',      chords:'aPhryg' },
-    { name:'FUTURE TRAP',        drum:'trap',      tone:'neon',     chords:'eMin' },
-    { name:'DRIFT PHONK',        drum:'phonk',     tone:'deep',     chords:'dMin' },
-    { name:'PHONK',              drum:'phonk',     tone:'sub',      chords:'bMin' },
-    { name:'MEMPHIS',            drum:'phonk',     tone:'dusty',    chords:'eMin' },
-    { name:'DRILL',              drum:'trap',      tone:'dark',     chords:'gsMin' },
-    { name:'GRIME',              drum:'trap',      tone:'gritty',   chords:'eDor' },
-    { name:'UK DRILL',           drum:'trap',      tone:'metal',    chords:'bMin' },
-    { name:'HYPERPOP',           drum:'trap',      tone:'bright',   chords:'cMaj' },
-    { name:'GLITCHCORE',         drum:'breakcore', tone:'neon',     chords:'fsMin' },
-    { name:'HEXD',               drum:'trap',      tone:'chip',     chords:'eMin' },
-    { name:'DIGICORE',           drum:'trap',      tone:'glass',    chords:'gMaj' },
-    { name:'LO-FI HIP HOP',      drum:'break',     tone:'dusty',    chords:'fMaj' },
-    { name:'BOOM BAP',           drum:'break',     tone:'warm',     chords:'aMin' },
-    { name:'JAZZ RAP',           drum:'break',     tone:'organ',    chords:'jazzy' },
-
-    /* UK / Garage */
-    { name:'UK GARAGE',          drum:'garage',    tone:'warm',     chords:'eDor' },
-    { name:'2-STEP',             drum:'garage',    tone:'soft',     chords:'gMaj' },
-    { name:'SPEED GARAGE',       drum:'garage',    tone:'bright',   chords:'aMin' },
-    { name:'BREAKS',             drum:'break',     tone:'neon',     chords:'eMin' },
-    { name:'AMAPIANO',           drum:'trap',      tone:'soft',     chords:'fMaj' },
-
-    /* Retro / Synth */
-    { name:'SYNTHWAVE',          drum:'basic',     tone:'neon',     chords:'aPhryg' },
-    { name:'DARKSYNTH',          drum:'basic',     tone:'dark',     chords:'bMin' },
-    { name:'OUTRUN',             drum:'basic',     tone:'neon',     chords:'eMin' },
-    { name:'RETROWAVE',          drum:'basic',     tone:'bright',   chords:'gMaj' },
-    { name:'VAPORWAVE',          drum:'half',      tone:'soft',     chords:'gMaj' },
-    { name:'FUTURE FUNK',        drum:'four',      tone:'supersaw', chords:'fMaj' },
-    { name:'CITY POP',           drum:'disco',     tone:'soft',     chords:'cMaj' },
-    { name:'ITALO DISCO',        drum:'disco',     tone:'bright',   chords:'aMin' },
-    { name:'NU DISCO',           drum:'disco',     tone:'warm',     chords:'fMaj' },
-    { name:'DISCO',              drum:'disco',     tone:'bright',   chords:'gMaj' },
-    { name:'BOOGIE',             drum:'disco',     tone:'warm',     chords:'cMaj' },
-    { name:'HI-NRG',             drum:'four',      tone:'bright',   chords:'aMin' },
-    { name:'EUROBEAT',           drum:'four',      tone:'neon',     chords:'eMin' },
-    { name:'ITALO DANCE',        drum:'four',      tone:'bright',   chords:'gMaj' },
-    { name:'HANDS UP',           drum:'four',      tone:'supersaw', chords:'aMin' },
-    { name:'SYNTHPOP',           drum:'basic',     tone:'glass',    chords:'cMaj' },
-    { name:'NEW WAVE',           drum:'basic',     tone:'warm',     chords:'eMin' },
-    { name:'DARKWAVE',           drum:'basic',     tone:'dark',     chords:'bMin' },
-    { name:'EBM',                drum:'hard',      tone:'metal',    chords:'eDor' },
-    { name:'NEW ROMANTIC',       drum:'basic',     tone:'lush',     chords:'gMaj' },
-    { name:'POST-PUNK',          drum:'basic',     tone:'thin',     chords:'eMin' },
-
-    /* Chiptune / Game */
-    { name:'CHIPTUNE',           drum:'basic',     tone:'chip',     chords:'cMaj' },
-    { name:'BITPOP',             drum:'four',      tone:'chip',     chords:'gMaj' },
-    { name:'NINTENDOCORE',       drum:'hard',      tone:'chip',     chords:'aMin' },
-    { name:'CHIPBREAK',          drum:'break',     tone:'chip',     chords:'eMin' },
-    { name:'GLITCH',             drum:'break',     tone:'glass',    chords:'fsMin' },
-    { name:'IDM',                drum:'break',     tone:'thin',     chords:'ambient' },
-
-    /* Funk / Soul / Jazz */
-    { name:'FUNK',               drum:'disco',     tone:'warm',     chords:'dMin' },
-    { name:'ELECTRO FUNK',       drum:'break',     tone:'neon',     chords:'aMin' },
-    { name:'G-FUNK',             drum:'disco',     tone:'warm',     chords:'fMaj' },
-    { name:'SYNTH FUNK',         drum:'four',      tone:'neon',     chords:'eMin' },
-    { name:'VAPOR FUNK',         drum:'four',      tone:'glass',    chords:'gMaj' },
-    { name:'JAZZ',               drum:'break',     tone:'organ',    chords:'jazzy' },
-    { name:'JAZZ FUSION',        drum:'disco',     tone:'organ',    chords:'fMaj' },
-    { name:'FUNK JAZZ',          drum:'disco',     tone:'warm',     chords:'jazzy' },
-    { name:'SOUL',               drum:'break',     tone:'soft',     chords:'gMaj' },
-    { name:'NEO SOUL',           drum:'break',     tone:'lush',     chords:'fMaj' },
-    { name:'R&B',                drum:'half',      tone:'soft',     chords:'cMaj' },
-    { name:'MOTOWN',             drum:'disco',     tone:'warm',     chords:'cMaj' },
-
-    /* Ambient / Experimental */
-    { name:'AMBIENT',            drum:'half',      tone:'ambient',  chords:'ambient' },
-    { name:'CHILLOUT',           drum:'half',      tone:'soft',     chords:'gMaj' },
-    { name:'DOWNTEMPO',          drum:'half',      tone:'dusty',    chords:'eDor' },
-    { name:'TRIP HOP',           drum:'break',     tone:'dark',     chords:'aPhryg' },
-    { name:'AMBIENT TECHNO',     drum:'four',      tone:'ambient',  chords:'dMin' },
-    { name:'DRONE',              drum:'half',      tone:'ambient',  chords:'ambient' },
-    { name:'EXPERIMENTAL',       drum:'breakcore', tone:'thin',     chords:'ambient' },
-
-    /* World / Regional */
-    { name:'REGGAETON',          drum:'trap',      tone:'warm',     chords:'aMin' },
-    { name:'MOOMBAHTON',         drum:'trap',      tone:'gritty',   chords:'eMin' },
-    { name:'DANCEHALL',          drum:'trap',      tone:'bright',   chords:'gMaj' },
-    { name:'AFROBEAT',           drum:'disco',     tone:'warm',     chords:'fMaj' },
-    { name:'AFRO HOUSE',         drum:'four',      tone:'warm',     chords:'aMin' },
-    { name:'GQOM',               drum:'trap',      tone:'dark',     chords:'eDor' },
-    { name:'KUDURO',             drum:'trap',      tone:'gritty',   chords:'aPhryg' },
-    { name:'BAITAK',             drum:'four',      tone:'neon',     chords:'eMin' },
-
-    /* Rock / Other */
-    { name:'POST ROCK',          drum:'half',      tone:'lush',     chords:'eMin' },
-    { name:'MATH ROCK',          drum:'break',     tone:'thin',     chords:'fsMin' },
-    { name:'SHOEGAZE',           drum:'half',      tone:'lush',     chords:'gMaj' },
-    { name:'DREAM POP',          drum:'half',      tone:'soft',     chords:'cMaj' },
-    { name:'ELECTROCLASH',       drum:'four',      tone:'neon',     chords:'aMin' },
-    { name:'DANCE-PUNK',         drum:'four',      tone:'gritty',   chords:'eMin' }
-  ];
-
-  /* 組合 STYLE_DEFS + TONES + CHORDS → STYLES */
-  var STYLES = STYLE_DEFS.map(function (def) {
-    var t = TONES[def.tone] || TONES.bright;
-    var c = CHORDS[def.chords] || CHORDS.aMin;
-    return {
-      name: def.name,
-      drum: def.drum,
-      bassWave: t.bassWave, bassCut: t.bassCut, bassVol: t.bassVol,
-      pluckWave: t.pluckWave, pluckVol: t.pluckVol, pluckDecay: t.pluckDecay,
-      padWave: t.padWave, padCut: t.padCut, padVol: t.padVol,
-      hatVol: t.hatVol, hatSplit: t.hatSplit,
-      kickVol: t.kickVol, snareVol: t.snareVol, arpDouble: t.arpDouble,
-      chords: c
-    };
-  });
-
-  var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+  var HIT_SCALE = [0, 3, 5, 7, 10];
 
   var DEFAULT_AVATAR_SVG =
     '<svg viewBox="0 0 24 24" fill="currentColor">' +
@@ -954,7 +697,6 @@
      DOM
      ========================================================= */
   var $ = function (id) { return document.getElementById(id); };
-  var appEl      = $('app');
   var scoreEl    = $('score');
   var bpmEl      = $('bpm');
   var xperEl     = $('xper');
@@ -982,6 +724,8 @@
   var ovBtn      = $('ovBtn');
   var muteBtn    = $('muteBtn');
   var stopBtn    = $('stopBtn');
+  var modeSelect = $('modeSelect');
+  var modeBtns   = modeSelect.querySelectorAll('.mode-btn');
 
   /* =========================================================
      ARROW SVG
@@ -1003,13 +747,301 @@
   /* =========================================================
      BUILD PAD
      ========================================================= */
-  DIRS.forEach(function (dir) {
+  DIRS_SIX.forEach(function (dir) {
     var btn = document.createElement('button');
     btn.className = 'dir-btn';
     btn.dataset.dir = dir;
+    btn.type = 'button';
     btn.innerHTML = arrowSVG(dir);
     padEl.appendChild(btn);
   });
+
+  /* =========================================================
+     RANDOM / MUSIC GENERATION
+     ========================================================= */
+  var NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  var SCALES = {
+    minor:      { iv:[0,2,3,5,7,8,10], tag:'min'  },
+    dorian:     { iv:[0,2,3,5,7,9,10], tag:'dor'  },
+    phrygian:   { iv:[0,1,3,5,7,8,10], tag:'phr'  },
+    harmMinor:  { iv:[0,2,3,5,7,8,11], tag:'hmin' },
+    major:      { iv:[0,2,4,5,7,9,11], tag:'maj'  },
+    mixolydian: { iv:[0,2,4,5,7,9,10], tag:'mix'  },
+    lydian:     { iv:[0,2,4,6,7,9,11], tag:'lyd'  },
+    minPent:    { iv:[0,3,5,7,10],     tag:'pent' }
+  };
+  var SCALE_KEYS = Object.keys(SCALES);
+
+  var PROGS = [
+    [0,5,3,4], [0,3,4,4], [0,4,5,3], [5,3,0,4],
+    [0,2,5,4], [0,5,2,4], [0,6,5,4], [0,3,0,4],
+    [0,4,3,4], [0,1,5,4], [0,5,6,4], [3,4,0,5]
+  ];
+
+  var KITS = ['four', 'disco', 'break', 'half', 'trap', 'dnb', 'garage', 'industrial'];
+
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function scaleNote(scale, degree, oct) {
+    var n = scale.length;
+    var o = Math.floor(degree / n);
+    var i = ((degree % n) + n) % n;
+    return scale[i] + 12 * (o + (oct || 0));
+  }
+
+  function zeros(n) {
+    var a = new Array(n);
+    for (var i = 0; i < n; i++) a[i] = 0;
+    return a;
+  }
+
+  /* ---------- 鼓組生成（骨架 + 隨機變異） ---------- */
+  function makeDrums(rnd, kit) {
+    var kick = zeros(16), snare = zeros(16), hat = zeros(16), open = zeros(16);
+    var chance = function (p) { return rnd() < p; };
+    var rr = function (a, b) { return a + rnd() * (b - a); };
+
+    var kp, sp, hp;
+    switch (kit) {
+      case 'four':       kp = [0,4,8,12];            sp = [4,12];   hp = 2; break;
+      case 'disco':      kp = [0,4,8,12];            sp = [4,12];   hp = 2; break;
+      case 'break':      kp = [0,3,10];              sp = [4,12];   hp = 2; break;
+      case 'half':       kp = [0,6];                 sp = [8];      hp = 2; break;
+      case 'trap':       kp = [0,6,10];              sp = [8];      hp = 4; break;
+      case 'dnb':        kp = [0,10];                sp = [4,12];   hp = 2; break;
+      case 'garage':     kp = [0,10];                sp = [4,12];   hp = 2; break;
+      case 'industrial': kp = [0,2,4,6,8,10,12,14];  sp = [4,12];   hp = 4; break;
+      default:           kp = [0,8];                 sp = [4,12];   hp = 2;
+    }
+
+    for (var i = 0; i < kp.length; i++) kick[kp[i]] = 1;
+    for (var j = 0; j < sp.length; j++) snare[sp[j]] = 1;
+
+    for (var x = 0; x < 16; x++) {
+      if (kick[x] && chance(0.10)) kick[x] = 0;
+      else if (!kick[x] && chance(0.06)) kick[x] = 0.55;
+
+      if (snare[x] && chance(0.10)) snare[x] = 0;
+      else if (!snare[x] && chance(0.05)) snare[x] = 0.4;
+    }
+
+    for (var h = 0; h < 16; h += hp) {
+      hat[h] = (h % 4 === 0) ? 0.85 : 0.55;
+      if (chance(0.10)) hat[h] = 0;
+    }
+
+    if (chance(0.5)) {
+      for (var o = 2; o < 16; o += 4) open[o] = 0.5;
+    }
+
+    return {
+      kick: kick, snare: snare, hat: hat, open: open,
+      swing: chance(0.4) ? rr(0.0, 0.18) : 0,
+      kickVol: rr(0.70, 1.00),
+      snareVol: rr(0.50, 0.85),
+      hatVol: rr(0.030, 0.055)
+    };
+  }
+
+  /* ---------- Arp 生成 ---------- */
+  function buildArp(rnd, padMidis, mode) {
+    var pool = [];
+    for (var i = 0; i < padMidis.length; i++) pool.push(padMidis[i] + 12);
+    pool.push(padMidis[0] + 24);
+
+    var n = pool.length;
+    var out = [];
+    for (var j = 0; j < 8; j++) {
+      var idx;
+      if (mode === 'up')            idx = j % n;
+      else if (mode === 'down')     idx = n - 1 - (j % n);
+      else if (mode === 'updown') {
+        var t = j % (n * 2 - 2);
+        idx = t < n ? t : (n * 2 - 2 - t);
+      } else if (mode === 'pedal') {
+        idx = (j % 2 === 0) ? 0 : (1 + ((j >> 1) % Math.max(1, n - 1)));
+      } else {
+        idx = (rnd() * n) | 0;
+      }
+      if (idx < 0) idx = 0;
+      if (idx >= n) idx = n - 1;
+      out.push(pool[idx]);
+    }
+    return out;
+  }
+
+  /* ---------- 曲風生成（真正隨機，不是固定表） ---------- */
+  var _styleCache = {};
+
+  function makeStyle(seed) {
+    var rnd = mulberry32(seed);
+    var pick = function (a) { return a[(rnd() * a.length) | 0]; };
+    var chance = function (p) { return rnd() < p; };
+    var rr = function (a, b) { return a + rnd() * (b - a); };
+    var ri = function (a, b) { return a + ((rnd() * (b - a + 1)) | 0); };
+
+    var scaleKey = pick(SCALE_KEYS);
+    var sc = SCALES[scaleKey];
+    var scale = sc.iv;
+
+    var rootMidi = ri(33, 44);
+    var rootName = NOTE_NAMES[((rootMidi % 12) + 12) % 12];
+
+    var kit = pick(KITS);
+    var drums = makeDrums(rnd, kit);
+
+    /* bass */
+    var bass = {
+      wave: pick(['sine', 'triangle', 'sawtooth', 'square']),
+      cut: rr(220, 1500),
+      vol: rr(0.16, 0.34),
+      q: rr(1, 7),
+      oct: chance(0.45) ? -12 : 0,
+      every: chance(0.6) ? 1 : 2,
+      offbeat: chance(0.45),
+      len: rr(0.40, 0.95)
+    };
+
+    /* lead */
+    var lead = {
+      wave: pick(['triangle', 'sawtooth', 'square', 'sine']),
+      vol: rr(0.022, 0.058),
+      decay: rr(0.08, 0.42),
+      div: pick([1, 1, 2, 2, 4]),
+      mode: pick(['up', 'down', 'updown', 'random', 'pedal']),
+      double: chance(0.35)
+    };
+
+    /* pad */
+    var padP = {
+      on: chance(0.78),
+      wave: pick(['sine', 'triangle', 'sawtooth']),
+      cut: rr(500, 2400),
+      vol: rr(0.022, 0.065),
+      detune: rr(0, 14)
+    };
+
+    /* fx */
+    var delaySend = chance(0.55) ? rr(0.08, 0.34) : 0;
+    var delayTime = rr(0.18, 0.42);
+
+    /* 和弦進行（由調性自動推導） */
+    var progDeg = pick(PROGS);
+    var use7 = chance(0.45);
+    var prog = [];
+
+    for (var i = 0; i < 4; i++) {
+      var d = progDeg[i];
+      var ivs = use7 ? [0, 2, 4, 6] : [0, 2, 4];
+      var padMidis = [];
+      for (var k = 0; k < ivs.length; k++) {
+        padMidis.push(rootMidi + 12 + scaleNote(scale, d + ivs[k], 0));
+      }
+      prog.push({
+        bass: rootMidi + scaleNote(scale, d, 0),
+        pad: padMidis,
+        arp: buildArp(rnd, padMidis, lead.mode)
+      });
+    }
+
+    return {
+      seed: seed,
+      name: (rootName + ' ' + sc.tag + ' ' + kit).toUpperCase(),
+      scaleKey: scaleKey,
+      scale: scale,
+      rootMidi: rootMidi,
+      kit: kit,
+      drums: drums,
+      bass: bass,
+      lead: lead,
+      pad: padP,
+      delaySend: delaySend,
+      delayTime: delayTime,
+      prog: prog
+    };
+  }
+
+  function getStyle(seed) {
+    if (_styleCache[seed]) return _styleCache[seed];
+    var s = makeStyle(seed);
+    _styleCache[seed] = s;
+
+    var keys = Object.keys(_styleCache);
+    if (keys.length > 48) {
+      for (var i = 0; i < keys.length - 32; i++) delete _styleCache[keys[i]];
+    }
+    return s;
+  }
+
+  function newSeed() {
+    return (Math.random() * 0xFFFFFFFF) >>> 0;
+  }
+
+  var _mixCache = {};
+
+  function getMix(blockIndex) {
+    if (_mixCache[blockIndex]) return _mixCache[blockIndex];
+
+    if (blockIndex <= 0) {
+      _mixCache[0] = [newSeed()];
+      return _mixCache[0];
+    }
+
+    var start = blockIndex;
+    while (start > 0 && !_mixCache[start - 1]) start--;
+    if (!_mixCache[start]) _mixCache[start] = [newSeed()];
+
+    for (var b = start + 1; b <= blockIndex; b++) {
+      if (_mixCache[b]) continue;
+      var prev = _mixCache[b - 1];
+      var arr = prev.slice();
+      if (arr.length >= MIX_CAP) arr.shift();
+      arr.push(newSeed());
+      _mixCache[b] = arr;
+    }
+
+    var keys = Object.keys(_mixCache);
+    if (keys.length > 48) {
+      keys.sort(function (a, c) { return Number(a) - Number(c); });
+      var cut = blockIndex - 16;
+      for (var i = 0; i < keys.length; i++) {
+        var kk = Number(keys[i]);
+        if (kk < cut && kk !== blockIndex) delete _mixCache[kk];
+      }
+    }
+
+    return _mixCache[blockIndex];
+  }
+
+  function styleFor(index) {
+    var block = Math.floor(index / STYLE_EVERY);
+    var mix = getMix(block);
+    var local = index - block * STYLE_EVERY;
+    var n = mix.length;
+    var pos;
+
+    if (n <= STYLE_EVERY) {
+      pos = local % n;
+    } else {
+      var base = (block * STYLE_EVERY) % n;
+      pos = (base + local) % n;
+    }
+    return getStyle(mix[pos]);
+  }
+
+  function multFor(index) {
+    return Math.pow(MULT_STEP, index);
+  }
 
   /* =========================================================
      AUDIO ENGINE
@@ -1017,7 +1049,11 @@
   var ac = null;
   var master = null;
   var musicBus = null;
+  var dryGain = null;
+  var delaySend = null;
+  var delayNode = null;
   var noiseBuf = null;
+  var _fxNodes = [];
 
   function initAudio() {
     if (ac) return;
@@ -1029,10 +1065,6 @@
     master.gain.value = 0.8;
     master.connect(ac.destination);
 
-    musicBus = ac.createGain();
-    musicBus.gain.value = 1;
-    musicBus.connect(master);
-
     var len = Math.floor(ac.sampleRate * 0.5);
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     var d = noiseBuf.getChannelData(0);
@@ -1041,10 +1073,41 @@
 
   function resetMusicBus() {
     if (!ac) return;
+
+    for (var i = 0; i < _fxNodes.length; i++) {
+      try { _fxNodes[i].disconnect(); } catch (e) {}
+    }
+    _fxNodes = [];
     if (musicBus) { try { musicBus.disconnect(); } catch (e) {} }
+
     musicBus = ac.createGain();
     musicBus.gain.value = 1;
-    musicBus.connect(master);
+
+    dryGain = ac.createGain();
+    dryGain.gain.value = 1;
+    musicBus.connect(dryGain);
+    dryGain.connect(master);
+
+    delaySend = ac.createGain();
+    delaySend.gain.value = 0;
+
+    delayNode = ac.createDelay(1.0);
+    delayNode.delayTime.value = 0.3;
+
+    var fb = ac.createGain();
+    fb.gain.value = 0.32;
+
+    var wet = ac.createGain();
+    wet.gain.value = 0.55;
+
+    musicBus.connect(delaySend);
+    delaySend.connect(delayNode);
+    delayNode.connect(fb);
+    fb.connect(delayNode);
+    delayNode.connect(wet);
+    wet.connect(master);
+
+    _fxNodes.push(delaySend, delayNode, fb, wet, dryGain);
   }
 
   function fadeMusic() {
@@ -1083,17 +1146,18 @@
     src.start(t); src.stop(t + 0.18);
   }
 
-  function hat(t, vol) {
+  function hat(t, vol, isOpen) {
     var src = ac.createBufferSource();
     src.buffer = noiseBuf;
     var hp = ac.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.value = 7600;
     var g = ac.createGain();
+    var d = isOpen ? 0.17 : 0.05;
     g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
     src.connect(hp); hp.connect(g); g.connect(musicBus);
-    src.start(t); src.stop(t + 0.06);
+    src.start(t); src.stop(t + d + 0.02);
   }
 
   function crash(t, vol) {
@@ -1126,59 +1190,66 @@
     src.start(t); src.stop(t + dur + 0.02);
   }
 
-  function bass(t, freq, dur, st) {
+  function bass(t, freq, dur, b) {
     var o = ac.createOscillator();
-    o.type = st.bassWave;
-    o.frequency.value = freq;
+    o.type = b.wave;
+    o.frequency.setValueAtTime(freq, t);
     var f = ac.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.setValueAtTime(st.bassCut, t);
-    f.frequency.exponentialRampToValueAtTime(140, t + dur);
+    f.frequency.setValueAtTime(b.cut, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(80, b.cut * 0.25), t + dur);
+    f.Q.value = b.q;
     var g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(st.bassVol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(b.vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(f); f.connect(g); g.connect(musicBus);
     o.start(t); o.stop(t + dur + 0.03);
   }
 
-  function pluck(t, freq, vol, st) {
+  function pluck(t, freq, vol, l) {
     var o = ac.createOscillator();
-    o.type = st.pluckWave;
+    o.type = l.wave;
     o.frequency.value = freq;
     var g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + st.pluckDecay);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + l.decay);
     o.connect(g); g.connect(musicBus);
-    o.start(t); o.stop(t + st.pluckDecay + 0.02);
+    o.start(t); o.stop(t + l.decay + 0.02);
   }
 
-  function pad(t, freqs, dur, st) {
-    freqs.forEach(function (freq, i) {
+  function pad(t, freqs, dur, p) {
+    for (var i = 0; i < freqs.length; i++) {
       var o = ac.createOscillator();
-      o.type = st.padWave;
-      o.frequency.value = freq;
-      o.detune.value = (i - 1) * 6;
+      o.type = p.wave;
+      o.frequency.value = freqs[i];
+      o.detune.value = (i - (freqs.length - 1) / 2) * p.detune;
+
       var f = ac.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.value = st.padCut;
+      f.frequency.value = p.cut;
+
       var g = ac.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(st.padVol, t + 0.09);
-      g.gain.setValueAtTime(st.padVol, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(p.vol, t + 0.12);
+      g.gain.setValueAtTime(p.vol, t + dur * 0.7);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
       o.connect(f); f.connect(g); g.connect(musicBus);
       o.start(t); o.stop(t + dur + 0.05);
-    });
+    }
   }
 
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
-    var freq = HIT_SCALE[step % HIT_SCALE.length];
-    var vol, dur, wave;
+    var st = S.round ? S.round.style : null;
 
+    var base = st ? mtof(st.rootMidi + 36) : 523.25;
+    var freq = base * Math.pow(2, HIT_SCALE[step % HIT_SCALE.length] / 12);
+
+    var vol, dur, wave;
     if (grade === 'perfect')    { vol = 0.22; dur = 0.24; wave = 'sine'; }
     else if (grade === 'great') { vol = 0.16; dur = 0.20; wave = 'sine'; }
     else if (grade === 'cool')  { vol = 0.12; dur = 0.16; wave = 'triangle'; }
@@ -1249,6 +1320,7 @@
     phase: 'idle',
     saved: false,
     muted: false,
+    mode: 'six',
 
     bpm: START_BPM,
     score: 0,
@@ -1262,9 +1334,21 @@
     ptr: 0,
 
     avatar: null,
-
     rafId: null
   };
+
+  function activeDirs() {
+    return S.mode === 'four' ? DIRS_FOUR : DIRS_SIX;
+  }
+  function modeFactor() {
+    return S.mode === 'four' ? 0.75 : 1;
+  }
+  function applyMode() {
+    padEl.classList.toggle('four', S.mode === 'four');
+    for (var i = 0; i < modeBtns.length; i++) {
+      modeBtns[i].classList.toggle('active', modeBtns[i].dataset.mode === S.mode);
+    }
+  }
 
   /* =========================================================
      STORAGE
@@ -1387,84 +1471,13 @@
     return ac ? (ac.currentTime - S.audioStart) : 0;
   }
 
-  var _mixCache = {};
-
-  function computeMix(blockIndex) {
-    if (blockIndex <= 0) {
-      return [Math.floor(Math.random() * STYLES.length)];
-    }
-    var prev = getMix(blockIndex - 1);
-    var next = prev.slice();
-    var candidate = Math.floor(Math.random() * STYLES.length);
-    if (next.indexOf(candidate) === -1) {
-      next.push(candidate);
-    }
-    return next;
-  }
-
-  function getMix(blockIndex) {
-    if (_mixCache[blockIndex]) return _mixCache[blockIndex];
-
-    /* 找出最近的快取起點 */
-    var start = blockIndex;
-    while (start > 0 && !_mixCache[start - 1]) start--;
-
-    if (start === 0 && !_mixCache[0]) {
-      _mixCache[0] = [Math.floor(Math.random() * STYLES.length)];
-    }
-
-    for (var b = Math.max(1, start); b <= blockIndex; b++) {
-      if (_mixCache[b]) continue;
-      var prev = _mixCache[b - 1];
-      var arr = prev.slice();
-      var candidate = Math.floor(Math.random() * STYLES.length);
-      if (arr.indexOf(candidate) === -1) arr.push(candidate);
-      _mixCache[b] = arr;
-    }
-
-    /* 限制快取數量，避免無限增長 */
-    var keys = Object.keys(_mixCache);
-    if (keys.length > 48) {
-      keys.sort(function (a, bb) { return Number(a) - Number(bb); });
-      var cut = blockIndex - 16;
-      for (var i = 0; i < keys.length; i++) {
-        var k = Number(keys[i]);
-        if (k < cut && k !== blockIndex) delete _mixCache[k];
-      }
-    }
-
-    return _mixCache[blockIndex];
-  }
-
-  function styleFor(index) {
-    var block = Math.floor(index / STYLE_EVERY);
-    var mix = getMix(block);
-    var local = index - block * STYLE_EVERY;
-    var n = mix.length;
-    var pos;
-    if (n <= STYLE_EVERY) {
-      pos = local % n;
-    } else {
-      var base = (block * STYLE_EVERY) % n;
-      pos = (base + local) % n;
-    }
-    return STYLES[mix[pos]];
-  }
-
-  function multFor(index) {
-    return Math.pow(MULT_STEP, index);
-  }
-
-  function randomDir() {
-    return DIRS[Math.floor(Math.random() * DIRS.length)];
-  }
-
   function makeRound(index, bpm, startRel) {
     var beatLen = 60 / bpm;
+    var dirs = activeDirs();
     var notes = [];
     for (var i = 0; i < ROUND_NOTES; i++) {
       notes.push({
-        dir: randomDir(),
+        dir: dirs[(Math.random() * dirs.length) | 0],
         time: startRel + i * beatLen,
         judged: false,
         grade: null
@@ -1475,18 +1488,21 @@
       bpm: bpm,
       startRel: startRel,
       beatLen: beatLen,
-      notes: notes
+      notes: notes,
+      style: styleFor(index)
     };
   }
 
   /* =========================================================
      MUSIC SCHEDULING
      ========================================================= */
+  var PRE_LEAD = { wave: 'triangle', vol: 0.075, decay: 0.22 };
+
   function schedulePreRoll() {
-    if (!ac) return;
+    if (!ac || !S.round) return;
     var beatLen = 60 / START_BPM;
     var abs = S.audioStart;
-    var st = STYLES[0];
+    var st = S.round.style;
 
     for (var i = 0; i < PRE_BEATS; i++) {
       var t = abs + i * beatLen;
@@ -1496,122 +1512,78 @@
       if (i === PRE_BEATS - 1) snare(t, 0.9);
     }
 
-    var rise = [440.00, 523.25, 659.25, 880.00];
     for (var j = 0; j < 4; j++) {
-      pluck(abs + j * beatLen, rise[j], 0.075, st);
+      var m = st.rootMidi + 24 + scaleNote(st.scale, j * 2, 0);
+      pluck(abs + j * beatLen, mtof(m), PRE_LEAD.vol, PRE_LEAD);
     }
 
-    pad(abs, st.chords[0].pad, beatLen * PRE_BEATS, st);
-  }
-
-  function scheduleDrums(st, t, beatLen, bar) {
-    var k = st.kickVol, s = st.snareVol;
-    switch (st.drum) {
-      case 'four':
-        kick(t, k * 0.9);
-        if (bar === 1 || bar === 3) snare(t, s);
-        break;
-      case 'hard':
-        kick(t, k);
-        if (bar === 1 || bar === 3) snare(t, s * 0.9);
-        break;
-      case 'disco':
-        kick(t, k * 0.9);
-        if (bar === 1 || bar === 3) snare(t, s);
-        if (bar === 3) snare(t + beatLen * 0.5, s * 0.5);
-        break;
-      case 'phonk':
-        if (bar === 0) kick(t, k);
-        if (bar === 2) { kick(t, k * 0.85); kick(t + beatLen * 0.75, k * 0.65); }
-        if (bar === 1 || bar === 3) snare(t, s);
-        break;
-      case 'break':
-        if (bar === 0) kick(t, k);
-        if (bar === 2) kick(t, k * 0.9);
-        if (bar === 1 || bar === 3) snare(t, s);
-        if (bar === 1) snare(t + beatLen * 0.5, s * 0.5);
-        break;
-      case 'half':
-        if (bar === 0) kick(t, k);
-        if (bar === 2) snare(t, s * 1.1);
-        break;
-      case 'dnb':
-        if (bar === 0) kick(t, k);
-        if (bar === 2) kick(t + beatLen * 0.5, k * 0.9);
-        if (bar === 1 || bar === 3) snare(t, s);
-        if (bar === 2) snare(t + beatLen * 0.5, s * 0.6);
-        break;
-      case 'trap':
-        if (bar === 0) kick(t, k);
-        if (bar === 2) { kick(t, k * 0.8); kick(t + beatLen * 0.5, k * 0.6); }
-        if (bar === 1 || bar === 3) snare(t, s);
-        break;
-      case 'garage':
-        if (bar === 0 || bar === 2) kick(t, k * 0.85);
-        if (bar === 1 || bar === 3) snare(t, s * 0.9);
-        break;
-      case 'breakcore':
-        if (bar === 0) kick(t, k);
-        if (bar === 1) snare(t, s);
-        if (bar === 2) { kick(t, k); kick(t + beatLen * 0.5, k * 0.7); }
-        if (bar === 3) {
-          snare(t, s);
-          snare(t + beatLen * 0.5, s * 0.6);
-          snare(t + beatLen * 0.75, s * 0.4);
-        }
-        break;
-      case 'schranz':
-        kick(t, k);
-        if (bar === 1 || bar === 3) snare(t, s * 0.8);
-        if (bar === 2) snare(t + beatLen * 0.5, s * 0.6);
-        break;
-      default:
-        if (bar === 0) kick(t, k);
-        if (bar === 2) { kick(t, k * 0.8); kick(t + beatLen * 0.5, k * 0.5); }
-        if (bar === 1 || bar === 3) snare(t, s);
-    }
+    pad(abs, st.prog[0].pad.map(mtof), beatLen * PRE_BEATS, st.pad);
   }
 
   function scheduleRound(r) {
     if (!ac || !r) return;
 
-    var st = styleFor(r.index);
+    var st = r.style;
+    var D = st.drums;
     var beatLen = r.beatLen;
     var abs = S.audioStart + r.startRel;
-    var ci = r.index % 4;
-    var c0 = st.chords[ci % st.chords.length];
-    var c1 = st.chords[(ci + 1) % st.chords.length];
+
+    if (delaySend) delaySend.gain.setValueAtTime(st.delaySend, abs);
+    if (delayNode) delayNode.delayTime.setValueAtTime(st.delayTime, abs);
 
     if (r.index > 0 && r.index % STYLE_EVERY === 0) {
       riser(abs - beatLen * 2, beatLen * 2);
-      crash(abs, 0.16);
+      crash(abs, 0.15);
     } else {
-      crash(abs, 0.05);
+      crash(abs, 0.04);
     }
 
-    for (var i = 0; i < ROUND_NOTES; i++) {
-      var t = abs + i * beatLen;
-      var c = i < 4 ? c0 : c1;
-      var bar = i % 4;
+    var ci = r.index % st.prog.length;
+    var chordA = st.prog[ci];
+    var chordB = st.prog[(ci + 1) % st.prog.length];
 
-      scheduleDrums(st, t, beatLen, bar);
+    for (var b = 0; b < ROUND_NOTES; b++) {
+      var t = abs + b * beatLen;
+      var chord = b < 4 ? chordA : chordB;
 
-      var hs = st.hatSplit;
-      for (var h = 0; h < hs; h++) {
-        var hv = st.hatVol * (h === 0 ? 1 : (h === hs - 1 ? 0.6 : 0.78));
-        hat(t + h * beatLen / hs, hv);
+      /* ---- drums (16th grid) ---- */
+      for (var step = 0; step < 4; step++) {
+        var gi = (b * 4 + step) % 16;
+        var ts = t + step * beatLen / 4;
+        if (step === 2 && D.swing) ts += D.swing * beatLen * 0.5;
+
+        if (D.kick[gi])  kick(ts, D.kickVol * D.kick[gi]);
+        if (D.snare[gi]) snare(ts, D.snareVol * D.snare[gi]);
+        if (D.hat[gi])   hat(ts, D.hatVol * D.hat[gi]);
+        if (D.open[gi])  hat(ts, D.hatVol * 1.4, true);
       }
 
-      bass(t, c.bass, beatLen * 0.85, st);
+      /* ---- bass ---- */
+      if (b % st.bass.every === 0) {
+        bass(t, mtof(chord.bass + st.bass.oct), beatLen * st.bass.len, st.bass);
+        if (st.bass.offbeat) {
+          bass(t + beatLen * 0.5, mtof(chord.bass + st.bass.oct), beatLen * 0.42, st.bass);
+        }
+      }
 
-      pluck(t, c.arp[i % c.arp.length], st.pluckVol, st);
-      if (st.arpDouble) {
-        pluck(t + beatLen * 0.5, c.arp[(i + 2) % c.arp.length], st.pluckVol * 0.6, st);
+      /* ---- lead ---- */
+      var ni = b % 4;
+      var arp = chord.arp;
+      pluck(t, mtof(arp[ni % arp.length]), st.lead.vol, st.lead);
+
+      if (st.lead.div >= 2) {
+        pluck(t + beatLen * 0.5, mtof(arp[(ni + 1) % arp.length]), st.lead.vol * 0.72, st.lead);
+      }
+      if (st.lead.div >= 4) {
+        pluck(t + beatLen * 0.25, mtof(arp[(ni + 2) % arp.length]), st.lead.vol * 0.48, st.lead);
+        pluck(t + beatLen * 0.75, mtof(arp[(ni + 3) % arp.length]), st.lead.vol * 0.48, st.lead);
       }
     }
 
-    pad(abs, c0.pad, beatLen * 4, st);
-    pad(abs + beatLen * 4, c1.pad, beatLen * 4, st);
+    if (st.pad.on) {
+      pad(abs, chordA.pad.map(mtof), beatLen * 4, st.pad);
+      pad(abs + beatLen * 4, chordB.pad.map(mtof), beatLen * 4, st.pad);
+    }
   }
 
   /* =========================================================
@@ -1634,9 +1606,8 @@
     S.phase = 'starting';
 
     var go = function () {
-      try {
-        beginPlay();
-      } catch (err) {
+      try { beginPlay(); }
+      catch (err) {
         S.phase = 'idle';
         if (window.console) console.error(err);
         ovDesc.textContent = 'ERROR: ' + (err && err.message ? err.message : String(err));
@@ -1644,12 +1615,10 @@
       }
     };
 
-    if (ac.state === 'running') {
-      go();
-    } else {
-      try {
-        ac.resume().then(go).catch(go);
-      } catch (e) { go(); }
+    if (ac.state === 'running') go();
+    else {
+      try { ac.resume().then(go).catch(go); }
+      catch (e) { go(); }
     }
   }
 
@@ -1666,8 +1635,9 @@
     S.audioStart = ac.currentTime + 0.35;
     S.phase = 'playing';
 
-    /* 重新洗牌：清空 mix 快取 */
+    /* 每局重新洗牌：清空風格快取 */
     _mixCache = {};
+    _styleCache = {};
 
     var preLen = PRE_BEATS * (60 / START_BPM);
     var r0 = makeRound(0, START_BPM, preLen);
@@ -1762,7 +1732,7 @@
     note.judged = true;
     note.grade = g.key;
 
-    var add = Math.round(g.base * multFor(S.round.index));
+    var add = Math.round(g.base * multFor(S.round.index) * modeFactor());
     S.score += add;
 
     if (g.key === 'perfect') {
@@ -1822,9 +1792,7 @@
     var dtBeats = (nowRel() - note.time) / S.round.beatLen;
 
     if (dtBeats < -BAD_WIN) return;
-
     if (dir !== note.dir) { resolveMiss(); return; }
-
     if (dtBeats > BAD_WIN) { resolveMiss(); return; }
 
     var g = gradeFor(Math.abs(dtBeats));
@@ -1847,17 +1815,25 @@
     btn._t = setTimeout(function () { btn.classList.remove('active'); }, 80);
   }
 
+  /* 主要映射（不受 NumLock 影響） */
   var KEYMAP = {
     KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
     Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
     Numpad6: 'right', Numpad1: 'dl', Numpad3: 'dr'
+  };
+  /* 後備映射：NumLock 關閉時，e.key 會變成這些名字 */
+  var KEYMAP_BY_KEY = {
+    'Home': 'ul', 'PageUp': 'ur', 'ArrowLeft': 'left',
+    'ArrowRight': 'right', 'End': 'dl', 'PageDown': 'dr',
+    '7': 'ul', '9': 'ur', '4': 'left', '6': 'right', '1': 'dl', '3': 'dr'
   };
 
   document.addEventListener('keydown', function (e) {
     if (e.isComposing || e.keyCode === 229) return;
     if (isTyping(e.target) || isTyping(document.activeElement)) return;
 
-    var dir = KEYMAP[e.code];
+    var dir = KEYMAP[e.code] || KEYMAP_BY_KEY[e.key];
+
     if (dir) {
       e.preventDefault();
       if (e.repeat) return;
@@ -1866,6 +1842,7 @@
       if (btn) flashBtn(btn);
       return;
     }
+
     if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (S.phase === 'idle' || S.phase === 'over') startGame();
@@ -1965,11 +1942,13 @@
     }
 
     if (S.round) {
-      var st = styleFor(S.round.index);
+      var st = S.round.style;
       var block = Math.floor(S.round.index / STYLE_EVERY);
       var mix = getMix(block);
       styleText.textContent =
-        st.name + ' · x' + multFor(S.round.index).toFixed(2) + ' · ' + mix.length + ' STYLES';
+        (S.mode === 'four' ? '4DIR' : '6DIR') + ' · ' + st.name +
+        ' · x' + multFor(S.round.index).toFixed(2) +
+        ' · ' + mix.length + ' GENRES';
     } else {
       styleText.textContent = '—';
     }
@@ -2047,13 +2026,13 @@
     ovTitle.classList.remove('over');
 
     ovDesc.innerHTML =
-      'Press the <em>6 arrows</em> in order — one note per beat.<br>' +
+      'Press the <em>arrows</em> in order — one note per beat.<br>' +
       '<b style="color:#2ea8ff">PERFECT 500</b> · <b style="color:#ff9f1c">GREAT 250</b> · ' +
       '<b style="color:#3dffa0">COOL 125</b> · <b style="color:#ff7ad9">BAD 25</b> · ' +
       '<b style="color:#ff3860">MISS 0</b><br>' +
       'Chain PERFECTs to build <b>X-PER</b>.<br>' +
       'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
-      'Music: starts with <em>1</em> random style, then every 4 rounds <em>+1 new style</em> is mixed in (no cap).<br>' +
+      'Music: procedurally generated — every genre is random and unique.<br>' +
       '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
     ovStats.classList.remove('show');
@@ -2063,6 +2042,7 @@
     boardsEl.classList.add('show');
     renderBoards();
 
+    modeSelect.style.display = '';
     ovBtn.textContent = 'START';
     overlay.classList.remove('hidden');
     overlay.scrollTop = 0;
@@ -2084,6 +2064,8 @@
     nameInput.value = loadName();
     saveBtn.textContent = 'SAVE';
     setAvatarPreview(S.avatar);
+
+    modeSelect.style.display = 'none';
 
     boardsEl.classList.remove('show');
     renderBoards();
@@ -2115,6 +2097,13 @@
   ovBtn.addEventListener('click', startGame);
   saveBtn.addEventListener('click', doSave);
 
+  for (var mi = 0; mi < modeBtns.length; mi++) {
+    modeBtns[mi].addEventListener('click', function (e) {
+      S.mode = e.currentTarget.dataset.mode;
+      applyMode();
+    });
+  }
+
   nameInput.addEventListener('keydown', function (e) {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
@@ -2140,9 +2129,7 @@
     avatarInput.value = '';
   });
 
-  stopBtn.addEventListener('click', function () {
-    stopGame();
-  });
+  stopBtn.addEventListener('click', function () { stopGame(); });
 
   muteBtn.addEventListener('click', function () {
     if (!ac) return;
@@ -2157,9 +2144,7 @@
     if (e.isComposing || e.keyCode === 229) return;
 
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) {
-      if (S.phase === 'playing' || e.code === 'Space') {
-        e.preventDefault();
-      }
+      if (S.phase === 'playing' || e.code === 'Space') e.preventDefault();
     }
   }, { passive: false });
 
@@ -2169,6 +2154,7 @@
      INIT
      ========================================================= */
   S.avatar = loadAvatar();
+  applyMode();
   updateHUD();
   setAvatarPreview(S.avatar);
   showStartPanel();
