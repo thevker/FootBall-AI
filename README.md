@@ -13,9 +13,9 @@
 
 ## 🚀 立即使用
 
-👉 **工具網址：
+👉 工具網址：
 
-[https://thevker.github.io/FootBall-AI/test](https://thevker.github.io/FootBall-AI/test)**
+[https://thevker.github.io/FootBall-AI/test](https://thevker.github.io/FootBall-AI/test)
 
 無需安裝、無需註冊，打開瀏覽器即可使用。支援手機、平板、電腦。
 
