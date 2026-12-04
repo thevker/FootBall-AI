@@ -116,7 +116,6 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 @keyframes tag-glow-red   { 0%,100%{box-shadow:0 0 2px rgba(255,107,107,.4)} 50%{box-shadow:0 0 12px rgba(255,107,107,.9)} }
 @keyframes tag-glow-blue  { 0%,100%{box-shadow:0 0 2px rgba(77,163,255,.4)} 50%{box-shadow:0 0 12px rgba(77,163,255,.9)} }
 
-/* ===== 信心評分卡 ===== */
 .confidence-card {
   display: flex; align-items: center; gap: 14px;
   background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
@@ -141,7 +140,6 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
   .conf-score { font-size: 20px; }
 }
 
-/* ===== 可玩性評估卡 ===== */
 .playability-card {
   background: linear-gradient(135deg, #252525, #1c1c1c);
   border: 1px solid var(--line);
@@ -181,7 +179,6 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 .play-hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
 .play-hint b { color: var(--warn); }
 
-/* 比分卡片 */
 .scores{ display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px; }
 @media(max-width:380px){.scores{grid-template-columns:1fr}}
 .score{position:relative;background:linear-gradient(160deg,#2e2e2e,#1e1e1e);border:1px solid var(--line);border-radius:18px;padding:24px 16px 18px;text-align:center}
@@ -191,6 +188,8 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 
 .tag{font-size:11px;letter-spacing:1px;color:var(--muted); margin-bottom: 6px;}
 .big{font-size:38px;font-weight:800;margin:6px 0;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.big.merged{font-size:22px;line-height:1.3;letter-spacing:0;}
+.big.merged .sub{display:block;font-size:13px;color:var(--muted);margin-top:2px;font-weight:600;letter-spacing:1px;}
 .one .big{color:var(--accent)}
 .pct{font-size:13px;color:var(--muted)}
 .pct b{color:var(--txt)}
@@ -299,6 +298,7 @@ th:last-child,td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 tr:last-child td{border-bottom:0}
 tr:hover td { background: rgba(255,255,255,0.02); }
 .td-score { font-weight: 800; font-size: 14px; color: var(--txt); letter-spacing: 0.5px; }
+.td-score.merged { font-size: 12px; letter-spacing: 0; }
 
 .radar-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px 15px; background: #151515; border-radius: 16px; border: 1px solid var(--line); }
 .vertical-text {
@@ -375,7 +375,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器 <span class="version-tag">雙選特化版 (純機率集中度)</span></h1>
-  <p class="sub">專為「首選 + 次選」雙選策略優化。評級只看前二名比分合計吃掉多少機率：≥30% 為 S、≥25% A、≥20% B、≥15% C、≥10% D、&lt;10% E。穩定性需 B 級（≥20%）以上且 Veto 全過才算合格。</p>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。評級只看前二名比分合計吃掉多少機率：≥30% 為 S、≥25% A、≥20% B、≥15% C、≥10% D、&lt;10% E。穩定性需 B 級（≥20%）以上且 Veto 全過才算合格。大比分已合併為 5 個「其他」類別。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -622,6 +622,52 @@ const OU_OPTS_TEAM  = { minBig: 1.5, maxBig: 3.5, minSmall: 0.5, maxSmall: 2.5 }
 const OU_OPTS_TOTAL = { minBig: 1.5, maxBig: 4.5, minSmall: 0.5, maxSmall: 3.5 };
 
 /* ============================================================
+ *  ★ 大比分合併規則
+ * ============================================================ */
+function classifyScore(h, a) {
+  // 平局且雙方 >= 4 → 和其他
+  if (h === a && h >= 4) return '和其他';
+
+  // 主隊獲勝
+  if (h > a) {
+    if (h >= 6) return a === 0 ? '主其他(客無入球)' : '主其他(客有入球)';
+    if (h >= 4 && a >= 3) return '主其他(客有入球)';
+  }
+
+  // 客隊獲勝
+  if (a > h) {
+    if (a >= 6) return h === 0 ? '客其他(主無入球)' : '客其他(主有入球)';
+    if (a >= 4 && h >= 3) return '客其他(主有入球)';
+  }
+
+  return null;
+}
+
+function buildMergedList(rawList) {
+  const normal = [];
+  const merged = new Map();
+
+  for (const s of rawList) {
+    const label = classifyScore(s.h, s.a);
+    if (label) {
+      if (!merged.has(label)) merged.set(label, { label, p: 0, isMerged: true });
+      merged.get(label).p += s.p;
+    } else {
+      normal.push(s);
+    }
+  }
+
+  const result = [...normal, ...merged.values()];
+  result.sort((x, y) => {
+    if (Math.abs(x.p - y.p) > 1e-6) return y.p - x.p;
+    if (x.isMerged && !y.isMerged) return 1;
+    if (!x.isMerged && y.isMerged) return -1;
+    return 0;
+  });
+  return result;
+}
+
+/* ============================================================
  *  Engine
  * ============================================================ */
 const Engine = {
@@ -679,7 +725,7 @@ const Engine = {
 
     let homeWin = 0, draw = 0, awayWin = 0, btts = 0;
     let final_lH = 0, final_lA = 0;
-    const list = [];
+    const rawList = [];
     const hGoalProbs = new Array(MAXG + 1).fill(0);
     const aGoalProbs = new Array(MAXG + 1).fill(0);
     const totalGoalProbs = new Array(MAXG * 2 + 1).fill(0);
@@ -697,24 +743,14 @@ const Engine = {
         hGoalProbs[i] += q;
         aGoalProbs[j] += q;
         totalGoalProbs[i + j] += q;
-        list.push({ h: i, a: j, p: q });
+        rawList.push({ h: i, a: j, p: q });
       }
     }
 
-    const isHomeFav = lH >= lA;
-    list.sort((x, y) => {
-      if (Math.abs(x.p - y.p) > 1e-6) return y.p - x.p;
-      if (isHomeFav) {
-        if (x.h > x.a && y.h <= y.a) return -1;
-        if (y.h > y.a && x.h <= x.a) return 1;
-      } else {
-        if (x.a > x.h && y.a <= y.h) return -1;
-        if (y.a > y.h && x.a <= x.h) return 1;
-      }
-      return 0;
-    });
+    // 合併大比分
+    const mergedList = buildMergedList(rawList);
+    const topScores = mergedList.slice(0, 2);
 
-    const topScores = list.slice(0, 2);
     const hOU = autoOU(hGoalProbs, OU_OPTS_TEAM);
     const aOU = autoOU(aGoalProbs, OU_OPTS_TEAM);
     const tOU = autoOU(totalGoalProbs, OU_OPTS_TOTAL);
@@ -742,7 +778,8 @@ const Engine = {
       homeWin, draw, awayWin, btts, prob,
       final_lH, final_lA,
       hGoalProbs, aGoalProbs, totalGoalProbs,
-      list, topScores,
+      list: mergedList,
+      topScores,
       hOU, aOU, tOU,
       hOddsPct, aOddsPct, hRankPct, aRankPct
     };
@@ -1215,6 +1252,25 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
 }
 
 /* ============================================================
+ *  渲染輔助：比分顯示
+ * ============================================================ */
+function renderScoreBig(s) {
+  if (s.isMerged) {
+    const match = s.label.match(/^([^(]+)(\([^)]+\))$/);
+    if (match) {
+      return `<div class="big merged">${match[1]}<span class="sub">${match[2]}</span></div>`;
+    }
+    return `<div class="big merged">${s.label}</div>`;
+  }
+  return `<div class="big">${s.h} - ${s.a}</div>`;
+}
+
+function renderScoreTable(s) {
+  if (s.isMerged) return `<span class="td-score merged">${s.label}</span>`;
+  return `<span class="td-score">${s.h} - ${s.a}</span>`;
+}
+
+/* ============================================================
  *  主流程
  * ============================================================ */
 function predict(skipScroll) {
@@ -1302,7 +1358,7 @@ function predict(skipScroll) {
     <div class="score ${idx === 0 ? 'one' : ''}">
       ${getStar(s)}
       <div class="tag">${labels[idx]}</div>
-      <div class="big">${s.h} - ${s.a}</div>
+      ${renderScoreBig(s)}
       <div class="pct">機率 <b>${pct(s.p)}</b></div>
     </div>
   `).join('');
@@ -1419,7 +1475,7 @@ function predict(skipScroll) {
         ${filteredList.map((s, i) => `
           <tr>
             <td>${i + 1}</td>
-            <td class="td-score">${s.h} - ${s.a}${getTableStar(s)}</td>
+            <td>${renderScoreTable(s)}${getTableStar(s)}</td>
             <td>${pct(s.p)}</td>
           </tr>
         `).join('')}
