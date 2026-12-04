@@ -377,6 +377,62 @@
   #ovDesc em { font-style:normal; color:#00f5ff; font-weight:700; }
   #ovDesc b { color:#ffd23f; font-weight:700; }
 
+  /* ---------- PROFILE ---------- */
+  #profileBox {
+    display:flex;
+    gap:8px;
+    width:100%; max-width:360px;
+    align-items:center;
+    margin:2px 0;
+  }
+  #avatarInput { display:none; }
+  #avatarPick {
+    flex:0 0 auto;
+    width:52px; height:52px;
+    padding:0;
+    border-radius:50%;
+    border:2px solid rgba(0,245,255,.55);
+    background:rgba(0,245,255,.08);
+    overflow:hidden;
+    display:grid; place-items:center;
+    color:rgba(150,205,255,.8);
+    touch-action:manipulation;
+    box-shadow:0 0 16px rgba(0,245,255,.28);
+    transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  #avatarPick:active {
+    transform:scale(.93);
+    border-color:#00f5ff;
+    box-shadow:0 0 22px rgba(0,245,255,.5);
+  }
+  #avatarPreview {
+    width:100%; height:100%;
+    display:grid; place-items:center;
+    color:inherit;
+  }
+  #avatarPreview img {
+    width:100%; height:100%;
+    object-fit:cover; display:block;
+  }
+  #avatarPreview svg {
+    width:62%; height:62%;
+    fill:currentColor; display:block;
+  }
+  #nameInput {
+    flex:1 1 auto; min-width:60px;
+    padding:11px 12px;
+    border-radius:10px;
+    border:1px solid rgba(0,245,255,.3);
+    background:rgba(0,245,255,.06);
+    color:#e8f6ff;
+    font-family:inherit; font-size:14px;
+    letter-spacing:1px; text-align:center;
+    outline:none;
+  }
+  #nameInput:focus { border-color:#00f5ff; box-shadow:0 0 16px rgba(0,245,255,.35); }
+  #nameInput::placeholder { color:rgba(140,200,255,.3); letter-spacing:2px; }
+  #nameInput.err { border-color:#ff3860; box-shadow:0 0 16px rgba(255,56,96,.4); }
+
   /* ---------- MODE SELECT ---------- */
   #modeSelect {
     display:flex; gap:8px;
@@ -421,72 +477,6 @@
     font-variant-numeric:tabular-nums;
   }
   .res-row b.gold { color:#ffd23f; text-shadow:0 0 12px rgba(255,200,60,.5); }
-
-  #saveBox {
-    display:none;
-    gap:8px;
-    width:100%; max-width:360px;
-    align-items:center;
-  }
-  #saveBox.show { display:flex; }
-  #avatarInput { display:none; }
-  #avatarPick {
-    flex:0 0 auto;
-    width:52px; height:52px;
-    padding:0;
-    border-radius:50%;
-    border:2px solid rgba(0,245,255,.55);
-    background:rgba(0,245,255,.08);
-    overflow:hidden;
-    display:grid; place-items:center;
-    color:rgba(150,205,255,.8);
-    touch-action:manipulation;
-    box-shadow:0 0 16px rgba(0,245,255,.28);
-    transition:transform .15s, border-color .15s, box-shadow .15s;
-  }
-  #avatarPick:active {
-    transform:scale(.93);
-    border-color:#00f5ff;
-    box-shadow:0 0 22px rgba(0,245,255,.5);
-  }
-  #avatarPreview {
-    width:100%; height:100%;
-    display:grid; place-items:center;
-    color:inherit;
-  }
-  #avatarPreview img {
-    width:100%; height:100%;
-    object-fit:cover; display:block;
-  }
-  #avatarPreview svg {
-    width:62%; height:62%;
-    fill:currentColor; display:block;
-  }
-
-  #nameInput {
-    flex:1 1 auto; min-width:60px;
-    padding:11px 12px;
-    border-radius:10px;
-    border:1px solid rgba(0,245,255,.3);
-    background:rgba(0,245,255,.06);
-    color:#e8f6ff;
-    font-family:inherit; font-size:14px;
-    letter-spacing:1px; text-align:center;
-    outline:none;
-  }
-  #nameInput:focus { border-color:#00f5ff; box-shadow:0 0 16px rgba(0,245,255,.35); }
-  #nameInput::placeholder { color:rgba(140,200,255,.3); letter-spacing:2px; }
-  #saveBtn {
-    flex:0 0 auto;
-    padding:11px 18px;
-    border-radius:10px; border:none;
-    background:linear-gradient(135deg,#00f5ff,#4dffd2);
-    color:#04121a;
-    font-family:inherit; font-weight:800; font-size:12px;
-    letter-spacing:2px;
-    touch-action:manipulation;
-  }
-  #saveBtn:active { transform:scale(.95); }
 
   #boards {
     display:none;
@@ -577,11 +567,16 @@
     background:linear-gradient(135deg,#00f5ff,#4dffd2);
     box-shadow:0 0 34px rgba(0,245,255,.55);
     touch-action:manipulation;
-    transition:transform .15s, box-shadow .15s;
+    transition:transform .15s, box-shadow .15s, opacity .15s;
   }
   #ovBtn:active {
     transform:scale(.96);
     box-shadow:0 0 50px rgba(0,245,255,.85);
+  }
+  #ovBtn:disabled {
+    opacity:.35;
+    box-shadow:none;
+    cursor:not-allowed;
   }
 </style>
 </head>
@@ -620,6 +615,15 @@
     <div id="ovInner">
       <div id="ovTitle">BEAT UP</div>
       <div id="ovDev">DEVELOPER · SIBU</div>
+
+      <div id="profileBox">
+        <input id="avatarInput" type="file" accept="image/*" hidden>
+        <button id="avatarPick" type="button" title="Upload avatar">
+          <span id="avatarPreview"></span>
+        </button>
+        <input id="nameInput" type="text" maxlength="24" placeholder="ENTER YOUR NAME" autocomplete="off" spellcheck="false">
+      </div>
+
       <div id="ovDesc"></div>
 
       <div id="modeSelect">
@@ -628,14 +632,7 @@
       </div>
 
       <div id="ovStats"></div>
-      <div id="saveBox">
-        <input id="avatarInput" type="file" accept="image/*" hidden>
-        <button id="avatarPick" type="button" title="Upload avatar">
-          <span id="avatarPreview"></span>
-        </button>
-        <input id="nameInput" type="text" maxlength="24" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
-        <button id="saveBtn" type="button">SAVE</button>
-      </div>
+
       <div id="boards">
         <div class="board">
           <h4>SCORE RANK</h4>
@@ -646,7 +643,7 @@
           <div class="brows" id="bpmBoard"></div>
         </div>
       </div>
-      <button id="ovBtn">START</button>
+      <button id="ovBtn" disabled>START</button>
     </div>
   </div>
 
@@ -668,8 +665,9 @@
   var BPM_STEP    = 5;
   var MAX_MISS    = 5;
   var MULT_STEP   = 1.05;
-  var STYLE_EVERY = 4;
-  var MIX_CAP     = 8;
+
+  /* Every round uses the next combo out of 100 unique ones */
+  var TOTAL_COMBOS = 100;
 
   var LS_SCORE  = 'beatup_lb_score_v3';
   var LS_BPM    = 'beatup_lb_bpm_v3';
@@ -714,12 +712,11 @@
   var ovTitle    = $('ovTitle');
   var ovDesc     = $('ovDesc');
   var ovStats    = $('ovStats');
-  var saveBox    = $('saveBox');
   var nameInput  = $('nameInput');
-  var saveBtn    = $('saveBtn');
   var avatarInput   = $('avatarInput');
   var avatarPick    = $('avatarPick');
   var avatarPreview = $('avatarPreview');
+  var profileBox = $('profileBox');
   var boardsEl   = $('boards');
   var scoreBoardEl = $('scoreBoard');
   var bpmBoardEl   = $('bpmBoard');
@@ -807,7 +804,6 @@
     return a;
   }
 
-  /* ---------- Drum generation (skeleton + random variation) ---------- */
   function makeDrums(rnd, kit) {
     var kick = zeros(16), snare = zeros(16), hat = zeros(16), open = zeros(16);
     var chance = function (p) { return rnd() < p; };
@@ -855,7 +851,6 @@
     };
   }
 
-  /* ---------- Arp generation ---------- */
   function buildArp(rnd, padMidis, mode) {
     var pool = [];
     for (var i = 0; i < padMidis.length; i++) pool.push(padMidis[i] + 12);
@@ -882,7 +877,6 @@
     return out;
   }
 
-  /* ---------- Fully procedural style generation ---------- */
   var _styleCache = {};
 
   function makeStyle(seed) {
@@ -974,8 +968,8 @@
     _styleCache[seed] = s;
 
     var keys = Object.keys(_styleCache);
-    if (keys.length > 48) {
-      for (var i = 0; i < keys.length - 32; i++) delete _styleCache[keys[i]];
+    if (keys.length > 160) {
+      for (var i = 0; i < keys.length - 120; i++) delete _styleCache[keys[i]];
     }
     return s;
   }
@@ -984,56 +978,23 @@
     return (Math.random() * 0xFFFFFFFF) >>> 0;
   }
 
-  var _mixCache = {};
-
-  function getMix(blockIndex) {
-    if (_mixCache[blockIndex]) return _mixCache[blockIndex];
-
-    if (blockIndex <= 0) {
-      _mixCache[0] = [newSeed()];
-      return _mixCache[0];
+  /* Build 100 guaranteed-unique seeds at game start */
+  function buildComboSeeds() {
+    var seeds = [];
+    var seen = {};
+    while (seeds.length < TOTAL_COMBOS) {
+      var s = newSeed();
+      if (seen[s]) continue;
+      seen[s] = 1;
+      seeds.push(s);
     }
-
-    var start = blockIndex;
-    while (start > 0 && !_mixCache[start - 1]) start--;
-    if (!_mixCache[start]) _mixCache[start] = [newSeed()];
-
-    for (var b = start + 1; b <= blockIndex; b++) {
-      if (_mixCache[b]) continue;
-      var prev = _mixCache[b - 1];
-      var arr = prev.slice();
-      if (arr.length >= MIX_CAP) arr.shift();
-      arr.push(newSeed());
-      _mixCache[b] = arr;
-    }
-
-    var keys = Object.keys(_mixCache);
-    if (keys.length > 48) {
-      keys.sort(function (a, c) { return Number(a) - Number(c); });
-      var cut = blockIndex - 16;
-      for (var i = 0; i < keys.length; i++) {
-        var kk = Number(keys[i]);
-        if (kk < cut && kk !== blockIndex) delete _mixCache[kk];
-      }
-    }
-
-    return _mixCache[blockIndex];
+    return seeds;
   }
 
+  /* Each round picks the next combo in order (wraps after 100) */
   function styleFor(index) {
-    var block = Math.floor(index / STYLE_EVERY);
-    var mix = getMix(block);
-    var local = index - block * STYLE_EVERY;
-    var n = mix.length;
-    var pos;
-
-    if (n <= STYLE_EVERY) {
-      pos = local % n;
-    } else {
-      var base = (block * STYLE_EVERY) % n;
-      pos = (base + local) % n;
-    }
-    return getStyle(mix[pos]);
+    var seed = S.comboSeeds[index % TOTAL_COMBOS];
+    return getStyle(seed);
   }
 
   function multFor(index) {
@@ -1313,9 +1274,11 @@
      ========================================================= */
   var S = {
     phase: 'idle',
-    saved: false,
     muted: false,
     mode: 'six',
+
+    name: '',
+    avatar: null,
 
     bpm: START_BPM,
     score: 0,
@@ -1328,7 +1291,9 @@
     next: null,
     ptr: 0,
 
-    avatar: null,
+    comboSeeds: [],
+    lastSaveTs: 0,
+
     rafId: null
   };
 
@@ -1343,6 +1308,12 @@
     for (var i = 0; i < modeBtns.length; i++) {
       modeBtns[i].classList.toggle('active', modeBtns[i].dataset.mode === S.mode);
     }
+  }
+
+  function updateStartBtnState() {
+    var ok = (S.name || '').trim().length > 0;
+    ovBtn.disabled = !ok;
+    nameInput.classList.toggle('err', !ok);
   }
 
   /* =========================================================
@@ -1526,9 +1497,9 @@
     if (delaySend) delaySend.gain.setValueAtTime(st.delaySend, abs);
     if (delayNode) delayNode.delayTime.setValueAtTime(st.delayTime, abs);
 
-    if (r.index > 0 && r.index % STYLE_EVERY === 0) {
+    if (r.index > 0) {
       riser(abs - beatLen * 2, beatLen * 2);
-      crash(abs, 0.15);
+      crash(abs, 0.12);
     } else {
       crash(abs, 0.04);
     }
@@ -1584,6 +1555,12 @@
   function startGame() {
     if (S.phase === 'playing' || S.phase === 'starting') return;
 
+    if (!(S.name || '').trim()) {
+      nameInput.classList.add('err');
+      nameInput.focus();
+      return;
+    }
+
     initAudio();
     if (!ac) {
       ovDesc.textContent = 'Web Audio is not supported in this browser.';
@@ -1621,15 +1598,14 @@
     S.xper = 0;
     S.peakXPer = 0;
     S.missCount = 0;
-    S.saved = false;
     S.ptr = 0;
     S.bpm = START_BPM;
     S.audioStart = ac.currentTime + 0.35;
     S.phase = 'playing';
 
-    /* Reshuffle every run: clear style caches */
-    _mixCache = {};
+    /* 100 fresh unique combos for this run */
     _styleCache = {};
+    S.comboSeeds = buildComboSeeds();
 
     var preLen = PRE_BEATS * (60 / START_BPM);
     var r0 = makeRound(0, START_BPM, preLen);
@@ -1681,6 +1657,13 @@
     if (S.ptr >= ROUND_NOTES) nextRound();
   }
 
+  function autoUploadScore() {
+    var raw = (S.name || '').trim();
+    var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
+    if (!nm) nm = 'PLAYER';
+    S.lastSaveTs = saveScore(nm, S.avatar);
+  }
+
   function gameOver(reason) {
     if (S.phase !== 'playing') return;
     S.phase = 'over';
@@ -1693,6 +1676,8 @@
 
     failSound();
     fadeMusic();
+
+    autoUploadScore();
 
     setTimeout(function () { showGameOverPanel(reason); }, 620);
   }
@@ -1777,7 +1762,6 @@
   function press(dir) {
     if (S.phase !== 'playing' || !S.round) return;
 
-    /* Ignore directions that do not exist in the current mode */
     if (activeDirs().indexOf(dir) === -1) return;
 
     if (ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
@@ -1811,13 +1795,11 @@
     btn._t = setTimeout(function () { btn.classList.remove('active'); }, 80);
   }
 
-  /* Primary map (works with NumLock ON) */
   var KEYMAP = {
     KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
     Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
     Numpad6: 'right', Numpad1: 'dl', Numpad3: 'dr'
   };
-  /* Fallback map (NumLock OFF: e.key becomes Home/End/PageUp/PageDown/arrows) */
   var KEYMAP_BY_KEY = {
     'Home': 'ul', 'PageUp': 'ur', 'ArrowLeft': 'left',
     'ArrowRight': 'right', 'End': 'dl', 'PageDown': 'dr',
@@ -1939,12 +1921,11 @@
 
     if (S.round) {
       var st = S.round.style;
-      var block = Math.floor(S.round.index / STYLE_EVERY);
-      var mix = getMix(block);
+      var comboNo = (S.round.index % TOTAL_COMBOS) + 1;
       styleText.textContent =
         (S.mode === 'four' ? '4DIR' : '6DIR') + ' · ' + st.name +
         ' · x' + multFor(S.round.index).toFixed(2) +
-        ' · ' + mix.length + ' GENRES';
+        ' · COMBO ' + comboNo + '/' + TOTAL_COMBOS;
     } else {
       styleText.textContent = '—';
     }
@@ -2027,19 +2008,20 @@
       '<b style="color:#3dffa0">COOL 125</b> · <b style="color:#ff7ad9">BAD 25</b> · ' +
       '<b style="color:#ff3860">MISS 0</b><br>' +
       'Chain PERFECTs to build <b>X-PER</b>.<br>' +
-      'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
+      'Every round: <em>BPM +5</em>, score <em>×1.05</em>, and a <em>new music combo</em>.<br>' +
+      'Each run generates <em>' + TOTAL_COMBOS + ' unique combos</em>, played one per round.<br>' +
       '4-DIR mode uses 4 diagonal arrows and scores <em>×0.75</em>.<br>' +
-      'Music: procedurally generated — every genre is random and unique.<br>' +
       '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
     ovStats.classList.remove('show');
     ovStats.innerHTML = '';
-    saveBox.classList.remove('show');
-    setAvatarPreview(S.avatar);
     boardsEl.classList.add('show');
     renderBoards();
 
+    profileBox.style.display = 'flex';
     modeSelect.style.display = '';
+
+    updateStartBtnState();
     ovBtn.textContent = 'START';
     overlay.classList.remove('hidden');
     overlay.scrollTop = 0;
@@ -2049,7 +2031,7 @@
     ovTitle.textContent = 'GAME OVER';
     ovTitle.classList.add('over');
 
-    ovDesc.innerHTML = reason;
+    ovDesc.innerHTML = reason + '<br><em>Score uploaded to leaderboard.</em>';
 
     ovStats.innerHTML =
       '<div class="res-row"><span>SCORE</span><b class="gold">' + S.score + '</b></div>' +
@@ -2057,42 +2039,22 @@
       '<div class="res-row"><span>MAX X-PER</span><b>' + S.peakXPer + '</b></div>';
     ovStats.classList.add('show');
 
-    saveBox.classList.add('show');
-    nameInput.value = loadName();
-    saveBtn.textContent = 'SAVE';
-    setAvatarPreview(S.avatar);
-
+    profileBox.style.display = 'flex';
     modeSelect.style.display = 'none';
 
-    boardsEl.classList.remove('show');
-    renderBoards();
+    boardsEl.classList.add('show');
+    renderBoards(S.lastSaveTs);
 
+    ovBtn.disabled = false;
     ovBtn.textContent = 'RETRY';
     overlay.classList.remove('hidden');
     overlay.scrollTop = 0;
-  }
-
-  function doSave() {
-    if (S.saved) return;
-
-    var raw = (nameInput.value || '').trim();
-    var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
-    if (!nm) nm = 'PLAYER';
-
-    saveName(nm);
-    var ts = saveScore(nm, S.avatar);
-    S.saved = true;
-
-    saveBox.classList.remove('show');
-    boardsEl.classList.add('show');
-    renderBoards(ts);
   }
 
   /* =========================================================
      EVENTS
      ========================================================= */
   ovBtn.addEventListener('click', startGame);
-  saveBtn.addEventListener('click', doSave);
 
   for (var mi = 0; mi < modeBtns.length; mi++) {
     modeBtns[mi].addEventListener('click', function (e) {
@@ -2101,13 +2063,20 @@
     });
   }
 
-  nameInput.addEventListener('keydown', function (e) {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      doSave();
-      nameInput.blur();
+  nameInput.addEventListener('input', function () {
+    S.name = nameInput.value;
+    saveName(S.name);
+    updateStartBtnState();
+  });
+
+  nameInput.addEventListener('blur', function () {
+    var v = nameInput.value.trim();
+    if (v) {
+      nameInput.value = v;
+      S.name = v;
+      saveName(v);
     }
+    updateStartBtnState();
   });
 
   avatarPick.addEventListener('click', function () {
@@ -2151,6 +2120,9 @@
      INIT
      ========================================================= */
   S.avatar = loadAvatar();
+  S.name = loadName();
+  nameInput.value = S.name;
+
   applyMode();
   updateHUD();
   setAvatarPreview(S.avatar);
