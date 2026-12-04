@@ -3,403 +3,302 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#030308">
+<meta name="theme-color" content="#05050d">
 <title>勁舞團 激舞模式 練習器</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 
   html, body {
-    height: 100%;
-    overflow: hidden;
-    overscroll-behavior: none;
-    background: #030308;
-    font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
-    color: #e8f6ff;
-    user-select: none;
-    -webkit-user-select: none;
+    height:100%; overflow:hidden; overscroll-behavior:none;
+    background:#030308;
+    font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
+    color:#e8f6ff; user-select:none; -webkit-user-select:none;
   }
 
   #app {
-    position: relative;
-    height: 100vh;
-    height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    position:relative;
+    height:100vh; height:100dvh;
+    display:flex; flex-direction:column;
+    overflow:hidden;
     background:
-      radial-gradient(circle at 50% -10%, rgba(0, 120, 255, .18), transparent 55%),
-      radial-gradient(circle at 50% 110%, rgba(170, 0, 255, .16), transparent 55%),
+      radial-gradient(circle at 50% -10%, rgba(0,120,255,.18), transparent 55%),
+      radial-gradient(circle at 50% 110%, rgba(170,0,255,.16), transparent 55%),
       #05050d;
   }
-
   #app::before {
-    content: '';
-    position: absolute; inset: 0;
+    content:''; position:absolute; inset:0; pointer-events:none;
     background-image:
-      linear-gradient(rgba(0, 245, 255, .05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 245, 255, .05) 1px, transparent 1px);
-    background-size: 40px 40px;
-    -webkit-mask-image: radial-gradient(circle at 50% 45%, #000, transparent 78%);
-    mask-image: radial-gradient(circle at 50% 45%, #000, transparent 78%);
-    pointer-events: none;
+      linear-gradient(rgba(0,245,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,.05) 1px, transparent 1px);
+    background-size:40px 40px;
+    -webkit-mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
+    mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
   }
 
   /* ---------- HUD ---------- */
   #hud {
-    position: relative; z-index: 2;
-    display: flex;
-    gap: 8px;
-    padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
-    border-bottom: 1px solid rgba(0, 245, 255, .1);
-    background: linear-gradient(180deg, rgba(0, 245, 255, .06), transparent);
-    flex-shrink: 0;
+    position:relative; z-index:2; flex:0 0 auto;
+    display:flex; gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
+    border-bottom:1px solid rgba(0,245,255,.1);
+    background:linear-gradient(180deg, rgba(0,245,255,.06), transparent);
   }
-  .stat {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-  }
+  .stat { flex:1; display:flex; flex-direction:column; align-items:center; gap:1px; }
   .stat span {
-    font-size: 9px;
-    letter-spacing: 2px;
-    font-weight: 700;
-    color: rgba(140, 200, 255, .5);
+    font-size:9px; letter-spacing:2px; font-weight:700;
+    color:rgba(140,200,255,.5);
   }
   .stat b {
-    font-size: 20px;
-    font-weight: 800;
-    line-height: 1.1;
-    color: #7cf9ff;
-    text-shadow: 0 0 14px rgba(0, 240, 255, .6);
-    font-variant-numeric: tabular-nums;
-    transform-origin: center;
+    font-size:21px; font-weight:800; line-height:1.1;
+    color:#7cf9ff;
+    text-shadow:0 0 14px rgba(0,240,255,.6);
+    font-variant-numeric:tabular-nums;
+    transform-origin:center;
   }
-  #combo { color: #ffd23f; text-shadow: 0 0 14px rgba(255, 200, 60, .7); }
-  #combo.bump { animation: bump .14s ease-out; }
-  @keyframes bump { 50% { transform: scale(1.3); } }
+  #maxBpm { color:#ffd23f; text-shadow:0 0 14px rgba(255,200,60,.65); }
+  #bpm.flash { animation:flashBpm .45s ease-out; }
+  @keyframes flashBpm {
+    0% { transform:scale(1); }
+    30% { transform:scale(1.35); color:#fff; }
+    100% { transform:scale(1); }
+  }
 
   /* ---------- 舞台 ---------- */
   #stage {
-    position: relative; z-index: 1;
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 6px 0;
+    position:relative; z-index:1;
+    flex:1 1 0; min-height:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:12px;
+    padding:6px 0;
   }
 
   #sequence {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    padding: 0 16px;
-    min-height: 56px;
+    display:flex; gap:4px;
+    width:100%; padding:0 10px;
+    align-items:center; justify-content:center;
+    min-height:48px;
   }
 
   .seq-arrow {
-    flex: 1 1 0;
-    max-width: 62px;
-    height: 54px;
-    border-radius: 14px;
-    border: 2px solid rgba(255, 255, 255, .09);
-    background: rgba(255, 255, 255, .03);
-    display: grid;
-    place-items: center;
-    color: rgba(255, 255, 255, .17);
-    transition: color .1s, border-color .1s, background .1s, transform .1s, box-shadow .1s;
+    flex:1 1 0; max-width:54px;
+    height:46px;
+    border-radius:12px;
+    border:2px solid rgba(255,255,255,.08);
+    background:rgba(255,255,255,.03);
+    display:grid; place-items:center;
+    color:rgba(255,255,255,.16);
+    transition:color .1s, border-color .1s, background .1s, transform .1s, box-shadow .1s;
   }
   .seq-arrow svg {
-    width: min(66%, 34px);
-    aspect-ratio: 1;
-    height: auto;
-    fill: currentColor;
-    display: block;
+    width:min(68%, 30px);
+    aspect-ratio:1; height:auto;
+    fill:currentColor; display:block;
   }
-
   .seq-arrow.current {
-    color: #00f5ff;
-    border-color: #00f5ff;
-    background: rgba(0, 245, 255, .13);
-    box-shadow: 0 0 24px rgba(0, 245, 255, .55), inset 0 0 16px rgba(0, 245, 255, .22);
-    transform: scale(1.08);
+    color:#00f5ff;
+    border-color:#00f5ff;
+    background:rgba(0,245,255,.13);
+    box-shadow:0 0 22px rgba(0,245,255,.6), inset 0 0 14px rgba(0,245,255,.25);
+    transform:scale(1.1);
   }
   .seq-arrow.hit {
-    color: #3dffa0;
-    border-color: rgba(61, 255, 160, .8);
-    background: rgba(61, 255, 160, .13);
-    box-shadow: 0 0 16px rgba(61, 255, 160, .35);
+    color:#3dffa0;
+    border-color:rgba(61,255,160,.75);
+    background:rgba(61,255,160,.12);
   }
   .seq-arrow.miss {
-    color: #ff3860;
-    border-color: rgba(255, 56, 96, .55);
-    background: rgba(255, 56, 96, .1);
-    opacity: .6;
+    color:#ff3860;
+    border-color:#ff3860;
+    background:rgba(255,56,96,.16);
+    opacity:.75;
+    animation:shakeX .3s ease-out;
   }
-
-  /* ---------- 判定 ---------- */
-  #judge {
-    height: 46px;
-    display: grid;
-    place-items: center;
-    font-size: 34px;
-    font-weight: 900;
-    letter-spacing: 4px;
-    line-height: 1;
-    opacity: 0;
-    pointer-events: none;
+  @keyframes shakeX {
+    0%,100% { transform:translateX(0); }
+    25% { transform:translateX(-5px); }
+    75% { transform:translateX(5px); }
   }
-  #judge.show { animation: judgeAnim .5s ease-out forwards; }
-  @keyframes judgeAnim {
-    0%   { opacity: 0; transform: scale(1.6); }
-    15%  { opacity: 1; transform: scale(1); }
-    70%  { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(.9) translateY(-10px); }
-  }
-  #judge.perfect { color: #00f0ff; text-shadow: 0 0 22px #00f0ff; }
-  #judge.great   { color: #4dff9e; text-shadow: 0 0 22px #4dff9e; }
-  #judge.cool    { color: #ffe14d; text-shadow: 0 0 20px #ffe14d; }
-  #judge.bad     { color: #ff9a3c; text-shadow: 0 0 18px #ff9a3c; }
-  #judge.miss    { color: #ff3860; text-shadow: 0 0 22px #ff3860; }
 
   /* ---------- 倒數 ---------- */
   #countdown {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: 76px;
-    font-weight: 900;
-    color: #7cf9ff;
-    text-shadow: 0 0 30px rgba(0, 230, 255, .9), 0 0 70px rgba(0, 150, 255, .6);
-    letter-spacing: 3px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .12s;
+    height:56px;
+    display:grid; place-items:center;
+    font-size:56px; font-weight:900;
+    color:#7cf9ff;
+    text-shadow:0 0 28px rgba(0,230,255,.9), 0 0 60px rgba(0,150,255,.5);
+    letter-spacing:4px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .12s;
+    line-height:1;
   }
-  #countdown.show { opacity: 1; }
-  #countdown.small { font-size: 32px; letter-spacing: 6px; }
+  #countdown.show { opacity:1; }
+  #countdown.small { font-size:26px; letter-spacing:8px; }
 
   /* ---------- 六方向按鍵 ---------- */
   #pad {
-    position: relative; z-index: 1;
-    flex: 1.35 1 0;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: repeat(3, 1fr);
-    gap: 8px;
-    padding: 4px 14px 10px;
+    position:relative; z-index:1;
+    flex:1.45 1 0; min-height:0;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:repeat(3,1fr);
+    gap:8px;
+    padding:4px 12px 8px;
   }
 
   .dir-btn {
-    border: 2px solid rgba(0, 245, 255, .22);
-    background: rgba(0, 245, 255, .045);
-    border-radius: 18px;
-    display: grid;
-    place-items: center;
-    color: rgba(120, 235, 255, .72);
-    font-family: inherit;
-    touch-action: manipulation;
-    min-height: 0;
-    transition: transform .05s, background .05s, box-shadow .05s, border-color .05s, color .05s;
+    border:2px solid rgba(0,245,255,.22);
+    background:rgba(0,245,255,.045);
+    border-radius:18px;
+    display:grid; place-items:center;
+    color:rgba(120,235,255,.72);
+    font-family:inherit;
+    touch-action:manipulation;
+    min-height:0;
+    transition:transform .05s, background .05s, box-shadow .05s, border-color .05s, color .05s;
   }
   .dir-btn svg {
-    width: clamp(26px, 46%, 54px);
-    aspect-ratio: 1;
-    height: auto;
-    fill: currentColor;
-    display: block;
-    filter: drop-shadow(0 0 8px currentColor);
+    width:clamp(26px, 46%, 54px);
+    aspect-ratio:1; height:auto;
+    fill:currentColor; display:block;
+    filter:drop-shadow(0 0 8px currentColor);
   }
   .dir-btn.active {
-    background: rgba(0, 245, 255, .3);
-    border-color: #00f5ff;
-    color: #fff;
-    box-shadow: 0 0 30px rgba(0, 245, 255, .85), inset 0 0 22px rgba(0, 245, 255, .45);
-    transform: scale(.95);
+    background:rgba(0,245,255,.3);
+    border-color:#00f5ff;
+    color:#fff;
+    box-shadow:0 0 28px rgba(0,245,255,.85), inset 0 0 20px rgba(0,245,255,.45);
+    transform:scale(.95);
   }
 
   /* ---------- 底部 ---------- */
   #footer {
-    position: relative; z-index: 2;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgba(0, 245, 255, .1);
-    background: rgba(0, 0, 0, .35);
+    position:relative; z-index:2; flex:0 0 auto;
+    display:flex; align-items:center; gap:8px;
+    padding:8px 14px calc(8px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(0,245,255,.1);
+    background:rgba(0,0,0,.35);
   }
-
   .ctrl-btn {
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    border-radius: 9px;
-    border: 1px solid rgba(0, 245, 255, .25);
-    background: rgba(0, 245, 255, .07);
-    color: #7cf9ff;
-    font-size: 15px;
-    font-weight: 700;
-    font-family: inherit;
-    display: grid;
-    place-items: center;
-    touch-action: manipulation;
-    transition: .15s;
+    width:32px; height:32px; flex-shrink:0;
+    border-radius:10px;
+    border:1px solid rgba(0,245,255,.25);
+    background:rgba(0,245,255,.07);
+    color:#7cf9ff;
+    font-size:15px; font-weight:700;
+    font-family:inherit;
+    display:grid; place-items:center;
+    touch-action:manipulation;
+    transition:.15s;
   }
-  .ctrl-btn:active { transform: scale(.9); }
-  .ctrl-btn:disabled { opacity: .25; }
+  .ctrl-btn:active { transform:scale(.9); }
   .ctrl-btn.on {
-    background: rgba(0, 245, 255, .3);
-    border-color: #00f5ff;
-    box-shadow: 0 0 14px rgba(0, 245, 255, .5);
+    background:rgba(0,245,255,.3);
+    border-color:#00f5ff;
+    box-shadow:0 0 14px rgba(0,245,255,.5);
   }
-  .ctrl-btn.wide {
-    width: auto;
-    padding: 0 9px;
-    font-size: 12px;
-    letter-spacing: .5px;
+  .ctrl-btn.danger {
+    color:#ff5c7c;
+    border-color:rgba(255,92,124,.4);
+    background:rgba(255,92,124,.08);
   }
-  .ctrl-btn.danger { color: #ff5c7c; border-color: rgba(255, 92, 124, .4); background: rgba(255, 92, 124, .08); }
-
-  .bpm-val {
-    font-size: 13px;
-    font-weight: 800;
-    color: #7cf9ff;
-    min-width: 44px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+  .foot-spacer { flex:1; }
+  .foot-text {
+    font-size:10px; letter-spacing:2px;
+    color:rgba(140,200,255,.32);
   }
-  .bpm-val i {
-    font-style: normal;
-    font-size: 9px;
-    opacity: .5;
-    margin-left: 1px;
-  }
-
-  .foot-spacer { flex: 1; }
 
   /* ---------- 遮罩 ---------- */
   #overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 26px;
-    text-align: center;
-    background: radial-gradient(circle at 50% 42%, rgba(20, 8, 44, .92), rgba(3, 3, 8, .98));
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    transition: opacity .3s, visibility .3s;
+    position:absolute; inset:0; z-index:20;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:10px;
+    padding:26px;
+    text-align:center;
+    background:radial-gradient(circle at 50% 42%, rgba(20,8,44,.93), rgba(3,3,8,.985));
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+    transition:opacity .3s, visibility .3s;
   }
-  #overlay.hidden {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
+  #overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
 
   #ovTitle {
-    font-size: clamp(34px, 11vw, 54px);
-    font-weight: 900;
-    letter-spacing: 6px;
-    line-height: 1.1;
-    background: linear-gradient(90deg, #00f5ff, #b56bff, #ff3fa4);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 24px rgba(0, 240, 255, .5));
+    font-size:clamp(36px,12vw,54px);
+    font-weight:900;
+    letter-spacing:7px;
+    line-height:1.05;
+    background:linear-gradient(90deg,#00f5ff,#b56bff,#ff3fa4);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    filter:drop-shadow(0 0 24px rgba(0,240,255,.5));
+  }
+  #ovTitle.over {
+    background:linear-gradient(90deg,#ff3fa4,#ff6b3f);
+    -webkit-background-clip:text;
+    background-clip:text;
+    filter:drop-shadow(0 0 24px rgba(255,60,120,.55));
   }
 
   #ovDesc {
-    font-size: 12.5px;
-    line-height: 2;
-    letter-spacing: 1px;
-    color: rgba(170, 210, 255, .62);
-    max-width: 320px;
+    font-size:12.5px; line-height:2;
+    letter-spacing:1px;
+    color:rgba(170,210,255,.62);
+    max-width:320px;
   }
-  #ovDesc em {
-    font-style: normal;
-    color: #00f5ff;
-    font-weight: 700;
+  #ovDesc em { font-style:normal; color:#00f5ff; font-weight:700; }
+
+  #ovMax {
+    font-size:12px; letter-spacing:2px;
+    color:rgba(255,210,63,.85);
+    margin-top:2px;
+  }
+  #ovMax b { font-size:18px; }
+
+  #result {
+    display:none;
+    flex-direction:column;
+    gap:6px;
+    width:100%; max-width:280px;
+    margin:4px 0 2px;
+  }
+  #result.show { display:flex; }
+  .res-row {
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-size:12px; letter-spacing:1.5px;
+    color:rgba(160,205,255,.55);
+    border-bottom:1px dashed rgba(0,245,255,.12);
+    padding-bottom:4px;
+  }
+  .res-row b {
+    font-size:18px; color:#7cf9ff;
+    font-variant-numeric:tabular-nums;
+  }
+  .res-row b.gold { color:#ffd23f; text-shadow:0 0 12px rgba(255,200,60,.5); }
+  .res-reason {
+    margin-top:4px;
+    font-size:11px; letter-spacing:2px;
+    color:#ff5c7c;
   }
 
   #ovBtn {
-    margin-top: 6px;
-    padding: 14px 52px;
-    font-family: inherit;
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: 5px;
-    color: #04121a;
-    border: none;
-    border-radius: 40px;
-    background: linear-gradient(135deg, #00f5ff, #4dffd2);
-    box-shadow: 0 0 34px rgba(0, 245, 255, .55);
-    touch-action: manipulation;
-    transition: transform .15s, box-shadow .15s;
+    margin-top:8px;
+    padding:14px 52px;
+    font-family:inherit;
+    font-size:17px; font-weight:800; letter-spacing:5px;
+    color:#04121a;
+    border:none; border-radius:40px;
+    background:linear-gradient(135deg,#00f5ff,#4dffd2);
+    box-shadow:0 0 34px rgba(0,245,255,.55);
+    touch-action:manipulation;
+    transition:transform .15s, box-shadow .15s;
   }
   #ovBtn:active {
-    transform: scale(.96);
-    box-shadow: 0 0 50px rgba(0, 245, 255, .85);
+    transform:scale(.96);
+    box-shadow:0 0 50px rgba(0,245,255,.85);
   }
-
-  /* ---------- 結果 ---------- */
-  #result {
-    display: none;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    max-width: 300px;
-    margin-top: 4px;
-  }
-  #result.show { display: flex; }
-  .res-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 12px;
-    letter-spacing: 1.5px;
-    color: rgba(160, 205, 255, .55);
-    border-bottom: 1px dashed rgba(0, 245, 255, .12);
-    padding-bottom: 5px;
-  }
-  .res-row b {
-    font-size: 17px;
-    color: #7cf9ff;
-    font-variant-numeric: tabular-nums;
-  }
-  .res-judges {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 5px;
-    margin-top: 6px;
-  }
-  .res-judges i {
-    font-style: normal;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .5px;
-    padding: 3px 7px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, .05);
-  }
-  .res-judges i.p { color: #00f0ff; }
-  .res-judges i.g { color: #4dff9e; }
-  .res-judges i.c { color: #ffe14d; }
-  .res-judges i.b { color: #ff9a3c; }
-  .res-judges i.m { color: #ff3860; }
 </style>
 </head>
 <body>
@@ -407,36 +306,30 @@
 <div id="app">
 
   <header id="hud">
-    <div class="stat"><span>分數</span><b id="score">0</b></div>
-    <div class="stat"><span>連擊</span><b id="combo">0</b></div>
-    <div class="stat"><span>準度</span><b id="acc">--</b></div>
+    <div class="stat"><span>BPM</span><b id="bpm">120</b></div>
+    <div class="stat"><span>最高記錄</span><b id="maxBpm">--</b></div>
+    <div class="stat"><span>進度</span><b id="progress">0/8</b></div>
   </header>
 
   <main id="stage">
     <div id="sequence"></div>
-    <div id="judge"></div>
     <div id="countdown"></div>
   </main>
 
   <div id="pad"></div>
 
   <footer id="footer">
-    <button class="ctrl-btn" id="bpmDown">−</button>
-    <span class="bpm-val"><b id="bpmVal">120</b><i>BPM</i></span>
-    <button class="ctrl-btn" id="bpmUp">+</button>
-    <button class="ctrl-btn wide" id="noteBtn">6鍵</button>
-    <button class="ctrl-btn on" id="metroBtn">♩</button>
+    <button class="ctrl-btn on" id="muteBtn">♪</button>
+    <div class="foot-spacer"></div>
+    <span class="foot-text">按錯 / 漏按 = 結束</span>
     <div class="foot-spacer"></div>
     <button class="ctrl-btn danger" id="stopBtn">■</button>
   </footer>
 
   <div id="overlay">
     <div id="ovTitle">BEAT UP</div>
-    <div id="ovDesc">
-      跟著節拍，依序按下 <em>六個方向</em><br>
-      越接近拍點判定越好，連擊越高分<br>
-      可調整 BPM 與每組箭頭數
-    </div>
+    <div id="ovDesc"></div>
+    <div id="ovMax"></div>
     <div id="result"></div>
     <button id="ovBtn">START</button>
   </div>
@@ -451,48 +344,47 @@
      常數
      ========================================================= */
   var DIRS = ['ul', 'ur', 'left', 'right', 'dl', 'dr'];
-  var INTRO_BEATS = 4;   // 前奏拍數
-  var REST_BEATS  = 2;   // 組間休息拍數
-  var MISS_MS     = 210; // 超過此時間未按 = MISS
 
-  var WIN = [
-    { name: 'PERFECT', ms: 60  },
-    { name: 'GREAT',   ms: 110 },
-    { name: 'COOL',    ms: 160 },
-    { name: 'BAD',     ms: 210 }
+  var PRE_BEATS   = 4;        // 前奏拍數（倒數）
+  var ROUND_NOTES = 8;        // 每輪 8 個方向
+  var REST_BEATS  = 2;        // 每輪結束後休息拍數
+  var ROUND_BEATS = ROUND_NOTES + REST_BEATS; // 10 拍
+
+  var START_BPM = 120;
+  var BPM_STEP  = 2;
+  var LS_KEY    = 'beatup_max_bpm_v1';
+
+  /* =========================================================
+     音樂素材
+     ========================================================= */
+  // Am - F - C - G
+  var CHORDS = [
+    { bass: 110.00, pad: [220.00, 261.63, 329.63], arp: [440.00, 523.25, 659.25, 523.25] },
+    { bass:  87.31, pad: [174.61, 220.00, 261.63], arp: [349.23, 440.00, 523.25, 440.00] },
+    { bass: 130.81, pad: [261.63, 329.63, 392.00], arp: [523.25, 659.25, 783.99, 659.25] },
+    { bass:  98.00, pad: [196.00, 246.94, 293.66], arp: [392.00, 493.88, 587.33, 493.88] }
   ];
 
-  var ACC   = { PERFECT: 1, GREAT: 0.78, COOL: 0.48, BAD: 0.22, MISS: 0 };
-  var SCORE = { PERFECT: 300, GREAT: 220, COOL: 140, BAD: 70, MISS: 0 };
-
-  var KEYMAP = {
-    KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
-    Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
-    Numpad6: 'right', Numpad1: 'dl', Numpad3: 'dr'
-  };
+  var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
 
   /* =========================================================
      DOM
      ========================================================= */
   var $ = function (id) { return document.getElementById(id); };
-  var scoreEl   = $('score');
-  var comboEl   = $('combo');
-  var accEl     = $('acc');
-  var seqEl     = $('sequence');
-  var judgeEl   = $('judge');
-  var countEl   = $('countdown');
-  var padEl     = $('pad');
-  var overlay   = $('overlay');
-  var ovTitle   = $('ovTitle');
-  var ovDesc    = $('ovDesc');
-  var ovBtn     = $('ovBtn');
-  var resultBox = $('result');
-  var bpmValEl  = $('bpmVal');
-  var bpmDown   = $('bpmDown');
-  var bpmUp     = $('bpmUp');
-  var noteBtn   = $('noteBtn');
-  var metroBtn  = $('metroBtn');
-  var stopBtn   = $('stopBtn');
+  var bpmEl      = $('bpm');
+  var maxBpmEl   = $('maxBpm');
+  var progressEl = $('progress');
+  var seqEl      = $('sequence');
+  var countEl    = $('countdown');
+  var padEl      = $('pad');
+  var overlay    = $('overlay');
+  var ovTitle    = $('ovTitle');
+  var ovDesc     = $('ovDesc');
+  var ovMax      = $('ovMax');
+  var resultBox  = $('result');
+  var ovBtn      = $('ovBtn');
+  var muteBtn    = $('muteBtn');
+  var stopBtn    = $('stopBtn');
 
   /* =========================================================
      箭頭 SVG
@@ -502,12 +394,12 @@
 
   function arrowSVG(dir) {
     var inner;
-    if (dir === 'left')      inner = '<path d="' + P_LEFT + '"/>';
+    if (dir === 'left')       inner = '<path d="' + P_LEFT + '"/>';
     else if (dir === 'right') inner = '<path d="' + P_RIGHT + '"/>';
-    else if (dir === 'ul')   inner = '<g transform="rotate(45 12 12)"><path d="' + P_LEFT + '"/></g>';
-    else if (dir === 'dl')   inner = '<g transform="rotate(-45 12 12)"><path d="' + P_LEFT + '"/></g>';
-    else if (dir === 'ur')   inner = '<g transform="rotate(-45 12 12)"><path d="' + P_RIGHT + '"/></g>';
-    else                     inner = '<g transform="rotate(45 12 12)"><path d="' + P_RIGHT + '"/></g>';
+    else if (dir === 'ul')    inner = '<g transform="rotate(45 12 12)"><path d="' + P_LEFT + '"/></g>';
+    else if (dir === 'dl')    inner = '<g transform="rotate(-45 12 12)"><path d="' + P_LEFT + '"/></g>';
+    else if (dir === 'ur')    inner = '<g transform="rotate(-45 12 12)"><path d="' + P_RIGHT + '"/></g>';
+    else                      inner = '<g transform="rotate(45 12 12)"><path d="' + P_RIGHT + '"/></g>';
     return '<svg viewBox="0 0 24 24">' + inner + '</svg>';
   }
 
@@ -523,113 +415,232 @@
   });
 
   /* =========================================================
+     音訊引擎
+     ========================================================= */
+  var ac = null;
+  var master = null;
+  var musicBus = null;
+  var noiseBuf = null;
+
+  function initAudio() {
+    if (ac) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+
+    master = ac.createGain();
+    master.gain.value = 0.8;
+    master.connect(ac.destination);
+
+    musicBus = ac.createGain();
+    musicBus.gain.value = 1;
+    musicBus.connect(master);
+
+    var len = Math.floor(ac.sampleRate * 0.5);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  function resumeAudio() {
+    if (ac && ac.state === 'suspended') ac.resume();
+  }
+
+  /* ---------- 鼓組 ---------- */
+  function kick(t, vol) {
+    vol = vol == null ? 1 : vol;
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(vol * 0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t + 0.24);
+  }
+
+  function snare(t, vol) {
+    vol = vol == null ? 0.8 : vol;
+    var src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    var bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1800;
+    bp.Q.value = 0.8;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(vol * 0.34, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + 0.18);
+  }
+
+  function hat(t, vol) {
+    var src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    var hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 7600;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    src.connect(hp); hp.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + 0.06);
+  }
+
+  /* ---------- 貝斯 ---------- */
+  function bass(t, freq, dur) {
+    var o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = freq;
+    var f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(720, t);
+    f.frequency.exponentialRampToValueAtTime(160, t + dur);
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); f.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  /* ---------- 琶音 ---------- */
+  function pluck(t, freq, vol) {
+    var o = ac.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t + 0.28);
+  }
+
+  /* ---------- 和弦墊底 ---------- */
+  function pad(t, freqs, dur) {
+    freqs.forEach(function (freq, i) {
+      var o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = freq;
+      o.detune.value = (i - 1) * 6;
+      var f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 950;
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.045, t + 0.09);
+      g.gain.setValueAtTime(0.045, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(f); f.connect(g); g.connect(musicBus);
+      o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+
+  /* ---------- 按鍵成功音效（連到 master，不受音樂淡出影響） ---------- */
+  function hitSound(step) {
+    if (!ac) return;
+    var t = ac.currentTime;
+    var freq = HIT_SCALE[step % HIT_SCALE.length];
+
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.24);
+
+    var o2 = ac.createOscillator();
+    var g2 = ac.createGain();
+    o2.type = 'triangle';
+    o2.frequency.value = freq * 2;
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(0.07, t + 0.005);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    o2.connect(g2); g2.connect(master);
+    o2.start(t); o2.stop(t + 0.16);
+  }
+
+  /* ---------- 失敗音效 ---------- */
+  function failSound() {
+    if (!ac) return;
+    var t = ac.currentTime;
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    var f = ac.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(420, t);
+    o.frequency.exponentialRampToValueAtTime(50, t + 0.6);
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1600, t);
+    f.frequency.exponentialRampToValueAtTime(200, t + 0.6);
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.72);
+  }
+
+  function fadeMusic() {
+    if (!ac || !musicBus) return;
+    var t = ac.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setValueAtTime(musicBus.gain.value, t);
+    musicBus.gain.linearRampToValueAtTime(0.0001, t + 0.35);
+  }
+
+  /* =========================================================
      狀態
      ========================================================= */
   var S = {
     running: false,
-    bpm: 120,
-    notesPerGroup: 6,
+    gameOver: false,
+    muted: false,
 
-    // audio
-    ac: null,
-    master: null,
-    metroOn: true,
+    bpm: START_BPM,
+    maxBpm: 0,
+
     audioStart: 0,
-    nextBeatTime: 0,
-    beatCount: 0,
-    schedTimer: null,
-    rafId: null,
-
-    // 譜面
-    notes: [],
-    groups: [],
+    round: null,
     ptr: 0,
-    cycleBeats: 8,
-    beatMs: 500,
 
-    // 統計
-    score: 0,
-    combo: 0,
-    maxCombo: 0,
-    accSum: 0,
-    judged: 0,
-    counts: { PERFECT: 0, GREAT: 0, COOL: 0, BAD: 0, MISS: 0 },
-
-    // 渲染
-    curGroupIdx: -1,
-    seqEls: []
+    rafId: null
   };
 
-  function updateTiming() {
-    S.beatMs = 60000 / S.bpm;
-    S.cycleBeats = S.notesPerGroup + REST_BEATS;
-  }
-  updateTiming();
-
   /* =========================================================
-     音訊
+     最高記錄
      ========================================================= */
-  function initAudio() {
-    if (S.ac) return;
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    S.ac = new AC();
-    S.master = S.ac.createGain();
-    S.master.gain.value = 0.5;
-    S.master.connect(S.ac.destination);
+  function loadMax() {
+    try {
+      var v = parseInt(localStorage.getItem(LS_KEY) || '0', 10);
+      return isNaN(v) ? 0 : v;
+    } catch (e) { return 0; }
+  }
+  function saveMax() {
+    try { localStorage.setItem(LS_KEY, String(S.maxBpm)); } catch (e) {}
   }
 
-  function resumeAudio() {
-    if (S.ac && S.ac.state === 'suspended') S.ac.resume();
-  }
-
-  function clickSound(t, strong) {
-    var o = S.ac.createOscillator();
-    var g = S.ac.createGain();
-    o.type = 'triangle';
-    o.frequency.value = strong ? 1760 : 1174;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(strong ? 0.42 : 0.22, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
-    o.connect(g); g.connect(S.master);
-    o.start(t); o.stop(t + 0.08);
-  }
-
-  function judgeSound(result) {
-    if (!S.ac) return;
-    var t = S.ac.currentTime;
-    var cfg = {
-      PERFECT: [1568, 'sine',     0.26, 0.14],
-      GREAT:   [1174, 'sine',     0.24, 0.14],
-      COOL:    [880,  'triangle', 0.22, 0.15],
-      BAD:     [587,  'triangle', 0.2,  0.16],
-      MISS:    [150,  'sawtooth', 0.18, 0.22]
-    }[result];
-
-    var o = S.ac.createOscillator();
-    var g = S.ac.createGain();
-    o.type = cfg[1];
-    o.frequency.setValueAtTime(cfg[0], t);
-    if (result === 'MISS') {
-      o.frequency.exponentialRampToValueAtTime(55, t + cfg[3]);
-    }
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(cfg[2], t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + cfg[3]);
-    o.connect(g); g.connect(S.master);
-    o.start(t); o.stop(t + cfg[3] + 0.05);
-  }
+  S.maxBpm = loadMax();
+  maxBpmEl.textContent = S.maxBpm > 0 ? S.maxBpm : '--';
 
   /* =========================================================
      時間
      ========================================================= */
-  function nowMs() {
-    if (!S.ac) return 0;
-    return (S.ac.currentTime - S.audioStart) * 1000;
+  function nowRel() {
+    return ac ? (ac.currentTime - S.audioStart) : 0;
+  }
+
+  function getWinMs() {
+    var bpm = S.round ? S.round.bpm : S.bpm;
+    var beatMs = 60000 / bpm;
+    return Math.min(200, beatMs * 0.42);
   }
 
   /* =========================================================
-     譜面生成
+     譜面
      ========================================================= */
   var lastDir = null;
 
@@ -639,135 +650,207 @@
     do {
       d = DIRS[Math.floor(Math.random() * DIRS.length)];
       guard++;
-    } while (d === lastDir && guard < 12);
+    } while (d === lastDir && guard < 10);
     lastDir = d;
     return d;
   }
 
-  function ensureGroups(now) {
-    var limit = 0;
-    while (limit++ < 60) {
-      var idx = S.groups.length;
-      var startBeat = INTRO_BEATS + idx * S.cycleBeats;
-      var startMs = startBeat * S.beatMs;
-      if (startMs > now + 8000) break;
-      createGroup(idx, startMs);
-    }
-  }
-
-  function createGroup(idx, startMs) {
-    var g = { index: idx, startMs: startMs, notes: [] };
-    for (var i = 0; i < S.notesPerGroup; i++) {
-      var n = {
+  function makeRound(index, bpm, startRel) {
+    var beatLen = 60 / bpm;
+    var notes = [];
+    for (var i = 0; i < ROUND_NOTES; i++) {
+      notes.push({
         dir: randomDir(),
-        time: startMs + i * S.beatMs,
-        judged: false,
-        result: null,
-        groupIndex: idx
-      };
-      g.notes.push(n);
-      S.notes.push(n);
+        time: startRel + i * beatLen,
+        judged: false
+      });
     }
-    S.groups.push(g);
+    return { index: index, bpm: bpm, startRel: startRel, beatLen: beatLen, notes: notes };
   }
 
   /* =========================================================
-     判定
+     音樂排程
      ========================================================= */
-  function advancePtr() {
-    while (S.ptr < S.notes.length && S.notes[S.ptr].judged) S.ptr++;
-  }
+  function schedulePreRoll() {
+    if (!ac) return;
+    var beatLen = 60 / START_BPM;
+    var abs = S.audioStart;
 
-  function judge(note, result) {
-    if (!note || note.judged) return;
-    note.judged = true;
-    note.result = result;
-
-    S.judged++;
-    S.counts[result]++;
-
-    if (result === 'MISS') {
-      S.combo = 0;
-    } else {
-      S.combo++;
-      if (S.combo > S.maxCombo) S.maxCombo = S.combo;
+    for (var i = 0; i < PRE_BEATS; i++) {
+      var t = abs + i * beatLen;
+      kick(t, i === PRE_BEATS - 1 ? 1 : 0.75);
+      hat(t, 0.045);
+      hat(t + beatLen * 0.5, 0.06);
+      if (i === PRE_BEATS - 1) snare(t, 0.9);
     }
 
-    var bonus = result === 'MISS' ? 0 : Math.min(S.combo, 50) * 6;
-    S.score += SCORE[result] + bonus;
-    S.accSum += ACC[result];
+    var rise = [440.00, 523.25, 659.25, 880.00];
+    for (var j = 0; j < 4; j++) {
+      pluck(abs + j * beatLen, rise[j], 0.075);
+    }
 
+    pad(abs, CHORDS[0].pad, beatLen * PRE_BEATS);
+  }
+
+  function scheduleRound(startRel, bpm, roundIndex) {
+    if (!ac) return;
+    var beatLen = 60 / bpm;
+    var abs = S.audioStart + startRel;
+    var c0 = roundIndex % 4;
+    var c1 = (c0 + 1) % 4;
+    var c2 = (c0 + 2) % 4;
+
+    for (var i = 0; i < ROUND_BEATS; i++) {
+      var t = abs + i * beatLen;
+      var ci = i < 4 ? c0 : (i < 8 ? c1 : c2);
+      var c = CHORDS[ci];
+      var bar = i % 4;
+
+      // 鼓
+      if (bar === 0) kick(t, 1);
+      if (bar === 2) { kick(t, 0.8); kick(t + beatLen * 0.5, 0.55); }
+      if (bar === 1 || bar === 3) snare(t, 0.82);
+      hat(t, 0.045);
+      hat(t + beatLen * 0.5, 0.07);
+
+      // 貝斯（僅音符段）
+      if (i < ROUND_NOTES) bass(t, c.bass, beatLen * 0.85);
+
+      // 琶音（僅音符段）
+      if (i < ROUND_NOTES) pluck(t, c.arp[i % 4], 0.052);
+    }
+
+    // 和弦墊底
+    pad(abs, CHORDS[c0].pad, beatLen * 4);
+    pad(abs + beatLen * 4, CHORDS[c1].pad, beatLen * 4);
+    pad(abs + beatLen * 8, CHORDS[c2].pad, beatLen * 2.2);
+  }
+
+  /* =========================================================
+     遊戲流程
+     ========================================================= */
+  function startGame() {
+    initAudio();
+    if (!ac) return;
+    resumeAudio();
+
+    S.bpm = START_BPM;
+    S.gameOver = false;
+    S.running = true;
+    S.ptr = 0;
+    S.audioStart = ac.currentTime + 0.25;
+    lastDir = null;
+
+    // 恢復音樂音量
+    musicBus.gain.cancelScheduledValues(ac.currentTime);
+    musicBus.gain.setValueAtTime(1, ac.currentTime);
+
+    // 前奏
+    schedulePreRoll();
+
+    // 第 1 輪
+    var preLen = PRE_BEATS * (60 / START_BPM);
+    scheduleRound(preLen, START_BPM, 0);
+    S.round = makeRound(0, START_BPM, preLen);
+
+    buildSequence();
     updateHUD();
-    showJudge(result);
-    judgeSound(result);
+    countEl.classList.remove('show');
 
-    advancePtr();
+    overlay.classList.add('hidden');
+
+    cancelAnimationFrame(S.rafId);
+    S.rafId = requestAnimationFrame(loop);
   }
 
-  function updateHUD() {
-    scoreEl.textContent = S.score;
-    comboEl.textContent = S.combo;
-
-    var acc = S.judged > 0 ? (S.accSum / S.judged) * 100 : 100;
-    accEl.textContent = S.judged > 0 ? acc.toFixed(1) + '%' : '--';
-
-    if (S.combo > 0) {
-      comboEl.classList.remove('bump');
-      void comboEl.offsetWidth;
-      comboEl.classList.add('bump');
+  function roundClear() {
+    // 過關 → BPM +2
+    S.bpm += BPM_STEP;
+    if (S.bpm > S.maxBpm) {
+      S.maxBpm = S.bpm;
+      saveMax();
     }
+
+    var nextStartRel = S.round.startRel + ROUND_BEATS * S.round.beatLen;
+    var nextIndex = S.round.index + 1;
+
+    scheduleRound(nextStartRel, S.bpm, nextIndex);
+    S.round = makeRound(nextIndex, S.bpm, nextStartRel);
+    S.ptr = 0;
+
+    buildSequence();
+    updateHUD();
+
+    // BPM 閃爍
+    bpmEl.classList.remove('flash');
+    void bpmEl.offsetWidth;
+    bpmEl.classList.add('flash');
   }
 
-  function showJudge(name) {
-    judgeEl.textContent = name;
-    judgeEl.className = '';
-    void judgeEl.offsetWidth;
-    judgeEl.className = name.toLowerCase() + ' show';
+  function failGame(reason) {
+    if (S.gameOver) return;
+    S.gameOver = true;
+    S.running = false;
+
+    cancelAnimationFrame(S.rafId);
+    S.rafId = null;
+
+    // 標記失敗的箭頭
+    var el = seqEl.children[S.ptr];
+    if (el) el.className = 'seq-arrow miss';
+
+    failSound();
+    fadeMusic();
+
+    setTimeout(function () {
+      showGameOver(reason);
+    }, 520);
   }
 
-  function checkMiss(now) {
-    var guard = 0;
-    while (S.ptr < S.notes.length && guard++ < 200) {
-      var n = S.notes[S.ptr];
-      if (n.judged) { S.ptr++; continue; }
-      if (now > n.time + MISS_MS) {
-        judge(n, 'MISS');
-      } else {
-        break;
-      }
-    }
+  function stopGame() {
+    if (!S.running && !S.gameOver) return;
+    S.running = false;
+    S.gameOver = true;
+    cancelAnimationFrame(S.rafId);
+    S.rafId = null;
+    fadeMusic();
+    setTimeout(showStartPanel, 260);
   }
 
   /* =========================================================
      輸入
      ========================================================= */
   function press(dir) {
-    if (!S.running) return;
+    if (!S.running || S.gameOver || !S.round) return;
     resumeAudio();
 
-    var note = S.notes[S.ptr];
+    var note = S.round.notes[S.ptr];
     if (!note) return;
 
-    var now = nowMs();
-    var dt = now - note.time;
+    var dtMs = (nowRel() - note.time) * 1000;
+    var winMs = getWinMs();
 
-    // 太早按 → 忽略
-    if (dt < -400) return;
+    // 太早 → 忽略（不懲罰）
+    if (dtMs < -winMs) return;
 
-    if (note.dir !== dir) {
-      judge(note, 'MISS');
-      return;
+    // 太晚 → 漏按
+    if (dtMs > winMs) { failGame('漏按了'); return; }
+
+    // 方向錯誤 → 立即結束
+    if (dir !== note.dir) { failGame('按錯方向'); return; }
+
+    // 成功
+    note.judged = true;
+    S.ptr++;
+    hitSound(S.ptr - 1);
+    updateHUD();
+
+    if (S.ptr >= ROUND_NOTES) {
+      roundClear();
     }
-
-    var adt = Math.abs(dt);
-    var result = 'MISS';
-    for (var i = 0; i < WIN.length; i++) {
-      if (adt <= WIN[i].ms) { result = WIN[i].name; break; }
-    }
-    judge(note, result);
   }
 
-  // 觸控 / 滑鼠
+  // 觸控
   padEl.addEventListener('pointerdown', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-dir]') : null;
     if (!btn) return;
@@ -779,10 +862,16 @@
   function flashBtn(btn) {
     btn.classList.add('active');
     clearTimeout(btn._t);
-    btn._t = setTimeout(function () { btn.classList.remove('active'); }, 85);
+    btn._t = setTimeout(function () { btn.classList.remove('active'); }, 80);
   }
 
-  // 鍵盤（桌面）
+  // 鍵盤（桌面除錯用）
+  var KEYMAP = {
+    KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
+    Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
+    Numpad6: 'right', Numpad1: 'dl', Numpad3: 'dr'
+  };
+
   document.addEventListener('keydown', function (e) {
     var dir = KEYMAP[e.code];
     if (dir) {
@@ -800,74 +889,52 @@
   }, { passive: false });
 
   /* =========================================================
-     節拍排程
-     ========================================================= */
-  function scheduler() {
-    if (!S.running || !S.ac) return;
-    var beatSec = 60 / S.bpm;
-    var horizon = S.ac.currentTime + 0.15;
-
-    var guard = 0;
-    while (S.nextBeatTime < horizon && guard++ < 32) {
-      if (S.metroOn) {
-        clickSound(S.nextBeatTime, S.beatCount % 4 === 0);
-      }
-      S.beatCount++;
-      S.nextBeatTime += beatSec;
-    }
-  }
-
-  /* =========================================================
      主循環
      ========================================================= */
   function loop() {
     if (!S.running) return;
-    var t = nowMs();
-    ensureGroups(t);
-    checkMiss(t);
+    var t = nowRel();
+    checkTimeout(t);
     render(t);
     S.rafId = requestAnimationFrame(loop);
+  }
+
+  function checkTimeout(t) {
+    if (!S.round) return;
+    var note = S.round.notes[S.ptr];
+    if (!note) return;
+    var winSec = getWinMs() / 1000;
+    if (t > note.time + winSec) {
+      failGame('漏按了');
+    }
   }
 
   /* =========================================================
      渲染
      ========================================================= */
-  function getCurrentGroupIndex() {
-    if (S.groups.length === 0) return -1;
-    var n = S.notes[S.ptr];
-    if (!n) return S.groups.length - 1;
-    return n.groupIndex;
-  }
-
-  function buildSequence(gi) {
+  function buildSequence() {
     seqEl.innerHTML = '';
-    S.seqEls = [];
-    if (gi < 0 || !S.groups[gi]) return;
-
-    var notes = S.groups[gi].notes;
-    for (var i = 0; i < notes.length; i++) {
+    if (!S.round) return;
+    for (var i = 0; i < S.round.notes.length; i++) {
       var el = document.createElement('div');
       el.className = 'seq-arrow';
-      el.innerHTML = arrowSVG(notes[i].dir);
+      el.innerHTML = arrowSVG(S.round.notes[i].dir);
       seqEl.appendChild(el);
-      S.seqEls.push(el);
     }
   }
 
   function render(t) {
     /* ---- 倒數 ---- */
-    var introMs = INTRO_BEATS * S.beatMs;
-    if (t < introMs) {
-      var remain = introMs - t;
-      var n = Math.ceil(remain / S.beatMs);
-      if (n > INTRO_BEATS) {
-        countEl.textContent = '準備';
+    var preLen = PRE_BEATS * (60 / START_BPM);
+    if (t < preLen) {
+      var beatLen = 60 / START_BPM;
+      var idx = Math.floor(t / beatLen);
+      if (t < 0) {
+        countEl.textContent = 'READY';
         countEl.classList.add('small');
-      } else if (n > 1) {
-        countEl.textContent = String(n - 1);
-        countEl.classList.remove('small');
       } else {
-        countEl.textContent = 'GO';
+        var labels = ['3', '2', '1', 'GO'];
+        countEl.textContent = labels[Math.min(idx, 3)];
         countEl.classList.remove('small');
       }
       countEl.classList.add('show');
@@ -876,189 +943,77 @@
     }
 
     /* ---- 序列 ---- */
-    var gi = getCurrentGroupIndex();
-
-    if (gi !== S.curGroupIdx) {
-      buildSequence(gi);
-      S.curGroupIdx = gi;
+    if (!S.round) return;
+    var els = seqEl.children;
+    for (var i = 0; i < S.round.notes.length; i++) {
+      var el = els[i];
+      if (!el) continue;
+      var cls = 'seq-arrow';
+      if (i < S.ptr) cls += ' hit';
+      else if (i === S.ptr && S.running) cls += ' current';
+      if (el.className !== cls) el.className = cls;
     }
+  }
 
-    if (gi >= 0 && S.groups[gi]) {
-      var cur = S.notes[S.ptr];
-      var gnotes = S.groups[gi].notes;
-      for (var i = 0; i < gnotes.length; i++) {
-        var note = gnotes[i];
-        var el = S.seqEls[i];
-        if (!el) continue;
-
-        var cls = 'seq-arrow';
-        if (note.judged) {
-          cls += note.result === 'MISS' ? ' miss' : ' hit';
-        } else if (note === cur) {
-          cls += ' current';
-        }
-        if (el.className !== cls) el.className = cls;
-      }
-    }
+  function updateHUD() {
+    bpmEl.textContent = S.bpm;
+    maxBpmEl.textContent = S.maxBpm > 0 ? S.maxBpm : '--';
+    progressEl.textContent = Math.min(S.ptr, ROUND_NOTES) + '/' + ROUND_NOTES;
   }
 
   /* =========================================================
-     開始 / 停止
+     覆蓋層
      ========================================================= */
-  function resetStats() {
-    S.score = 0;
-    S.combo = 0;
-    S.maxCombo = 0;
-    S.accSum = 0;
-    S.judged = 0;
-    S.counts = { PERFECT: 0, GREAT: 0, COOL: 0, BAD: 0, MISS: 0 };
-    scoreEl.textContent = '0';
-    comboEl.textContent = '0';
-    accEl.textContent = '--';
-    judgeEl.className = '';
-    judgeEl.textContent = '';
-  }
-
-  function startGame() {
-    initAudio();
-    if (!S.ac) return;
-    resumeAudio();
-
-    updateTiming();
-
-    S.running = true;
-    S.audioStart    = S.ac.currentTime + 0.35;
-    S.nextBeatTime  = S.audioStart;
-    S.beatCount     = 0;
-
-    S.notes = [];
-    S.groups = [];
-    S.ptr = 0;
-    lastDir = null;
-
-    S.curGroupIdx = -1;
-    S.seqEls = [];
-    seqEl.innerHTML = '';
-
-    resetStats();
-
-    overlay.classList.add('hidden');
-    setControlsEnabled(false);
-
-    clearInterval(S.schedTimer);
-    S.schedTimer = setInterval(scheduler, 30);
-
-    cancelAnimationFrame(S.rafId);
-    S.rafId = requestAnimationFrame(loop);
-  }
-
-  function stopGame() {
-    if (!S.running) return;
-    S.running = false;
-
-    clearInterval(S.schedTimer);
-    S.schedTimer = null;
-    cancelAnimationFrame(S.rafId);
-    S.rafId = null;
-
-    countEl.classList.remove('show');
-    setControlsEnabled(true);
-    showResult();
-  }
-
-  function showResult() {
-    var acc = S.judged > 0 ? (S.accSum / S.judged) * 100 : 0;
-
-    var rank = 'D';
-    if (acc >= 98 && S.counts.MISS === 0) rank = 'SSS';
-    else if (acc >= 95) rank = 'SS';
-    else if (acc >= 90) rank = 'S';
-    else if (acc >= 80) rank = 'A';
-    else if (acc >= 68) rank = 'B';
-    else if (acc >= 55) rank = 'C';
-
-    resultBox.innerHTML =
-      '<div class="res-row"><span>分數</span><b>' + S.score + '</b></div>' +
-      '<div class="res-row"><span>最高連擊</span><b>' + S.maxCombo + '</b></div>' +
-      '<div class="res-row"><span>準確度</span><b>' + acc.toFixed(1) + '%</b></div>' +
-      '<div class="res-row"><span>評價</span><b>' + rank + '</b></div>' +
-      '<div class="res-judges">' +
-        '<i class="p">PERFECT ' + S.counts.PERFECT + '</i>' +
-        '<i class="g">GREAT ' + S.counts.GREAT + '</i>' +
-        '<i class="c">COOL ' + S.counts.COOL + '</i>' +
-        '<i class="b">BAD ' + S.counts.BAD + '</i>' +
-        '<i class="m">MISS ' + S.counts.MISS + '</i>' +
-      '</div>';
-    resultBox.classList.add('show');
-
-    ovTitle.textContent = 'RESULT';
-    ovDesc.textContent = '這輪練習結束，繼續加油！';
-    ovBtn.textContent = '再來一次';
-
-    overlay.classList.remove('hidden');
-  }
-
   function showStartPanel() {
+    ovTitle.textContent = 'BEAT UP';
+    ovTitle.classList.remove('over');
+
+    ovDesc.innerHTML =
+      '跟著音樂，每輪依序按下 <em>八個方向</em><br>' +
+      '只有左上、左、左下、右上、右、右下<br>' +
+      '每過一輪 BPM <em>+2</em>，按錯或漏按即結束';
+
+    ovMax.innerHTML = '最高記錄：<b>' + (S.maxBpm > 0 ? S.maxBpm + ' BPM' : '--') + '</b>';
+
     resultBox.classList.remove('show');
     resultBox.innerHTML = '';
-    ovTitle.textContent = 'BEAT UP';
-    ovDesc.innerHTML = '跟著節拍，依序按下 <em>六個方向</em><br>' +
-                       '越接近拍點判定越好，連擊越高分<br>' +
-                       '可調整 BPM 與每組箭頭數';
+
     ovBtn.textContent = 'START';
     overlay.classList.remove('hidden');
   }
 
-  function setControlsEnabled(enabled) {
-    bpmDown.disabled = !enabled;
-    bpmUp.disabled = !enabled;
-    noteBtn.disabled = !enabled;
+  function showGameOver(reason) {
+    ovTitle.textContent = 'GAME OVER';
+    ovTitle.classList.add('over');
+
+    ovDesc.innerHTML = '這輪挑戰結束，再試一次突破記錄！';
+    ovMax.innerHTML = '最高記錄：<b>' + (S.maxBpm > 0 ? S.maxBpm + ' BPM' : '--') + '</b>';
+
+    resultBox.innerHTML =
+      '<div class="res-row"><span>結束 BPM</span><b>' + S.bpm + '</b></div>' +
+      '<div class="res-row"><span>最高記錄</span><b class="gold">' + (S.maxBpm || '--') + '</b></div>' +
+      '<div class="res-reason">' + reason + '</div>';
+    resultBox.classList.add('show');
+
+    ovBtn.textContent = '再試一次';
+    overlay.classList.remove('hidden');
   }
 
   /* =========================================================
-     設定控制
+     事件
      ========================================================= */
-  bpmDown.addEventListener('click', function () {
-    if (S.running) return;
-    S.bpm = Math.max(60, S.bpm - 5);
-    bpmValEl.textContent = S.bpm;
-    updateTiming();
-  });
-
-  bpmUp.addEventListener('click', function () {
-    if (S.running) return;
-    S.bpm = Math.min(220, S.bpm + 5);
-    bpmValEl.textContent = S.bpm;
-    updateTiming();
-  });
-
-  noteBtn.addEventListener('click', function () {
-    if (S.running) return;
-    var opts = [4, 6, 8];
-    var idx = opts.indexOf(S.notesPerGroup);
-    S.notesPerGroup = opts[(idx + 1) % opts.length];
-    noteBtn.textContent = S.notesPerGroup + '鍵';
-    updateTiming();
-  });
-
-  metroBtn.addEventListener('click', function () {
-    S.metroOn = !S.metroOn;
-    metroBtn.classList.toggle('on', S.metroOn);
-  });
+  ovBtn.addEventListener('click', startGame);
 
   stopBtn.addEventListener('click', function () {
     if (S.running) stopGame();
   });
 
-  ovBtn.addEventListener('click', function () {
-    startGame();
-  });
-
-  /* =========================================================
-     其他
-     ========================================================= */
-  window.addEventListener('blur', function () {
-    if (S.running) stopGame();
+  muteBtn.addEventListener('click', function () {
+    if (!ac) return;
+    S.muted = !S.muted;
+    master.gain.setTargetAtTime(S.muted ? 0 : 0.8, ac.currentTime, 0.02);
+    muteBtn.classList.toggle('on', !S.muted);
+    muteBtn.textContent = S.muted ? '✕' : '♪';
   });
 
   window.addEventListener('keydown', function (e) {
@@ -1067,9 +1022,14 @@
     }
   }, { passive: false });
 
-  // 初始化顯示
-  bpmValEl.textContent = S.bpm;
-  noteBtn.textContent = S.notesPerGroup + '鍵';
+  // 防止手機雙擊縮放
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+
+  /* =========================================================
+     初始化
+     ========================================================= */
+  showStartPanel();
+  updateHUD();
 
 })();
 </script>
