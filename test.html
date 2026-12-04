@@ -116,18 +116,24 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 @keyframes tag-glow-red   { 0%,100%{box-shadow:0 0 2px rgba(255,107,107,.4)} 50%{box-shadow:0 0 12px rgba(255,107,107,.9)} }
 @keyframes tag-glow-blue  { 0%,100%{box-shadow:0 0 2px rgba(77,163,255,.4)} 50%{box-shadow:0 0 12px rgba(77,163,255,.9)} }
 
-/* ===== 信心評分卡 & SS幻彩 ===== */
-@keyframes rainbow-anim {
+/* ===== 信心評分卡 & SS白幻 ===== */
+@keyframes white-iridescent-anim {
   0% { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
+@keyframes border-iridescent-anim {
+  0% { border-color: #ffffff; box-shadow: 0 0 15px rgba(255, 255, 255, 0.4); }
+  50% { border-color: #e0e0e0; box-shadow: 0 0 25px rgba(255, 255, 255, 0.8); }
+  100% { border-color: #ffffff; box-shadow: 0 0 15px rgba(255, 255, 255, 0.4); }
+}
 .grade-ss {
-  background: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8b00ff, #ff0000);
+  /* 混合純白、冰藍、珍珠粉與亮銀的極光白漸變 */
+  background: linear-gradient(110deg, #ffffff 0%, #e6f0ff 20%, #ffffff 40%, #ffe6f0 60%, #f0fff0 80%, #ffffff 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: rainbow-anim 2s linear infinite;
-  text-shadow: none !important;
+  animation: white-iridescent-anim 2.5s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8)); /* 白色發光 */
   font-weight: 900;
 }
 
@@ -136,6 +142,9 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
   background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
   border: 2px solid var(--line);
   border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+}
+.confidence-card.ss-card {
+  animation: border-iridescent-anim 3s ease-in-out infinite;
 }
 .conf-grade { font-size: 42px; font-weight: 900; line-height: 1; min-width: 52px; text-align: center; letter-spacing: -2px; }
 .conf-body { flex: 0 0 auto; }
@@ -363,7 +372,7 @@ svg { width: 140px; height: 140px; }
 .capturing .badge-r { animation: none !important; }
 .capturing .result-marker { transition: none !important; }
 .capturing .conf-grade { animation: none !important; text-shadow: none !important; }
-.capturing .grade-ss { -webkit-text-fill-color: #ffd700 !important; background: none !important; }
+.capturing .grade-ss { -webkit-text-fill-color: #ffffff !important; background: none !important; filter: none !important; }
 
 #imageModal {
   display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.92);
@@ -574,7 +583,7 @@ const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
 
 const GRADES = ['SS', 'S', 'A', 'B', 'C', 'D', 'E'];
-const GRADE_COLORS = ['#ff00ff', '#FFD700', '#4da3ff', '#4ade80', '#ffb347', '#9ca3af', '#ff4d4d'];
+const GRADE_COLORS = ['#ffffff', '#FFD700', '#4da3ff', '#4ade80', '#ffb347', '#9ca3af', '#ff4d4d'];
 const GRADE_LABELS = ['雙選神級', '頂級集中', '高集中', '中等集中', '偏低集中', '低集中', '極度發散'];
 
 let currentMode = 'standard';
@@ -882,24 +891,23 @@ function renderConfidence(R, CF) {
   const stars = '★'.repeat(CF.passCount) + '☆'.repeat(CF.vetoes.length - CF.passCount);
   const isSS = CF.grade === 'SS';
 
-  // 如果是 SS 級別，使用幻彩 class 並且不加 text-shadow
+  // 如果是 SS 級別，使用白幻 class
   const gradeHtml = isSS 
     ? `<div class="conf-grade grade-ss">${CF.grade}</div>`
     : `<div class="conf-grade" style="color:${CF.gradeColor}; text-shadow:0 0 16px ${CF.gradeColor}88;">${CF.grade}</div>`;
 
-  const borderStyle = isSS 
-    ? `border-image: linear-gradient(45deg, #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8b00ff, #ff0000) 1;`
-    : `border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};`;
+  const cardClass = isSS ? 'confidence-card ss-card' : 'confidence-card';
+  const borderStyle = isSS ? '' : `border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};`;
 
   $('confBox').innerHTML = `
-    <div class="confidence-card" style="${borderStyle}">
+    <div class="${cardClass}" style="${borderStyle}">
       ${gradeHtml}
       <div class="conf-body">
         <div class="conf-score">${p12Str}<small> %</small></div>
         <div class="conf-label">前二比分總命中率</div>
       </div>
       <div class="conf-mid">
-        <div class="conf-stars" style="color:${isSS ? '#ff00ff' : CF.gradeColor};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
+        <div class="conf-stars" style="color:${isSS ? '#ffffff' : CF.gradeColor}; text-shadow:${isSS ? '0 0 5px rgba(255,255,255,0.8)' : 'none'};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
         <div class="conf-metrics">
           <span>首選 <b>${(CF.P1 * 100).toFixed(1)}%</b></span>
           <span>次選 <b>${(CF.P2 * 100).toFixed(1)}%</b></span>
@@ -952,7 +960,7 @@ function renderPlayability(R, CF) {
   }).join('');
 
   const allVetoPass = CF.passCount === CF.vetoes.length;
-  const playable = allVetoPass && CF.P12 >= 0.15; // 同步降至 15%
+  const playable = allVetoPass && CF.P12 >= 0.15;
 
   let verdict, hint;
   if (playable) {
