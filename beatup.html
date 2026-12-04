@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>勁舞團 BEAT UP 模擬器</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #030308;
+    font-family: 'Segoe UI', 'Microsoft JhengHei', system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body { display: flex; align-items: center; justify-content: center; }
+
+  /* ---------- 背景 ---------- */
+  #bg {
+    position: fixed; inset: 0; overflow: hidden; z-index: 0;
+    background: radial-gradient(circle at 50% 40%, #1e0b3a 0%, #08060f 55%, #030308 100%);
+  }
+  #bg::before {
+    content: '';
+    position: absolute;
+    width: 200vmax; height: 200vmax;
+    left: 50%; top: 50%;
+    margin: -100vmax 0 0 -100vmax;
+    background: conic-gradient(from 0deg,
+      transparent 0deg,
+      rgba(0, 240, 255, 0.10) 20deg,
+      transparent 62deg,
+      transparent 180deg,
+      rgba(255, 0, 200, 0.10) 200deg,
+      transparent 242deg);
+    animation: spin 26s linear infinite;
+  }
+  #bg::after {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,255,0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,255,0.055) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 72%);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- 主面板 ---------- */
+  #app {
+    position: relative; z-index: 1;
+    width: 920px; max-width: 96vw;
+    height: 640px; max-height: 94vh;
+    display: flex; flex-direction: column;
+    border-radius: 24px;
+    background: rgba(8, 8, 20, 0.74);
+    border: 1px solid rgba(0, 255, 255, 0.18);
+    box-shadow:
+      0 0 90px rgba(0, 200, 255, 0.13),
+      inset 0 0 90px rgba(120, 0, 255, 0.07);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    overflow: hidden;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    display: flex; align-items: center;
+    padding: 18px 28px; gap: 34px;
+    border-bottom: 1px solid rgba(0,255,255,0.12);
+    background: linear-gradient(180deg, rgba(0,255,255,0.05), transparent);
+    flex-shrink: 0;
+  }
+  .hud-item { display: flex; flex-direction: column; gap: 3px; }
+  .hud-item .label {
+    font-size: 10px; letter-spacing: 3px; font-weight: 700;
+    color: rgba(150, 220, 255, 0.55);
+  }
+  .hud-item .value {
+    font-size: 26px; font-weight: 800; line-height: 1;
+    color: #7cf9ff;
+    text-shadow: 0 0 18px rgba(0, 230, 255, 0.75);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    transform-origin: left center;
+  }
+  #combo {
+    color: #ffd23f;
+    text-shadow: 0 0 18px rgba(255, 200, 0, 0.8);
+  }
+  #combo.bump { animation: bump 0.16s ease-out; }
+  @keyframes bump { 50% { transform: scale(1.35); } }
+
+  #hud .spacer { flex: 1; }
+
+  #quitBtn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.55);
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: 0.2s;
+    font-family: inherit;
+  }
+  #quitBtn:hover {
+    border-color: #ff3860;
+    color: #ff3860;
+    box-shadow: 0 0 18px rgba(255,56,96,0.35);
+  }
+
+  /* ---------- 舞台 ---------- */
+  #stage {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    position: relative;
+    gap: 26px;
+  }
+
+  #arrowRow {
+    display: flex; gap: 22px;
+    align-items: center; justify-content: center;
+    min-height: 120px;
+  }
+
+  .arrow {
+    width: 88px; height: 88px;
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    border: 2px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.035);
+    color: rgba(255,255,255,0.20);
+    position: relative;
+    transition: border-color .12s, background .12s, color .12s;
+  }
+  .arrow svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+
+  .arrow.pending { color: rgba(255,255,255,0.18); }
+
+  .arrow.current {
+    color: #00f5ff;
+    border-color: #00f5ff;
+    background: rgba(0, 245, 255, 0.13);
+    box-shadow: 0 0 34px rgba(0, 245, 255, 0.6),
+                inset 0 0 22px rgba(0, 245, 255, 0.28);
+    animation: pulseGlow 0.42s ease-in-out infinite alternate;
+  }
+  @keyframes pulseGlow {
+    from { transform: scale(1.02); box-shadow: 0 0 22px rgba(0,245,255,0.45), inset 0 0 14px rgba(0,245,255,0.2); }
+    to   { transform: scale(1.11); box-shadow: 0 0 44px rgba(0,245,255,0.85), inset 0 0 26px rgba(0,245,255,0.4); }
+  }
+
+  .arrow.hit {
+    color: #00ff9d;
+    border-color: #00ff9d;
+    background: rgba(0, 255, 157, 0.15);
+    box-shadow: 0 0 28px rgba(0, 255, 157, 0.55);
+    animation: hitPop 0.32s cubic-bezier(.2,1.6,.5,1);
+  }
+  @keyframes hitPop {
+    0%   { transform: scale(1.25); }
+    100% { transform: scale(1); }
+  }
+
+  .arrow.miss {
+    color: #ff3860;
+    border-color: #ff3860;
+    background: rgba(255, 56, 96, 0.13);
+    box-shadow: 0 0 22px rgba(255, 56, 96, 0.4);
+    opacity: 0.65;
+    animation: shakeX 0.3s ease-out;
+  }
+  @keyframes shakeX {
+    0%,100% { transform: translateX(0); }
+    25%     { transform: translateX(-7px); }
+    75%     { transform: translateX(7px); }
+  }
+
+  /* ---------- 判定文字 ---------- */
+  #judge {
+    height: 52px;
+    font-size: 40px;
+    font-weight: 900;
+    letter-spacing: 5px;
+    opacity: 0;
+    line-height: 1;
+    pointer-events: none;
+  }
+  #judge.show { animation: judgePop 0.55s ease-out forwards; }
+  @keyframes judgePop {
+    0%   { opacity: 0; transform: scale(1.7); }
+    18%  { opacity: 1; transform: scale(1); }
+    68%  { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.92) translateY(-14px); }
+  }
+  #judge.perfect { color:#00f0ff; text-shadow: 0 0 26px #00f0ff, 0 0 60px rgba(0,240,255,.8); }
+  #judge.great   { color:#4dff9e; text-shadow: 0 0 26px #4dff9e; }
+  #judge.cool    { color:#ffe14d; text-shadow: 0 0 24px #ffe14d; }
+  #judge.bad     { color:#ff9a3c; text-shadow: 0 0 22px #ff9a3c; }
+  #judge.miss    { color:#ff3860; text-shadow: 0 0 26px #ff3860; }
+
+  /* ---------- 倒數 ---------- */
+  #countdown {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 92px; font-weight: 900;
+    color: #7cf9ff;
+    text-shadow: 0 0 40px rgba(0,230,255,.9), 0 0 90px rgba(0,150,255,.6);
+    letter-spacing: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s;
+  }
+  #countdown.show { opacity: 1; }
+
+  /* ---------- 底部 ---------- */
+  #bottom {
+    flex-shrink: 0;
+    padding: 0 28px 20px;
+  }
+  #beatBar {
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.07);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  #beatFill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, #00f5ff, #b56bff, #ff3fa4);
+    box-shadow: 0 0 14px rgba(0,245,255,.7);
+    transform: scaleX(0);
+  }
+  #hint {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: rgba(150, 200, 255, 0.38);
+  }
+  #hint b { color: rgba(0, 240, 255, 0.75); font-weight: 700; }
+
+  /* ---------- 開始遮罩 ---------- */
+  #overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px;
+    background: radial-gradient(circle at 50% 45%, rgba(20,10,45,.86), rgba(4,4,10,.97));
+    backdrop-filter: blur(6px);
+    transition: opacity .35s, visibility .35s;
+  }
+  #overlay.hidden { opacity: 0; visibility: hidden; }
+
+  #overlay h1 {
+    margin: 0;
+    font-size: 62px;
+    font-weight: 900;
+    letter-spacing: 10px;
+    background: linear-gradient(90deg, #00f5ff, #b56bff, #ff3fa4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 30px rgba(0,240,255,.55));
+    animation: titleFloat 3s ease-in-out infinite;
+  }
+  @keyframes titleFloat {
+    0%,100% { transform: translateY(0); }
+    50%     { transform: translateY(-8px); }
+  }
+  #overlay p {
+    margin: 0 0 22px;
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: rgba(170, 210, 255, 0.6);
+    text-align: center;
+    line-height: 2;
+  }
+  #overlay p span { color: #00f5ff; font-weight: 700; }
+
+  #startBtn {
+    padding: 16px 62px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    font-family: inherit;
+    color: #04121a;
+    background: linear-gradient(135deg, #00f5ff, #4dffd2);
+    border: none;
+    border-radius: 40px;
+    cursor: pointer;
+    box-shadow: 0 0 40px rgba(0, 245, 255, 0.55);
+    transition: transform .15s, box-shadow .15s;
+  }
+  #startBtn:hover {
+    transform: scale(1.06);
+    box-shadow: 0 0 60px rgba(0, 245, 255, 0.85);
+  }
+  #startBtn:active { transform: scale(0.98); }
+
+  #resultBox {
+    margin-top: 6px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: rgba(180, 220, 255, 0.75);
+    line-height: 2;
+    text-align: center;
+  }
+  #resultBox b { color: #ffd23f; }
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+
+<div id="app">
+  <div id="hud">
+    <div class="hud-item">
+      <span class="label">SCORE</span>
+      <span class="value" id="score">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="label">COMBO</span>
+      <span class="value" id="combo">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="label">ACCURACY</span>
+      <span class="value" id="acc">100.0%</span>
+    </div>
+    <div class="spacer"></div>
+    <button id="quitBtn">結束</button>
+  </div>
+
+  <div id="stage">
+    <div id="arrowRow"></div>
+    <div id="judge"></div>
+    <div id="countdown"></div>
+  </div>
+
+  <div id="bottom">
+    <div id="beatBar"><div id="beatFill"></div></div>
+    <div id="hint">方向鍵 <b>↑ ↓ ← →</b> 或 <b>W A S D</b> 輸入 ｜ 跟著節拍按下</div>
+  </div>
+
+  <div id="overlay">
+    <h1>BEAT UP</h1>
+    <p>
+      跟著 <span>140 BPM</span> 的節拍，依序按下方向鍵<br>
+      越靠近節拍越準，連擊越高分數越高！
+    </p>
+    <button id="startBtn">START</button>
+    <div id="resultBox"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     常數設定
+     ========================================================= */
+  const BPM           = 140;
+  const BEAT_SEC      = 60 / BPM;          // 每拍秒數
+  const BEAT_MS       = BEAT_SEC * 1000;   // 每拍毫秒
+  const NOTES_PER_GRP = 4;                 // 每組箭頭數
+  const CYCLE_BEATS   = 6;                 // 每組佔用拍數（含休息）
+  const LEAD_IN_BEATS = 8;                 // 開場前奏拍數
+  const LEAD_IN_MS    = LEAD_IN_BEATS * BEAT_MS;
+  const CYCLE_MS      = CYCLE_BEATS * BEAT_MS;
+  const MISS_WINDOW   = 250;               // 超過此毫秒未按 = MISS
+
+  const DIRS = ['up', 'down', 'left', 'right'];
+
+  const SVG_PATH = {
+    up:    'M12 2 L21 11 L15 11 L15 22 L9 22 L9 11 L3 11 Z',
+    down:  'M12 22 L3 13 L9 13 L9 2 L15 2 L15 13 L21 13 Z',
+    left:  'M2 12 L11 3 L11 9 L22 9 L22 15 L11 15 L11 21 Z',
+    right: 'M22 12 L13 21 L13 15 L2 15 L2 9 L13 9 L13 3 Z'
+  };
+
+  const KEYMAP = {
+    ArrowUp: 'up',    ArrowDown: 'down',  ArrowLeft: 'left',  ArrowRight: 'right',
+    KeyW: 'up',       KeyS: 'down',       KeyA: 'left',       KeyD: 'right'
+  };
+
+  const SCORE_TABLE = { PERFECT: 300, GREAT: 200, COOL: 120, BAD: 60, MISS: 0 };
+  const ACC_TABLE   = { PERFECT: 1,   GREAT: 0.75, COOL: 0.45, BAD: 0.2, MISS: 0 };
+
+  /* =========================================================
+     DOM
+     ========================================================= */
+  const $ = id => document.getElementById(id);
+  const scoreEl     = $('score');
+  const comboEl     = $('combo');
+  const accEl       = $('acc');
+  const arrowRow    = $('arrowRow');
+  const judgeEl     = $('judge');
+  const countdownEl = $('countdown');
+  const overlay     = $('overlay');
+  const startBtn    = $('startBtn');
+  const quitBtn     = $('quitBtn');
+  const beatFill    = $('beatFill');
+  const resultBox   = $('resultBox');
+
+  /* =========================================================
+     音訊引擎
+     ========================================================= */
+  let ac = null;
+  let masterGain = null;
+  let noiseBuffer = null;
+
+  function initAudio() {
+    if (ac) return;
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+
+    masterGain = ac.createGain();
+    masterGain.gain.value = 0.34;
+    masterGain.connect(ac.destination);
+
+    // 預先建立白雜訊 buffer（用於 hi-hat / snare）
+    const len = Math.floor(ac.sampleRate * 0.5);
+    noiseBuffer = ac.createBuffer(1, len, ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  function playKick(t) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(155, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.11);
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g).connect(masterGain);
+    o.start(t); o.stop(t + 0.22);
+  }
+
+  function playHat(t, vol) {
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 7500;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    src.connect(hp).connect(g).connect(masterGain);
+    src.start(t); src.stop(t + 0.06);
+  }
+
+  function playSnare(t) {
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuffer;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1900;
+    bp.Q.value = 0.9;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(bp).connect(g).connect(masterGain);
+    src.start(t); src.stop(t + 0.16);
+  }
+
+  function playBass(t, freq, dur) {
+    const o = ac.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = freq;
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(180, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f).connect(g).connect(masterGain);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  function playPluck(t, freq, vol) {
+    const o = ac.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g).connect(masterGain);
+    o.start(t); o.stop(t + 0.32);
+  }
+
+  // Am - F - C - G
+  const BASS_NOTES = [110.00, 87.31, 130.81, 98.00];
+  const MELODY = [
+    440.00, 523.25, 659.25, 523.25,
+    349.23, 440.00, 523.25, 440.00,
+    523.25, 659.25, 783.99, 659.25,
+    392.00, 493.88, 587.33, 493.88
+  ];
+
+  function scheduleBeat(beatIndex, t) {
+    const bar = beatIndex % 4;
+
+    // 大鼓
+    if (bar === 0 || bar === 2) playKick(t);
+    if (bar === 2) playKick(t + BEAT_SEC * 0.5);
+
+    // 小鼓
+    if (bar === 1 || bar === 3) playSnare(t);
+
+    // Hi-hat（八分音符）
+    playHat(t, 0.055);
+    playHat(t + BEAT_SEC * 0.5, 0.09);
+
+    // Bass
+    playBass(t, BASS_NOTES[bar], BEAT_SEC * 0.85);
+
+    // 旋律（每拍一下）
+    playPluck(t, MELODY[beatIndex % MELODY.length], 0.075);
+  }
+
+  /* =========================================================
+     遊戲狀態
+     ========================================================= */
+  let running = false;
+  let audioStart = 0;        // AudioContext 起始時間
+  let beatIndex = 0;         // 已排程到第幾拍
+  let nextBeatTime = 0;      // 下一拍的 AudioContext 時間
+  let schedulerId = null;
+  let rafId = null;
+
+  let notes = [];            // 扁平音符陣列
+  let groups = [];           // 分組
+  let groupSeq = 0;
+  let ptr = 0;               // 下一個要判定的音符索引
+  let lastDir = null;
+
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let accSum = 0;
+  let judgedCount = 0;
+  let hitCount = 0;
+
+  let renderedGroupId = -1;
+  let arrowEls = [];
+
+  /* =========================================================
+     時間
+     ========================================================= */
+  function nowMs() {
+    return (ac.currentTime - audioStart) * 1000;
+  }
+
+  /* =========================================================
+     譜面生成
+     ========================================================= */
+  function randomDir() {
+    let d;
+    do {
+      d = DIRS[Math.floor(Math.random() * 4)];
+    } while (d === lastDir && Math.random() < 0.65);
+    lastDir = d;
+    return d;
+  }
+
+  function createGroup() {
+    const id = groupSeq++;
+    const start = LEAD_IN_MS + id * CYCLE_MS;
+    const g = { id, start, notes: [] };
+
+    for (let i = 0; i < NOTES_PER_GRP; i++) {
+      const note = {
+        groupId: id,
+        idx: i,
+        dir: randomDir(),
+        time: start + i * BEAT_MS,
+        judged: false,
+        result: null
+      };
+      g.notes.push(note);
+      notes.push(note);
+    }
+    groups.push(g);
+  }
+
+  function ensureGroups(t) {
+    while (groups.length === 0 || groups[groups.length - 1].start < t + 6000) {
+      createGroup();
+    }
+  }
+
+  /* =========================================================
+     判定
+     ========================================================= */
+  function advancePtr() {
+    while (ptr < notes.length && notes[ptr].judged) ptr++;
+  }
+
+  function judgeNote(note, result) {
+    if (!note || note.judged) return;
+    note.judged = true;
+    note.result = result;
+    onJudge(result);
+    advancePtr();
+  }
+
+  function onJudge(result) {
+    judgedCount++;
+
+    if (result === 'MISS') {
+      combo = 0;
+    } else {
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+    }
+
+    // 分數
+    const base = SCORE_TABLE[result];
+    const bonus = result === 'MISS' ? 0 : Math.min(combo, 60) * 8;
+    score += base + bonus;
+
+    // 準度
+    accSum += ACC_TABLE[result];
+    if (result !== 'MISS') hitCount++;
+
+    // UI
+    scoreEl.textContent = score;
+    comboEl.textContent = combo;
+    comboEl.classList.remove('bump');
+    void comboEl.offsetWidth;
+    if (combo > 1) comboEl.classList.add('bump');
+
+    const acc = judgedCount > 0 ? (accSum / judgedCount) * 100 : 100;
+    accEl.textContent = acc.toFixed(1) + '%';
+
+    showJudge(result);
+  }
+
+  function showJudge(result) {
+    judgeEl.textContent = result;
+    judgeEl.className = '';
+    void judgeEl.offsetWidth;
+    judgeEl.className = result.toLowerCase() + ' show';
+  }
+
+  function checkMisses(t) {
+    while (ptr < notes.length && notes[ptr].time + MISS_WINDOW < t) {
+      if (notes[ptr].judged) { advancePtr(); continue; }
+      judgeNote(notes[ptr], 'MISS');
+    }
+  }
+
+  /* =========================================================
+     輸入
+     ========================================================= */
+  function handlePress(dir) {
+    if (!running) return;
+
+    const t = nowMs();
+    const note = notes[ptr];
+    if (!note) return;
+
+    // 太早按 → 忽略
+    if (t < note.time - 350) return;
+
+    // 按錯方向 → MISS
+    if (note.dir !== dir) {
+      judgeNote(note, 'MISS');
+      return;
+    }
+
+    const delta = Math.abs(t - note.time);
+    let result;
+    if (delta <= 70)       result = 'PERFECT';
+    else if (delta <= 120) result = 'GREAT';
+    else if (delta <= 180) result = 'COOL';
+    else if (delta <= 250) result = 'BAD';
+    else                   result = 'MISS';
+
+    judgeNote(note, result);
+  }
+
+  document.addEventListener('keydown', function (e) {
+    const dir = KEYMAP[e.code];
+    if (!dir) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    handlePress(dir);
+  }, { passive: false });
+
+  /* =========================================================
+     排程器
+     ========================================================= */
+  function scheduler() {
+    if (!running) return;
+    const horizon = ac.currentTime + 0.16;
+    while (nextBeatTime < horizon) {
+      scheduleBeat(beatIndex, nextBeatTime);
+      beatIndex++;
+      nextBeatTime += BEAT_SEC;
+    }
+  }
+
+  /* =========================================================
+     主循環
+     ========================================================= */
+  function loop() {
+    if (!running) return;
+    const t = nowMs();
+
+    ensureGroups(t);
+    checkMisses(t);
+    render(t);
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+     渲染
+     ========================================================= */
+  function buildArrows(g) {
+    arrowRow.innerHTML = '';
+    arrowEls = [];
+    for (let i = 0; i < g.notes.length; i++) {
+      const n = g.notes[i];
+      const el = document.createElement('div');
+      el.className = 'arrow pending';
+      el.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + SVG_PATH[n.dir] + '"/></svg>';
+      arrowRow.appendChild(el);
+      arrowEls.push(el);
+    }
+  }
+
+  function render(t) {
+    /* --- 倒數 --- */
+    if (t < LEAD_IN_MS - 50) {
+      const remain = LEAD_IN_MS - t;
+      if (remain > BEAT_MS * 4) {
+        countdownEl.textContent = '準備…';
+        countdownEl.style.fontSize = '40px';
+      } else {
+        const n = Math.ceil(remain / BEAT_MS);
+        countdownEl.textContent = n > 1 ? String(n - 1) : 'GO!';
+        countdownEl.style.fontSize = n > 1 ? '92px' : '70px';
+      }
+      countdownEl.classList.add('show');
+    } else {
+      countdownEl.classList.remove('show');
+    }
+
+    /* --- 找出要顯示的組 --- */
+    let disp = null;
+    for (let i = 0; i < groups.length; i++) {
+      if (groups[i].start <= t + 450) disp = groups[i];
+      else break;
+    }
+
+    if (!disp) {
+      if (renderedGroupId !== -1) {
+        arrowRow.innerHTML = '';
+        arrowEls = [];
+        renderedGroupId = -1;
+      }
+    } else {
+      if (disp.id !== renderedGroupId) {
+        buildArrows(disp);
+        renderedGroupId = disp.id;
+      }
+
+      const cur = notes[ptr];
+      for (let i = 0; i < disp.notes.length; i++) {
+        const n = disp.notes[i];
+        const el = arrowEls[i];
+        if (!el) continue;
+
+        let cls;
+        if (n.judged) {
+          cls = 'arrow ' + (n.result === 'MISS' ? 'miss' : 'hit');
+        } else if (n === cur) {
+          cls = 'arrow current';
+        } else {
+          cls = 'arrow pending';
+        }
+        if (el.className !== cls) el.className = cls;
+      }
+    }
+
+    /* --- 節拍條 --- */
+    let phase = t % BEAT_MS;
+    if (phase < 0) phase += BEAT_MS;
+    beatFill.style.transform = 'scaleX(' + (1 - phase / BEAT_MS) + ')';
+  }
+
+  /* =========================================================
+     開始 / 結束
+     ========================================================= */
+  function startGame() {
+    if (running) return;
+
+    initAudio();
+    if (ac.state === 'suspended') ac.resume();
+
+    // 重置狀態
+    running = true;
+    audioStart = ac.currentTime + 0.25;
+    beatIndex = 0;
+    nextBeatTime = audioStart;
+
+    notes = [];
+    groups = [];
+    groupSeq = 0;
+    ptr = 0;
+    lastDir = null;
+
+    score = 0; combo = 0; maxCombo = 0;
+    accSum = 0; judgedCount = 0; hitCount = 0;
+
+    renderedGroupId = -1;
+    arrowEls = [];
+    arrowRow.innerHTML = '';
+
+    scoreEl.textContent = '0';
+    comboEl.textContent = '0';
+    accEl.textContent = '100.0%';
+    judgeEl.className = '';
+
+    overlay.classList.add('hidden');
+    resultBox.innerHTML = '';
+
+    if (schedulerId) clearInterval(schedulerId);
+    schedulerId = setInterval(scheduler, 25);
+
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stopGame(showResult) {
+    running = false;
+    if (schedulerId) { clearInterval(schedulerId); schedulerId = null; }
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+
+    if (masterGain && ac) {
+      masterGain.gain.setTargetAtTime(0.0, ac.currentTime, 0.05);
+      setTimeout(() => {
+        if (masterGain) masterGain.gain.value = 0.34;
+      }, 400);
+    }
+
+    if (showResult) {
+      const acc = judgedCount > 0 ? (accSum / judgedCount) * 100 : 0;
+      let rank = 'D';
+      if (acc >= 98) rank = 'SSS';
+      else if (acc >= 95) rank = 'SS';
+      else if (acc >= 90) rank = 'S';
+      else if (acc >= 80) rank = 'A';
+      else if (acc >= 70) rank = 'B';
+      else if (acc >= 60) rank = 'C';
+
+      resultBox.innerHTML =
+        '本次成績：<b>' + score + '</b> 分　' +
+        '最高連擊 <b>' + maxCombo + '</b>　' +
+        '準度 <b>' + acc.toFixed(1) + '%</b><br>' +
+        '評價 <b>' + rank + '</b>';
+    }
+
+    overlay.classList.remove('hidden');
+    countdownEl.classList.remove('show');
+  }
+
+  /* =========================================================
+     事件綁定
+     ========================================================= */
+  startBtn.addEventListener('click', startGame);
+  quitBtn.addEventListener('click', function () { stopGame(true); });
+
+  // 空白鍵也可開始
+  document.addEventListener('keydown', function (e) {
+    if (!running && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+
+  // 防止方向鍵捲動
+  window.addEventListener('keydown', function (e) {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code) >= 0) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  // 視窗失焦時暫停判定（避免大量 MISS）
+  window.addEventListener('blur', function () {
+    if (running) stopGame(true);
+  });
+
+})();
+</script>
+</body>
+</html>
