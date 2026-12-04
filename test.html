@@ -375,7 +375,7 @@ svg { width: 140px; height: 140px; }
 <body>
 <div class="wrap">
   <h1>專屬預測器 <span class="version-tag">雙選特化版 (純機率集中度)</span></h1>
-  <p class="sub">專為「首選 + 次選」雙選策略優化。拔除 Neff 誤判，回歸純機率本質。只要前二名吃掉的機率夠多，後面的微小比分再多都不影響評級。</p>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。評級只看前二名比分合計吃掉多少機率：≥30% 為 S、≥25% A、≥20% B、≥15% C、≥10% D、<10% E。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -457,12 +457,12 @@ svg { width: 140px; height: 140px; }
       <div id="confBox"></div>
       <div id="playBox"></div>
       <div class="grade-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);">
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S: 頂級</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A: 優秀</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B: 中等</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C: 偏低</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D: 較差</span>
-        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E: 極差</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;">S ≥30%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;">A ≥25%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;">B ≥20%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;">C ≥15%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;">D ≥10%</span>
+        <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;">E &lt;10%</span>
       </div>
     </div>
 
@@ -559,7 +559,7 @@ const STAR_BRONZE  = 0.10;
 
 const GRADES = ['S', 'A', 'B', 'C', 'D', 'E'];
 const GRADE_COLORS = ['#FFD700', '#4da3ff', '#4ade80', '#ffb347', '#9ca3af', '#ff4d4d'];
-const GRADE_LABELS = ['頂級分位', '高信心', '中等', '偏低', '低', '不建議'];
+const GRADE_LABELS = ['頂級集中', '高集中', '中等集中', '偏低集中', '低集中', '極度發散'];
 
 let currentMode = 'standard';
 let ampMode = 'draw';
@@ -750,201 +750,76 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★ 無固定參數的統計空間 (基於 P12 絕對統治力)
+ *  λ 總和統計空間 (只用來偵測極端異常)
  * ============================================================ */
-let CALIB_DATA = null;
 let CALIB_STATS = null;
 
-function quantile(sorted, q) {
-  if (!sorted || sorted.length === 0) return 0;
-  const pos = (sorted.length - 1) * q;
-  const base = Math.floor(pos);
-  const rest = pos - base;
-  if (sorted[base + 1] !== undefined) {
-    return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
-  }
-  return sorted[base];
-}
-
 function buildTheoreticalSpace() {
-  const data = [];
   const step = 0.05;
   const maxL = 8.0;
   const minL = 0.1;
-
-  const poissonCache = {};
-  const getRow = (l) => {
-    const key = l.toFixed(3);
-    if (!poissonCache[key]) poissonCache[key] = poissonRow(l, MAXG);
-    return poissonCache[key];
-  };
-
   const lambdas = [];
   for (let l = minL; l <= maxL; l += step) {
     lambdas.push(Math.round(l * 1000) / 1000);
   }
-
-  let sumLambda = 0;
-  let sumLambdaSq = 0;
-  const allP12s = [];
-
+  let sumLambda = 0, sumLambdaSq = 0, count = 0;
   for (const lh of lambdas) {
-    const pH = getRow(lh);
     for (const la of lambdas) {
-      const pA = getRow(la);
-      let maxP = 0, secondP = 0;
-      for (let i = 0; i <= MAXG; i++) {
-        const pi = pH[i];
-        for (let j = 0; j <= MAXG; j++) {
-          const q = pi * pA[j];
-          if (q > maxP) { secondP = maxP; maxP = q; }
-          else if (q > secondP) { secondP = q; }
-        }
-      }
-      const currentSum = lh + la;
-      const currentP12 = maxP + secondP;
-      
-      sumLambda += currentSum;
-      sumLambdaSq += currentSum * currentSum;
-      allP12s.push(currentP12);
-
-      data.push({
-        lh, la,
-        sum: currentSum,
-        p12: currentP12
-      });
+      const s = lh + la;
+      sumLambda += s;
+      sumLambdaSq += s * s;
+      count++;
     }
   }
-  
-  const meanSum = sumLambda / data.length;
-  const varSum = (sumLambdaSq / data.length) - (meanSum * meanSum);
+  const meanSum = sumLambda / count;
+  const varSum = (sumLambdaSq / count) - (meanSum * meanSum);
   const stdSum = Math.sqrt(varSum);
-  
-  // 計算全局 P12 的分位數（用於判定絕對不集中）
-  allP12s.sort((a,b) => a-b);
-  const globalP12P25 = quantile(allP12s, 0.25);
-  const globalP12P50 = quantile(allP12s, 0.50);
-
-  return { data, meanSum, stdSum, globalP12P25, globalP12P50 };
-}
-
-// 動態計算百分位（高斯核平滑）
-function getDynamicPercentile(targetLH, targetLA, p12) {
-  if (!CALIB_DATA) return { rankPct: 0.5, lambdaZ: 0, absoluteDisperse: false };
-
-  const sumLambda = targetLH + targetLA;
-  
-  let sumVar = 0;
-  for (const d of CALIB_DATA) {
-    sumVar += Math.pow(d.lh + d.la - sumLambda, 2);
-  }
-  sumVar /= CALIB_DATA.length;
-  const bandwidth = Math.sqrt(sumVar) + 0.15;
-
-  let totalWeight = 0;
-  let p12Weight = 0;
-
-  for (const d of CALIB_DATA) {
-    const dist2 = Math.pow(d.lh - targetLH, 2) + Math.pow(d.la - targetLA, 2);
-    const weight = Math.exp(-dist2 / (2 * bandwidth * bandwidth));
-    
-    if (weight < 1e-4) continue;
-
-    totalWeight += weight;
-    if (d.p12 <= p12) p12Weight += weight;
-  }
-
-  const rankPct = totalWeight > 0 ? (p12Weight / totalWeight) : 0.5;
-  
-  const lambdaZ = (sumLambda - CALIB_STATS.meanSum) / CALIB_STATS.stdSum;
-  
-  // 全局絕對發散：直接看 P12 是否低於全局 25% (也就是有 75% 的比賽 P12 都比它高)
-  const absoluteDisperse = p12 < CALIB_STATS.globalP12P25;
-
-  return { rankPct, lambdaZ, absoluteDisperse };
-}
-
-// 精確的標準常態分佈反函數 (Acklam's algorithm)
-function invNorm(p) {
-  if (p <= 0) return -Infinity;
-  if (p >= 1) return Infinity;
-  let a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
-  let b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
-  let c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
-  let d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
-  let p_low = 0.02425;
-  let p_high = 1 - p_low;
-  let q, r;
-  if (0 < p && p < p_low) {
-    q = Math.sqrt(-2 * Math.log(p));
-    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
-  } else if (p_low <= p && p <= p_high) {
-    q = p - 0.5;
-    r = q * q;
-    return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
-  } else if (p_high < p && p < 1) {
-    q = Math.sqrt(-2 * Math.log(1 - p));
-    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
-  }
-  return 0;
+  return { meanSum, stdSum };
 }
 
 function ensureCalibration() {
-  if (!CALIB_DATA) {
-    const res = buildTheoreticalSpace();
-    CALIB_DATA = res.data;
-    CALIB_STATS = { meanSum: res.meanSum, stdSum: res.stdSum, globalP12P25: res.globalP12P25 };
-  }
-}
-
-function gradeFromZScore(z) {
-  if (z >= 1.2816) return 0; // S
-  if (z >= 0.6745) return 1; // A
-  if (z >= 0)      return 2; // B
-  if (z >= -0.6745) return 3; // C
-  if (z >= -1.2816) return 4; // D
-  return 5; // E
+  if (!CALIB_STATS) CALIB_STATS = buildTheoreticalSpace();
 }
 
 /* ============================================================
- *  ★ 雙選特化評分 (完全數據驅動)
+ *  ★ 雙選特化評分 (純 P12 絕對閾值)
  * ============================================================ */
+function gradeFromP12(p12) {
+  if (p12 >= 0.30) return 0; // S
+  if (p12 >= 0.25) return 1; // A
+  if (p12 >= 0.20) return 2; // B
+  if (p12 >= 0.15) return 3; // C
+  if (p12 >= 0.10) return 4; // D
+  return 5;                  // E
+}
+
 function calcScores(R) {
   const P1 = R.topScores[0] ? R.topScores[0].p : 0;
   const P2 = R.topScores[1] ? R.topScores[1].p : 0;
   const P12 = P1 + P2;
 
-  const sumLambda = R.lH + R.lA;
-  const stats = getDynamicPercentile(R.lH, R.lA, P12);
-  
-  const zScoreP12 = invNorm(stats.rankPct);
-  
-  let gradeIdx = gradeFromZScore(zScoreP12);
+  const gradeIdx = gradeFromP12(P12);
+
   const vetoes = [];
   const hints = [];
 
-  // Veto 1: 分佈集中 (直接看 P12 的統治力)
-  // 必須同時滿足：1. 在鄰居中排前 50% (局部不差) 2. 不屬於絕對發散 (P12 不低於全局 25% 分位)
-  const v1Pass = (stats.rankPct >= 0.5) && !stats.absoluteDisperse;
-  if (!v1Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
-  
-  let v1Label = '(集中)';
-  if (stats.absoluteDisperse) v1Label = '(絕對發散)';
-  else if (stats.rankPct < 0.5) v1Label = '(相對發散)';
-
+  // Veto 1: 前二集中 (P12 ≥ 15%，即 C 級門檻)
+  const v1Pass = P12 >= 0.15;
   vetoes.push({
     name: '前二集中',
     pass: v1Pass,
     value: P12 * 100,
-    threshold: null,
+    threshold: 15,
     cmp: 'p12',
     fmt: 'n',
-    label: v1Label
+    label: v1Pass ? '' : '(未達 C)'
   });
 
-  // Veto 2: λ 極端異常檢測 (Z > 2.33 或 Z < -2.33)
-  const v2Pass = Math.abs(stats.lambdaZ) <= 2.33;
-  if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
+  // Veto 2: λ 總和異常偵測 (|Z| ≤ 2.33)
+  const sumLambda = R.lH + R.lA;
+  let lambdaZ = 0;
+  if (CALIB_STATS) lambdaZ = (sumLambda - CALIB_STATS.meanSum) / CALIB_STATS.stdSum;
+  const v2Pass = Math.abs(lambdaZ) <= 2.33;
   vetoes.push({
     name: '進球正常',
     pass: v2Pass,
@@ -954,9 +829,7 @@ function calcScores(R) {
     fmt: 'n'
   });
 
-  gradeIdx = Math.min(gradeIdx, 5);
-
-  // 提示層（不降級）
+  // 提示層（不影響評級）
   const dataComplete = R.isSimple ? R.hasOdds : (R.hasOdds && R.hasStatus && R.hasRank);
   hints.push({ name: '數據完整', pass: dataComplete });
 
@@ -973,8 +846,7 @@ function calcScores(R) {
   const passCount = vetoes.filter(v => v.pass).length;
 
   return {
-    rankPct: stats.rankPct,
-    lambdaZ: stats.lambdaZ,
+    lambdaZ,
     gradeIdx,
     grade: GRADES[gradeIdx],
     gradeColor: GRADE_COLORS[gradeIdx],
@@ -986,23 +858,24 @@ function calcScores(R) {
 }
 
 /* ============================================================
- *  渲染：信心卡
+ *  渲染：信心卡 (顯示 P12)
  * ============================================================ */
 function renderConfidence(R, CF) {
-  const pctStr = (CF.rankPct * 100).toFixed(1);
+  const p12Str = (CF.P12 * 100).toFixed(1);
   const stars = '★'.repeat(CF.passCount) + '☆'.repeat(CF.vetoes.length - CF.passCount);
 
   $('confBox').innerHTML = `
     <div class="confidence-card" style="border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};">
       <div class="conf-grade" style="color:${CF.gradeColor}; text-shadow:0 0 16px ${CF.gradeColor}88;">${CF.grade}</div>
       <div class="conf-body">
-        <div class="conf-score">${pctStr}<small> %</small></div>
-        <div class="conf-label">勝過 ${pctStr}% 的理論賽事</div>
+        <div class="conf-score">${p12Str}<small> %</small></div>
+        <div class="conf-label">前二比分總命中率</div>
       </div>
       <div class="conf-mid">
         <div class="conf-stars" style="color:${CF.gradeColor};">${stars} <span style="color:var(--muted); font-size:11px;">(${CF.passCount}/${CF.vetoes.length})</span></div>
         <div class="conf-metrics">
-          <span>前二命中 <b>${(CF.P12 * 100).toFixed(1)}%</b></span>
+          <span>首選 <b>${(CF.P1 * 100).toFixed(1)}%</b></span>
+          <span>次選 <b>${(CF.P2 * 100).toFixed(1)}%</b></span>
           <span>λ 和 <b>${CF.sumLambda.toFixed(2)}</b></span>
         </div>
       </div>
@@ -1052,7 +925,7 @@ function renderPlayability(R, CF) {
   }).join('');
 
   const allVetoPass = CF.passCount === CF.vetoes.length;
-  const playable = allVetoPass && CF.rankPct >= 0.50;
+  const playable = allVetoPass && CF.P12 >= 0.15;
 
   let verdict, hint;
   if (playable) {
@@ -1060,12 +933,12 @@ function renderPlayability(R, CF) {
     hint = '';
   } else {
     verdict = '<span class="play-verdict no">✗ 建議觀望</span>';
-    if (!CF.vetoes[0].pass && CF.vetoes[0].label === '(絕對發散)') {
-      hint = `<div class="play-hint">⚠️ 前二名命中率僅 <b>${(CF.P12 * 100).toFixed(1)}%</b>，屬於絕對發散，比分極難預測，<b>強烈建議跳過</b>。</div>`;
-    } else if (CF.rankPct < 0.50) {
-      hint = `<div class="play-hint">⚠️ 前二名命中分位低於同類比賽中位數（<b>${(CF.rankPct * 100).toFixed(1)}%</b>），<b>建議跳過</b>。</div>`;
+    if (CF.P12 < 0.10) {
+      hint = `<div class="play-hint">⚠️ 前二命中率僅 <b>${(CF.P12 * 100).toFixed(1)}%</b>（E 級），比分極度發散，<b>強烈建議跳過</b>。</div>`;
+    } else if (CF.P12 < 0.15) {
+      hint = `<div class="play-hint">⚠️ 前二命中率僅 <b>${(CF.P12 * 100).toFixed(1)}%</b>（D 級），未達 C 級 15% 門檻，<b>建議跳過</b>。</div>`;
     } else if (!CF.vetoes[1].pass) {
-      hint = `<div class="play-hint">⚠️ 進球期望極高或極低，比分變數過大，<b>強烈建議跳過</b>。</div>`;
+      hint = `<div class="play-hint">⚠️ 進球期望極端異常，比分變數過大，<b>強烈建議跳過</b>。</div>`;
     } else {
       hint = `<div class="play-hint">⚠️ 未通過部分穩定性檢查，<b>建議小注或跳過</b>。</div>`;
     }
