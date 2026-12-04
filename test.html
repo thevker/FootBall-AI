@@ -75,9 +75,9 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 .action-buttons{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .action-buttons button{flex:1;min-width:110px;font-size:14px;padding:12px;color:#fff;border:none}
 .btn-return{background:transparent !important;color:var(--muted) !important;border:1px solid var(--line) !important}
-.btn-save-1{background:linear-gradient(135deg,#3ddc97,#4da3ff) !important;color:#fff !important}
-.btn-save-2{background:linear-gradient(135deg,#ffb347,#ff6b6b) !important;color:#fff !important}
-.btn-save-3{background:linear-gradient(135deg,#4da3ff,#a78bfa) !important;color:#fff !important}
+.btn-save-1{background:linear-gradient(135deg,#3ddc97,#4da3ff) !important;color:#06231a !important}
+.btn-save-2{background:linear-gradient(135deg,#ffb347,#ff6b6b) !important;color:#06231a !important}
+.btn-save-3{background:linear-gradient(135deg,#4da3ff,#a78bfa) !important;color:#06231a !important}
 
 .capture-block {
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -300,9 +300,17 @@ svg { width: 140px; height: 140px; }
 .bar-odds { background: #4caf50; }
 .bar-rank { background: #888; }
 
-/* 截圖狀態：僅展開表格避免滾動裁切，特效全部保留 */
+/* 截圖狀態：停用動畫 + 修正 sticky 與滾動裁切 */
+.capturing .star, .capturing .t-star,
+.capturing .active-tag,
+.capturing .ou-card .val,
+.capturing .badge-r { animation: none !important; }
+.capturing .result-marker { transition: none !important; }
 .capturing .table-container { max-height: none !important; overflow: visible !important; }
 .capturing th { position: static !important; }
+.capturing .rating-bar-fill { transition: none !important; }
+#capture1.capturing .score.one { border-color: var(--line) !important; box-shadow: none !important; }
+#capture1.capturing .one .big { color: var(--txt) !important; }
 
 #imageModal {
   display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.92);
@@ -928,7 +936,10 @@ function drawRadar(svgId, data, labels, color, fillColor) {
 function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRank, hasOdds) {
   const attPct = clamp((gf / 3) * 100, 0, 100);
   const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
-  const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 0;
+  // 沒填狀態 → 預設 50%
+  const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 50;
+  // 沒填排名 → rankPct 由 Engine 已預設 50，這裡再加保險
+  const rankPctEff = hasRank ? rankPct : 50;
 
   $(prefix + 'AttBar').style.width  = Math.max(attPct, 1) + '%';
   $(prefix + 'DefBar').style.width  = Math.max(defPct, 1) + '%';
@@ -944,20 +955,24 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
   $(prefix + 'AttDisplay').style.color = attData.color;
   $(prefix + 'DefDisplay').innerText = `${defData.grade} (${defPct.toFixed(1)})`;
   $(prefix + 'DefDisplay').style.color = defData.color;
-  $(prefix + 'StatDisplay').innerText = hasStatus ? `${statData.grade} (${statPct.toFixed(1)})` : '--';
-  $(prefix + 'StatDisplay').style.color = hasStatus ? statData.color : '#666';
+  // 狀態：沒填也顯示 50
+  $(prefix + 'StatDisplay').innerText = `${statData.grade} (${statPct.toFixed(1)})`;
+  $(prefix + 'StatDisplay').style.color = statData.color;
   $(prefix + 'OddsDisplay').innerText = hasOdds ? `${oddsData.grade} (${oddsPct.toFixed(1)})` : '--';
   $(prefix + 'OddsDisplay').style.color = hasOdds ? oddsData.color : '#666';
 
+  // 排名：沒填也顯示 50
   $(prefix + 'RankRow').style.display = 'flex';
-  $(prefix + 'RankBar').style.width = Math.max(rankPct, 1) + '%';
-  const rankData = getGradeByPercent(rankPct);
-  $(prefix + 'RankDisplay').innerText = hasRank ? `${rankData.grade} (${rankPct.toFixed(1)})` : '--';
-  $(prefix + 'RankDisplay').style.color = hasRank ? rankData.color : '#666';
+  $(prefix + 'RankBar').style.width = Math.max(rankPctEff, 1) + '%';
+  const rankData = getGradeByPercent(rankPctEff);
+  $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPctEff.toFixed(1)})`;
+  $(prefix + 'RankDisplay').style.color = rankData.color;
 
-  const radarData = [attPct, defPct, hasStatus ? statPct : 0, hasOdds ? oddsPct : 0, hasRank ? rankPct : 0];
+  const radarData = [attPct, defPct, statPct, hasOdds ? oddsPct : 0, rankPctEff];
   const labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
-  const overallPct = hasStatus && hasOdds && hasRank ? (attPct + defPct + statPct + oddsPct + rankPct) / 5 : (attPct + defPct) / 2;
+  const overallPct = hasOdds
+    ? (attPct + defPct + statPct + oddsPct + rankPctEff) / 5
+    : (attPct + defPct + statPct + rankPctEff) / 4;
 
   const ovData = getGradeByPercent(overallPct);
   const ovEl = $(prefix + 'Overall');
