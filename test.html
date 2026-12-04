@@ -374,8 +374,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">雙選特化版 (Z-score 修正)</span></h1>
-  <p class="sub">專為「首選 + 次選」雙選策略優化。修復了高等統計轉換誤差，全面啟用反常態分佈精確映射，讓極端穩局（如 44.7% 前二命中）能正確獲得 S 級評價。</p>
+  <h1>專屬預測器 <span class="version-tag">雙選特化版 (無參數統計修復)</span></h1>
+  <p class="sub">專為「首選 + 次選」雙選策略優化。全面拔除固定閾值與分桶，改採純理論分佈與平滑核密度估計，精準反映真實強弱與進球極值。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -753,6 +753,7 @@ const Engine = {
  *  ★ 無固定參數的統計空間
  * ============================================================ */
 let CALIB_DATA = null;
+let CALIB_STATS = null;
 
 function quantile(sorted, q) {
   if (!sorted || sorted.length === 0) return 0;
@@ -768,7 +769,7 @@ function quantile(sorted, q) {
 function buildTheoreticalSpace() {
   const data = [];
   const step = 0.05;
-  const maxL = 4.5;
+  const maxL = 8.0; // 擴展到極端大比分，覆蓋 λ 6.72 的極端情況
   const minL = 0.1;
 
   const poissonCache = {};
@@ -778,9 +779,17 @@ function buildTheoreticalSpace() {
     return poissonCache[key];
   };
 
-  for (let lh = minL; lh <= maxL; lh += step) {
+  const lambdas = [];
+  for (let l = minL; l <= maxL; l += step) {
+    lambdas.push(Math.round(l * 1000) / 1000);
+  }
+
+  let sumLambda = 0;
+  let sumLambdaSq = 0;
+
+  for (const lh of lambdas) {
     const pH = getRow(lh);
-    for (let la = minL; la <= maxL; la += step) {
+    for (const la of lambdas) {
       const pA = getRow(la);
       let maxP = 0, secondP = 0, sumP2 = 0;
       for (let i = 0; i <= MAXG; i++) {
@@ -792,19 +801,29 @@ function buildTheoreticalSpace() {
           sumP2 += q * q;
         }
       }
+      const currentSum = lh + la;
+      sumLambda += currentSum;
+      sumLambdaSq += currentSum * currentSum;
+
       data.push({
         lh, la,
+        sum: currentSum,
         p12: maxP + secondP,
         neff: 1 / Math.max(sumP2, 1e-12)
       });
     }
   }
-  return data;
+  
+  const meanSum = sumLambda / data.length;
+  const varSum = (sumLambdaSq / data.length) - (meanSum * meanSum);
+  const stdSum = Math.sqrt(varSum);
+
+  return { data, meanSum, stdSum };
 }
 
 // 動態計算百分位（高斯核平滑）
 function getDynamicPercentile(targetLH, targetLA, p12, neff) {
-  if (!CALIB_DATA) return { rankPct: 0.5, neffRankPct: 0.5 };
+  if (!CALIB_DATA) return { rankPct: 0.5, neffRankPct: 0.5, lambdaZ: 0 };
 
   const sumLambda = targetLH + targetLA;
   
@@ -814,7 +833,7 @@ function getDynamicPercentile(targetLH, targetLA, p12, neff) {
     sumVar += Math.pow(d.lh + d.la - sumLambda, 2);
   }
   sumVar /= CALIB_DATA.length;
-  const bandwidth = Math.sqrt(sumVar) + 0.1;
+  const bandwidth = Math.sqrt(sumVar) + 0.15;
 
   let totalWeight = 0;
   let p12Weight = 0;
@@ -833,8 +852,11 @@ function getDynamicPercentile(targetLH, targetLA, p12, neff) {
 
   const rankPct = totalWeight > 0 ? (p12Weight / totalWeight) : 0.5;
   const neffRankPct = totalWeight > 0 ? (neffWeight / totalWeight) : 0.5;
+  
+  // 計算 λ 和的 Z-score（判斷是否極端異常）
+  const lambdaZ = (sumLambda - CALIB_STATS.meanSum) / CALIB_STATS.stdSum;
 
-  return { rankPct, neffRankPct };
+  return { rankPct, neffRankPct, lambdaZ };
 }
 
 // 精確的標準常態分佈反函數 (Acklam's algorithm)
@@ -863,7 +885,11 @@ function invNorm(p) {
 }
 
 function ensureCalibration() {
-  if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace();
+  if (!CALIB_DATA) {
+    const res = buildTheoreticalSpace();
+    CALIB_DATA = res.data;
+    CALIB_STATS = { meanSum: res.meanSum, stdSum: res.stdSum };
+  }
 }
 
 function gradeFromZScore(z) {
@@ -890,14 +916,13 @@ function calcScores(R) {
   const sumLambda = R.lH + R.lA;
   const stats = getDynamicPercentile(R.lH, R.lA, P12, neff);
   
-  // 使用精確的 Z-score 轉換
-  const zScore = invNorm(stats.rankPct);
+  const zScoreP12 = invNorm(stats.rankPct);
   
-  let gradeIdx = gradeFromZScore(zScore);
+  let gradeIdx = gradeFromZScore(zScoreP12);
   const vetoes = [];
   const hints = [];
 
-  // Veto 1: 分佈集中
+  // Veto 1: 分佈集中 (使用 Z-score，避免死板門檻)
   const v1Pass = stats.neffRankPct <= 0.5; 
   if (!v1Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
@@ -909,19 +934,15 @@ function calcScores(R) {
     fmt: 'n'
   });
 
-  // Veto 2: λ 異常檢測
-  let extremeLambda = false;
-  if (CALIB_DATA) {
-    if (sumLambda < 0.8 || sumLambda > 5.5) extremeLambda = true;
-  }
-  const v2Pass = !extremeLambda;
+  // Veto 2: λ 極端異常檢測 (Z > 2.33 或 Z < -2.33，即偏離均值 99% 以上)
+  const v2Pass = Math.abs(stats.lambdaZ) <= 2.33;
   if (!v2Pass) gradeIdx = Math.min(gradeIdx + 1, 5);
   vetoes.push({
-    name: 'λ 正常',
+    name: '進球正常',
     pass: v2Pass,
     value: sumLambda,
     threshold: null,
-    cmp: 'range',
+    cmp: 'z-score',
     fmt: 'n'
   });
 
@@ -946,6 +967,7 @@ function calcScores(R) {
   return {
     rankPct: stats.rankPct,
     neffRankPct: stats.neffRankPct,
+    lambdaZ: stats.lambdaZ,
     gradeIdx,
     grade: GRADES[gradeIdx],
     gradeColor: GRADE_COLORS[gradeIdx],
@@ -997,8 +1019,8 @@ function renderPlayability(R, CF) {
   const renderVeto = v => {
     const cls = v.pass ? 'pass' : 'fail';
     let valStr = '';
-    if (v.cmp === 'range') {
-      valStr = `${v.value.toFixed(2)}${v.pass ? ' 合理' : ' 異常'}`;
+    if (v.cmp === 'z-score') {
+      valStr = `${v.value.toFixed(2)} ${v.pass ? '合理' : '極端異常'}`;
     } else if (v.cmp === 'rank<=50%') {
       valStr = `${v.value.toFixed(1)} ${v.pass ? '(超越多數)' : '(發散)'}`;
     } else {
@@ -1034,6 +1056,8 @@ function renderPlayability(R, CF) {
     verdict = '<span class="play-verdict no">✗ 建議觀望</span>';
     if (CF.rankPct < 0.50) {
       hint = `<div class="play-hint">⚠️ 前二名命中分位低於同類比賽中位數（<b>${(CF.rankPct * 100).toFixed(1)}%</b>），<b>建議跳過</b>。</div>`;
+    } else if (!CF.vetoes[1].pass) {
+      hint = `<div class="play-hint">⚠️ 進球期望極高或極低，比分變數過大，<b>強烈建議跳過</b>。</div>`;
     } else {
       hint = `<div class="play-hint">⚠️ 未通過部分穩定性檢查，<b>建議小注或跳過</b>。</div>`;
     }
@@ -1584,9 +1608,9 @@ function predict(skipScroll) {
  *  預初始化校準
  * ============================================================ */
 if (typeof requestIdleCallback === 'function') {
-  requestIdleCallback(() => { if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace(); });
+  requestIdleCallback(() => { ensureCalibration(); });
 } else {
-  setTimeout(() => { if (!CALIB_DATA) CALIB_DATA = buildTheoreticalSpace(); }, 300);
+  setTimeout(() => { ensureCalibration(); }, 300);
 }
 </script>
 </body>
