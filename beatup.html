@@ -81,7 +81,7 @@
   }
   #missPips i.off { background:rgba(255,56,96,.16); box-shadow:none; }
 
-  /* ---------- 舞台 ---------- */
+  /* ---------- STAGE ---------- */
   #stage {
     position:relative; z-index:1;
     flex:1 1 0; min-height:0;
@@ -162,7 +162,7 @@
     75% { transform:translateX(5px); }
   }
 
-  /* ---------- 下一輪預告 ---------- */
+  /* ---------- NEXT PREVIEW ---------- */
   #nextWrap {
     display:flex; align-items:center; gap:8px;
     width:100%; padding:0 10px;
@@ -199,7 +199,7 @@
     fill:currentColor; display:block;
   }
 
-  /* ---------- 判定文字 ---------- */
+  /* ---------- JUDGE ---------- */
   #judge {
     height:34px;
     display:grid; place-items:center;
@@ -222,7 +222,7 @@
   #judge.bad     { color:#ff7ad9; text-shadow:0 0 24px rgba(255,122,217,.85); }
   #judge.miss    { color:#ff3860; text-shadow:0 0 24px rgba(255,56,96,.9); }
 
-  /* ---------- 倒數 ---------- */
+  /* ---------- COUNTDOWN ---------- */
   #countdown {
     position:absolute; left:0; right:0; top:50%;
     transform:translateY(-50%);
@@ -240,7 +240,7 @@
   #countdown.show { opacity:1; }
   #countdown.small { font-size:26px; letter-spacing:8px; }
 
-  /* ---------- 六方向按鍵 ---------- */
+  /* ---------- PAD ---------- */
   #pad {
     position:relative; z-index:1;
     flex:1.45 1 0; min-height:0;
@@ -279,7 +279,7 @@
     transform:scale(.95);
   }
 
-  /* ---------- 底部 ---------- */
+  /* ---------- FOOTER ---------- */
   #footer {
     position:relative; z-index:2; flex:0 0 auto;
     display:flex; align-items:center; gap:8px;
@@ -320,7 +320,7 @@
   }
   #styleText { color:rgba(255,210,63,.7); font-weight:700; }
 
-  /* ---------- 遮罩 ---------- */
+  /* ---------- OVERLAY ---------- */
   #overlay {
     position:absolute; inset:0; z-index:20;
     overflow-y:auto;
@@ -377,19 +377,20 @@
   #ovDesc em { font-style:normal; color:#00f5ff; font-weight:700; }
   #ovDesc b { color:#ffd23f; font-weight:700; }
 
-  /* ---------- 模式選擇 ---------- */
+  /* ---------- MODE SELECT ---------- */
   #modeSelect {
     display:flex; gap:8px;
     margin:2px 0 2px;
   }
   .mode-btn {
-    padding:9px 15px;
+    padding:9px 13px;
     border-radius:11px;
     border:1px solid rgba(0,245,255,.28);
     background:rgba(0,245,255,.055);
     color:rgba(175,220,255,.7);
-    font-family:inherit; font-size:12px; font-weight:800;
-    letter-spacing:1.4px;
+    font-family:inherit; font-size:11px; font-weight:800;
+    letter-spacing:1.2px;
+    white-space:nowrap;
     touch-action:manipulation;
     transition:.15s;
   }
@@ -622,8 +623,8 @@
       <div id="ovDesc"></div>
 
       <div id="modeSelect">
-        <button class="mode-btn active" data-mode="six" type="button">六方向 ×1.00</button>
-        <button class="mode-btn" data-mode="four" type="button">四方向 ×0.75</button>
+        <button class="mode-btn active" data-mode="six" type="button">6-DIR ×1.00</button>
+        <button class="mode-btn" data-mode="four" type="button">4-DIR ×0.75</button>
       </div>
 
       <div id="ovStats"></div>
@@ -665,10 +666,10 @@
   var ROUND_NOTES = 8;
   var START_BPM   = 120;
   var BPM_STEP    = 5;
-  var MAX_MISS    = 5;          // 5 次機會
+  var MAX_MISS    = 5;
   var MULT_STEP   = 1.05;
   var STYLE_EVERY = 4;
-  var MIX_CAP     = 8;          // 風格池上限（超過淘汰最舊的）
+  var MIX_CAP     = 8;
 
   var LS_SCORE  = 'beatup_lb_score_v3';
   var LS_BPM    = 'beatup_lb_bpm_v3';
@@ -685,7 +686,8 @@
   ];
   var BAD_WIN = GRADES[GRADES.length - 1].win;
 
-  var HIT_SCALE = [0, 3, 5, 7, 10];
+  /* Fixed hit-tone scale: low to high, one per step */
+  var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
 
   var DEFAULT_AVATAR_SVG =
     '<svg viewBox="0 0 24 24" fill="currentColor">' +
@@ -805,7 +807,7 @@
     return a;
   }
 
-  /* ---------- 鼓組生成（骨架 + 隨機變異） ---------- */
+  /* ---------- Drum generation (skeleton + random variation) ---------- */
   function makeDrums(rnd, kit) {
     var kick = zeros(16), snare = zeros(16), hat = zeros(16), open = zeros(16);
     var chance = function (p) { return rnd() < p; };
@@ -853,7 +855,7 @@
     };
   }
 
-  /* ---------- Arp 生成 ---------- */
+  /* ---------- Arp generation ---------- */
   function buildArp(rnd, padMidis, mode) {
     var pool = [];
     for (var i = 0; i < padMidis.length; i++) pool.push(padMidis[i] + 12);
@@ -880,7 +882,7 @@
     return out;
   }
 
-  /* ---------- 曲風生成（真正隨機，不是固定表） ---------- */
+  /* ---------- Fully procedural style generation ---------- */
   var _styleCache = {};
 
   function makeStyle(seed) {
@@ -900,7 +902,6 @@
     var kit = pick(KITS);
     var drums = makeDrums(rnd, kit);
 
-    /* bass */
     var bass = {
       wave: pick(['sine', 'triangle', 'sawtooth', 'square']),
       cut: rr(220, 1500),
@@ -912,7 +913,6 @@
       len: rr(0.40, 0.95)
     };
 
-    /* lead */
     var lead = {
       wave: pick(['triangle', 'sawtooth', 'square', 'sine']),
       vol: rr(0.022, 0.058),
@@ -922,7 +922,6 @@
       double: chance(0.35)
     };
 
-    /* pad */
     var padP = {
       on: chance(0.78),
       wave: pick(['sine', 'triangle', 'sawtooth']),
@@ -931,11 +930,9 @@
       detune: rr(0, 14)
     };
 
-    /* fx */
     var delaySend = chance(0.55) ? rr(0.08, 0.34) : 0;
     var delayTime = rr(0.18, 0.42);
 
-    /* 和弦進行（由調性自動推導） */
     var progDeg = pick(PROGS);
     var use7 = chance(0.45);
     var prog = [];
@@ -1241,13 +1238,11 @@
     }
   }
 
+  /* Hit tones: fixed low-to-high scale, independent of music key */
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
-    var st = S.round ? S.round.style : null;
-
-    var base = st ? mtof(st.rootMidi + 36) : 523.25;
-    var freq = base * Math.pow(2, HIT_SCALE[step % HIT_SCALE.length] / 12);
+    var freq = HIT_SCALE[step % HIT_SCALE.length];
 
     var vol, dur, wave;
     if (grade === 'perfect')    { vol = 0.22; dur = 0.24; wave = 'sine'; }
@@ -1546,7 +1541,6 @@
       var t = abs + b * beatLen;
       var chord = b < 4 ? chordA : chordB;
 
-      /* ---- drums (16th grid) ---- */
       for (var step = 0; step < 4; step++) {
         var gi = (b * 4 + step) % 16;
         var ts = t + step * beatLen / 4;
@@ -1558,7 +1552,6 @@
         if (D.open[gi])  hat(ts, D.hatVol * 1.4, true);
       }
 
-      /* ---- bass ---- */
       if (b % st.bass.every === 0) {
         bass(t, mtof(chord.bass + st.bass.oct), beatLen * st.bass.len, st.bass);
         if (st.bass.offbeat) {
@@ -1566,7 +1559,6 @@
         }
       }
 
-      /* ---- lead ---- */
       var ni = b % 4;
       var arp = chord.arp;
       pluck(t, mtof(arp[ni % arp.length]), st.lead.vol, st.lead);
@@ -1635,7 +1627,7 @@
     S.audioStart = ac.currentTime + 0.35;
     S.phase = 'playing';
 
-    /* 每局重新洗牌：清空風格快取 */
+    /* Reshuffle every run: clear style caches */
     _mixCache = {};
     _styleCache = {};
 
@@ -1784,6 +1776,10 @@
      ========================================================= */
   function press(dir) {
     if (S.phase !== 'playing' || !S.round) return;
+
+    /* Ignore directions that do not exist in the current mode */
+    if (activeDirs().indexOf(dir) === -1) return;
+
     if (ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
 
     var note = S.round.notes[S.ptr];
@@ -1815,13 +1811,13 @@
     btn._t = setTimeout(function () { btn.classList.remove('active'); }, 80);
   }
 
-  /* 主要映射（不受 NumLock 影響） */
+  /* Primary map (works with NumLock ON) */
   var KEYMAP = {
     KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
     Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
     Numpad6: 'right', Numpad1: 'dl', Numpad3: 'dr'
   };
-  /* 後備映射：NumLock 關閉時，e.key 會變成這些名字 */
+  /* Fallback map (NumLock OFF: e.key becomes Home/End/PageUp/PageDown/arrows) */
   var KEYMAP_BY_KEY = {
     'Home': 'ul', 'PageUp': 'ur', 'ArrowLeft': 'left',
     'ArrowRight': 'right', 'End': 'dl', 'PageDown': 'dr',
@@ -2032,6 +2028,7 @@
       '<b style="color:#ff3860">MISS 0</b><br>' +
       'Chain PERFECTs to build <b>X-PER</b>.<br>' +
       'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
+      '4-DIR mode uses 4 diagonal arrows and scores <em>×0.75</em>.<br>' +
       'Music: procedurally generated — every genre is random and unique.<br>' +
       '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
