@@ -1,6 +1,7 @@
 # ⚽ 專屬預測器 · 雙選特化版
 
-> 🎯 **純機率集中度評級系統** — 專為「首選 + 次選」雙選策略打造的足球比分預測工具
+> 🎯 **純機率集中度評級系統** —
+> 專為「首選 + 次選」雙選策略打造的足球比分預測工具
 
 [![Live Demo](https://img.shields.io/badge/🌐_線上使用-thevker.github.io-3ddc97?style=for-the-badge)](https://thevker.github.io/FootBall-AI/test)
 [![Version](https://img.shields.io/badge/版本-v2.0-4da3ff?style=for-the-badge)](#)
@@ -11,7 +12,8 @@
 
 ## 🚀 立即使用
 
-👉 **傳送門：[https://thevker.github.io/FootBall-AI/test](https://thevker.github.io/FootBall-AI/test)**
+👉 **工具網址：
+[https://thevker.github.io/FootBall-AI/test](https://thevker.github.io/FootBall-AI/test)**
 
 無需安裝、無需註冊，打開瀏覽器即可使用。支援手機、平板、電腦。
 
