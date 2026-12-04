@@ -35,6 +35,13 @@
     -webkit-mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
     mask-image:radial-gradient(circle at 50% 45%, #000, transparent 78%);
   }
+  #app.screen-flash::after {
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(circle at 50% 45%, var(--flash-color, rgba(46,168,255,.30)), transparent 62%);
+    animation:screenFlash .26s ease-out;
+    z-index:15;
+  }
+  @keyframes screenFlash { 0%{opacity:1} 100%{opacity:0} }
 
   /* ---------- HUD ---------- */
   #hud {
@@ -70,7 +77,7 @@
     30% { transform:scale(1.32); color:#fff; }
     100% { transform:scale(1); }
   }
-  #xper { color:#ffd23f; text-shadow:0 0 14px rgba(255,200,60,.65); }
+  #xper { color:#2ea8ff; text-shadow:0 0 14px rgba(46,168,255,.7); }
   #xper.big { animation:flashBpm .35s ease-out; }
   #missPips { display:flex; gap:3px; align-items:center; height:1.15em; }
   #missPips i {
@@ -94,7 +101,7 @@
     display:flex; gap:4px;
     width:100%; padding:0 10px;
     align-items:center; justify-content:center;
-    min-height:46px;
+    min-height:44px;
   }
 
   .seq-arrow {
@@ -120,9 +127,9 @@
     transform:scale(1.1);
   }
   .seq-arrow.hit {
-    color:#3dffa0;
-    border-color:rgba(61,255,160,.75);
-    background:rgba(61,255,160,.12);
+    color:#2ea8ff;
+    border-color:rgba(46,168,255,.8);
+    background:rgba(46,168,255,.13);
   }
   .seq-arrow.miss {
     color:#ff3860;
@@ -137,39 +144,46 @@
     75% { transform:translateX(5px); }
   }
 
-  /* ---------- 下一輪預告 ---------- */
+  /* ---------- 下一輪預告（強化可見度） ---------- */
   #nextWrap {
-    display:flex; align-items:center; gap:6px;
+    display:flex; align-items:center; gap:8px;
     width:100%; padding:0 10px;
   }
   .next-label {
-    font-size:8px; letter-spacing:2px; font-weight:800;
-    color:rgba(140,200,255,.38);
+    font-size:9px; letter-spacing:2px; font-weight:900;
+    color:rgba(140,200,255,.75);
     flex:0 0 auto;
+    text-shadow:0 0 8px rgba(0,245,255,.45);
   }
   #nextSeq {
     flex:1 1 auto;
-    display:flex; gap:4px;
+    display:flex; gap:5px;
     align-items:center; justify-content:center;
+    padding:4px 6px;
+    border-radius:10px;
+    border:1px solid rgba(140,200,255,.22);
+    background:rgba(140,200,255,.055);
+    box-shadow:inset 0 0 10px rgba(140,200,255,.08);
   }
   .next-arrow {
     flex:1 1 0; max-width:54px;
-    height:22px;
-    border-radius:7px;
-    border:1px solid rgba(255,255,255,.07);
-    background:rgba(255,255,255,.02);
+    height:30px;
+    border-radius:8px;
+    border:1.5px solid rgba(140,200,255,.24);
+    background:rgba(140,200,255,.07);
     display:grid; place-items:center;
-    color:rgba(190,215,240,.20);
+    color:rgba(175,215,255,.55);
+    box-shadow:inset 0 0 8px rgba(140,200,255,.08);
   }
   .next-arrow svg {
-    width:min(62%, 17px);
+    width:min(70%, 22px);
     aspect-ratio:1; height:auto;
     fill:currentColor; display:block;
   }
 
   /* ---------- 判定文字 ---------- */
   #judge {
-    height:36px;
+    height:34px;
     display:grid; place-items:center;
     font-size:26px; font-weight:900;
     letter-spacing:4px;
@@ -184,10 +198,10 @@
     68%  { opacity:1; transform:translateY(0) scale(1); }
     100% { opacity:0; transform:translateY(-9px) scale(.96); }
   }
-  #judge.perfect { color:#ffd23f; text-shadow:0 0 26px rgba(255,210,63,.95), 0 0 60px rgba(255,160,0,.5); }
-  #judge.great   { color:#00f5ff; text-shadow:0 0 26px rgba(0,245,255,.9); }
+  #judge.perfect { color:#2ea8ff; text-shadow:0 0 26px rgba(46,168,255,.95), 0 0 60px rgba(0,120,255,.5); }
+  #judge.great   { color:#ffd23f; text-shadow:0 0 26px rgba(255,210,63,.9); }
   #judge.cool    { color:#3dffa0; text-shadow:0 0 24px rgba(61,255,160,.85); }
-  #judge.bad     { color:#ff9b3f; text-shadow:0 0 24px rgba(255,155,63,.85); }
+  #judge.bad     { color:#ff7ad9; text-shadow:0 0 24px rgba(255,122,217,.85); }
   #judge.miss    { color:#ff3860; text-shadow:0 0 24px rgba(255,56,96,.9); }
 
   /* ---------- 倒數 ---------- */
@@ -499,20 +513,20 @@
      ========================================================= */
   var DIRS = ['ul', 'ur', 'left', 'right', 'dl', 'dr'];
 
-  var PRE_BEATS   = 4;              // countdown beats
-  var ROUND_NOTES = 8;              // notes per round (no gap between rounds)
+  var PRE_BEATS   = 4;
+  var ROUND_NOTES = 8;
   var START_BPM   = 120;
   var BPM_STEP    = 5;
   var MAX_MISS    = 3;
-  var MULT_STEP   = 1.05;           // +5% score per round
-  var STYLE_EVERY = 4;              // music style changes every 4 rounds
+  var MULT_STEP   = 1.05;
+  var STYLE_EVERY = 4;
 
-  var LS_SCORE = 'beatup_lb_score_v2';
-  var LS_BPM   = 'beatup_lb_bpm_v2';
+  var LS_SCORE = 'beatup_lb_score_v3';
+  var LS_BPM   = 'beatup_lb_bpm_v3';
   var LS_NAME  = 'beatup_name_v2';
   var LB_SIZE  = 8;
 
-  /* Judgement table (window expressed in beats) */
+  /* Judgement windows are expressed in beats (relative to the note time) */
   var GRADES = [
     { key:'perfect', label:'PERFECT', base:500, win:0.12 },
     { key:'great',   label:'GREAT',   base:250, win:0.25 },
@@ -522,63 +536,175 @@
   var BAD_WIN = GRADES[GRADES.length - 1].win;
 
   /* =========================================================
-     MUSIC STYLES
+     12 MUSIC STYLES
      ========================================================= */
   var STYLES = [
+    /* 0 NEON */
     {
-      name: 'NEON',
+      name:'NEON', drum:'basic',
       bassWave:'sawtooth', bassCut:720,  bassVol:0.22,
       pluckWave:'triangle', pluckVol:0.055, pluckDecay:0.26,
-      padWave:'sawtooth', padCut:950,  padVol:0.045,
-      hatVol:0.050, hatSplit:2, kickVol:1.00, snareVol:0.82,
-      fourOnFloor:false, arpDouble:false,
-      chords: [
+      padWave:'sawtooth',  padCut:950,  padVol:0.045,
+      hatVol:0.050, hatSplit:2, kickVol:1.00, snareVol:0.82, arpDouble:false,
+      chords:[
         { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,523.25] },
         { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,440.00] },
         { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,659.25] },
         { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,493.88] }
       ]
     },
+    /* 1 RETRO */
     {
-      name: 'RETRO',
+      name:'RETRO', drum:'basic',
       bassWave:'square', bassCut:520, bassVol:0.15,
       pluckWave:'square', pluckVol:0.038, pluckDecay:0.13,
-      padWave:'square', padCut:640, padVol:0.026,
-      hatVol:0.035, hatSplit:2, kickVol:0.92, snareVol:0.72,
-      fourOnFloor:false, arpDouble:true,
-      chords: [
+      padWave:'square',  padCut:640, padVol:0.026,
+      hatVol:0.035, hatSplit:2, kickVol:0.92, snareVol:0.72, arpDouble:true,
+      chords:[
         { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33, 783.99] },
         { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25, 880.00] },
-        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25, 698.46] },
-        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33, 783.99] }
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25, 698.46] }
       ]
     },
+    /* 2 TRANCE */
     {
-      name: 'TRANCE',
+      name:'TRANCE', drum:'four',
       bassWave:'sawtooth', bassCut:820, bassVol:0.20,
       pluckWave:'sawtooth', pluckVol:0.034, pluckDecay:0.18,
       padWave:'sawtooth', padCut:1200, padVol:0.050,
-      hatVol:0.042, hatSplit:4, kickVol:1.00, snareVol:0.75,
-      fourOnFloor:true, arpDouble:true,
-      chords: [
+      hatVol:0.042, hatSplit:4, kickVol:1.00, snareVol:0.75, arpDouble:true,
+      chords:[
         { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88, 659.25] },
         { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
         { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33, 783.99] },
         { bass:146.83, pad:[293.66,369.99,440.00], arp:[587.33,739.99,880.00,1174.66] }
       ]
     },
+    /* 3 TRAP */
     {
-      name: 'TRAP',
+      name:'TRAP', drum:'phonk',
       bassWave:'sine', bassCut:300, bassVol:0.36,
       pluckWave:'triangle', pluckVol:0.045, pluckDecay:0.32,
       padWave:'triangle', padCut:800, padVol:0.035,
-      hatVol:0.048, hatSplit:4, kickVol:0.95, snareVol:0.70,
-      fourOnFloor:false, arpDouble:false,
-      chords: [
-        { bass:146.83, pad:[293.66,349.23,440.00], arp:[587.33,698.46,880.00,698.46] },
-        { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,587.33] },
-        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,440.00] },
-        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,659.25] }
+      hatVol:0.048, hatSplit:4, kickVol:0.95, snareVol:0.70, arpDouble:false,
+      chords:[
+        { bass: 87.31, pad:[174.61,207.65,261.63], arp:[349.23,415.30,523.25,415.30] },
+        { bass: 69.30, pad:[138.59,174.61,207.65], arp:[277.18,349.23,415.30,349.23] },
+        { bass:103.83, pad:[207.65,261.63,311.13], arp:[415.30,523.25,622.25,523.25] },
+        { bass: 77.78, pad:[155.56,196.00,233.08], arp:[311.13,392.00,466.16,392.00] }
+      ]
+    },
+    /* 4 ACID */
+    {
+      name:'ACID', drum:'four',
+      bassWave:'sawtooth', bassCut:1300, bassVol:0.26,
+      pluckWave:'square', pluckVol:0.030, pluckDecay:0.08,
+      padWave:'sawtooth', padCut:1800, padVol:0.030,
+      hatVol:0.040, hatSplit:4, kickVol:0.95, snareVol:0.68, arpDouble:false,
+      chords:[
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] }
+      ]
+    },
+    /* 5 HARDCORE */
+    {
+      name:'HARDCORE', drum:'hard',
+      bassWave:'sawtooth', bassCut:900, bassVol:0.24,
+      pluckWave:'square', pluckVol:0.030, pluckDecay:0.06,
+      padWave:'sawtooth', padCut:1600, padVol:0.040,
+      hatVol:0.050, hatSplit:4, kickVol:1.10, snareVol:0.90, arpDouble:false,
+      chords:[
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,880.00] },
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,698.46] },
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] }
+      ]
+    },
+    /* 6 DUBSTEP */
+    {
+      name:'DUBSTEP', drum:'half',
+      bassWave:'sine', bassCut:240, bassVol:0.42,
+      pluckWave:'triangle', pluckVol:0.035, pluckDecay:0.40,
+      padWave:'triangle', padCut:700, padVol:0.040,
+      hatVol:0.045, hatSplit:2, kickVol:1.00, snareVol:0.75, arpDouble:false,
+      chords:[
+        { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88,659.25] },
+        { bass: 65.41, pad:[130.81,155.56,196.00], arp:[261.63,311.13,392.00,523.25] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
+        { bass: 73.42, pad:[146.83,185.00,220.00], arp:[293.66,369.99,440.00,587.33] }
+      ]
+    },
+    /* 7 DISCO */
+    {
+      name:'DISCO', drum:'disco',
+      bassWave:'sawtooth', bassCut:600, bassVol:0.18,
+      pluckWave:'square', pluckVol:0.045, pluckDecay:0.16,
+      padWave:'sawtooth', padCut:900, padVol:0.030,
+      hatVol:0.055, hatSplit:3, kickVol:0.90, snareVol:0.80, arpDouble:false,
+      chords:[
+        { bass: 65.41, pad:[130.81,155.56,196.00], arp:[261.63,311.13,392.00,523.25] },
+        { bass: 87.31, pad:[174.61,207.65,261.63], arp:[349.23,415.30,523.25,698.46] },
+        { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] },
+        { bass: 77.78, pad:[155.56,196.00,233.08], arp:[311.13,392.00,466.16,622.25] }
+      ]
+    },
+    /* 8 ELECTRO */
+    {
+      name:'ELECTRO', drum:'break',
+      bassWave:'square', bassCut:700, bassVol:0.20,
+      pluckWave:'square', pluckVol:0.040, pluckDecay:0.12,
+      padWave:'square', padCut:1000, padVol:0.035,
+      hatVol:0.045, hatSplit:3, kickVol:0.95, snareVol:0.80, arpDouble:true,
+      chords:[
+        { bass: 73.42, pad:[146.83,174.61,220.00], arp:[293.66,349.23,440.00,587.33] },
+        { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,932.33] },
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,698.46] },
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] }
+      ]
+    },
+    /* 9 PHONK */
+    {
+      name:'PHONK', drum:'phonk',
+      bassWave:'sine', bassCut:320, bassVol:0.38,
+      pluckWave:'triangle', pluckVol:0.040, pluckDecay:0.28,
+      padWave:'triangle', padCut:750, padVol:0.030,
+      hatVol:0.040, hatSplit:3, kickVol:1.00, snareVol:0.72, arpDouble:false,
+      chords:[
+        { bass: 61.74, pad:[123.47,146.83,185.00], arp:[246.94,293.66,369.99,493.88] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,783.99] },
+        { bass: 73.42, pad:[146.83,185.00,220.00], arp:[293.66,369.99,440.00,587.33] },
+        { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] }
+      ]
+    },
+    /* 10 DNB */
+    {
+      name:'DNB', drum:'dnb',
+      bassWave:'sawtooth', bassCut:680, bassVol:0.22,
+      pluckWave:'square', pluckVol:0.035, pluckDecay:0.10,
+      padWave:'sawtooth', padCut:1100, padVol:0.035,
+      hatVol:0.050, hatSplit:4, kickVol:1.00, snareVol:0.85, arpDouble:false,
+      chords:[
+        { bass: 92.50, pad:[185.00,220.00,277.18], arp:[369.99,440.00,554.37,739.99] },
+        { bass: 73.42, pad:[146.83,185.00,220.00], arp:[293.66,369.99,440.00,587.33] },
+        { bass:110.00, pad:[220.00,277.18,329.63], arp:[440.00,554.37,659.25,880.00] },
+        { bass: 82.41, pad:[164.81,207.65,246.94], arp:[329.63,415.30,493.88,659.25] }
+      ]
+    },
+    /* 11 SYNTHWAVE */
+    {
+      name:'SYNTHWAVE', drum:'basic',
+      bassWave:'sawtooth', bassCut:500, bassVol:0.24,
+      pluckWave:'triangle', pluckVol:0.050, pluckDecay:0.30,
+      padWave:'sawtooth', padCut:800, padVol:0.050,
+      hatVol:0.040, hatSplit:2, kickVol:1.00, snareVol:0.78, arpDouble:false,
+      chords:[
+        { bass: 55.00, pad:[110.00,130.81,164.81], arp:[220.00,261.63,329.63,440.00] },
+        { bass: 43.65, pad:[ 87.31,110.00,130.81], arp:[174.61,220.00,261.63,349.23] },
+        { bass: 65.41, pad:[130.81,164.81,196.00], arp:[261.63,329.63,392.00,523.25] },
+        { bass: 49.00, pad:[ 98.00,123.47,146.83], arp:[196.00,246.94,293.66,392.00] }
       ]
     }
   ];
@@ -589,6 +715,7 @@
      DOM
      ========================================================= */
   var $ = function (id) { return document.getElementById(id); };
+  var appEl      = $('app');
   var scoreEl    = $('score');
   var bpmEl      = $('bpm');
   var xperEl     = $('xper');
@@ -670,10 +797,6 @@
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  function resumeAudio() {
-    if (ac && ac.state === 'suspended') ac.resume();
-  }
-
   function resetMusicBus() {
     if (!ac) return;
     if (musicBus) { try { musicBus.disconnect(); } catch (e) {} }
@@ -732,6 +855,36 @@
     src.start(t); src.stop(t + 0.06);
   }
 
+  function crash(t, vol) {
+    var src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    var hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5000;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+    src.connect(hp); hp.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + 0.85);
+  }
+
+  function riser(t, dur) {
+    var src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    var bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 2;
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(8000, t + dur);
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.10, t + dur * 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(musicBus);
+    src.start(t); src.stop(t + dur + 0.02);
+  }
+
   /* ---------- tonal ---------- */
   function bass(t, freq, dur, st) {
     var o = ac.createOscillator();
@@ -780,17 +933,17 @@
     });
   }
 
-  /* ---------- judgement SFX (goes through master) ---------- */
+  /* ---------- SFX through master ---------- */
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
     var freq = HIT_SCALE[step % HIT_SCALE.length];
     var vol, dur, wave;
 
-    if (grade === 'perfect')      { vol = 0.22; dur = 0.24; wave = 'sine'; }
-    else if (grade === 'great')   { vol = 0.16; dur = 0.20; wave = 'sine'; }
-    else if (grade === 'cool')    { vol = 0.12; dur = 0.16; wave = 'triangle'; }
-    else                          { vol = 0.09; dur = 0.12; wave = 'triangle'; freq *= 0.75; }
+    if (grade === 'perfect')    { vol = 0.22; dur = 0.24; wave = 'sine'; }
+    else if (grade === 'great') { vol = 0.16; dur = 0.20; wave = 'sine'; }
+    else if (grade === 'cool')  { vol = 0.12; dur = 0.16; wave = 'triangle'; }
+    else                        { vol = 0.09; dur = 0.12; wave = 'triangle'; freq *= 0.75; }
 
     var o = ac.createOscillator();
     var g = ac.createGain();
@@ -854,8 +1007,7 @@
      STATE
      ========================================================= */
   var S = {
-    running: false,
-    gameOver: false,
+    phase: 'idle',          // idle | starting | playing | over
     saved: false,
     muted: false,
 
@@ -914,16 +1066,9 @@
     return Math.pow(MULT_STEP, index);
   }
 
-  var lastDir = null;
-
+  /* completely random — no anti-repeat */
   function randomDir() {
-    var d, guard = 0;
-    do {
-      d = DIRS[Math.floor(Math.random() * DIRS.length)];
-      guard++;
-    } while (d === lastDir && guard < 10);
-    lastDir = d;
-    return d;
+    return DIRS[Math.floor(Math.random() * DIRS.length)];
   }
 
   function makeRound(index, bpm, startRel) {
@@ -971,6 +1116,50 @@
     pad(abs, st.chords[0].pad, beatLen * PRE_BEATS, st);
   }
 
+  function scheduleDrums(st, t, beatLen, bar) {
+    var k = st.kickVol, s = st.snareVol;
+    switch (st.drum) {
+      case 'four':
+        kick(t, k * 0.9);
+        if (bar === 1 || bar === 3) snare(t, s);
+        break;
+      case 'hard':
+        kick(t, k);
+        if (bar === 1 || bar === 3) snare(t, s * 0.9);
+        break;
+      case 'disco':
+        kick(t, k * 0.9);
+        if (bar === 1 || bar === 3) snare(t, s);
+        if (bar === 3) snare(t + beatLen * 0.5, s * 0.5);
+        break;
+      case 'phonk':
+        if (bar === 0) kick(t, k);
+        if (bar === 2) { kick(t, k * 0.85); kick(t + beatLen * 0.75, k * 0.65); }
+        if (bar === 1 || bar === 3) snare(t, s);
+        break;
+      case 'break':
+        if (bar === 0) kick(t, k);
+        if (bar === 2) kick(t, k * 0.9);
+        if (bar === 1 || bar === 3) snare(t, s);
+        if (bar === 1) snare(t + beatLen * 0.5, s * 0.5);
+        break;
+      case 'half':
+        if (bar === 0) kick(t, k);
+        if (bar === 2) snare(t, s * 1.1);
+        break;
+      case 'dnb':
+        if (bar === 0) kick(t, k);
+        if (bar === 2) kick(t + beatLen * 0.5, k * 0.9);
+        if (bar === 1 || bar === 3) snare(t, s);
+        if (bar === 2) snare(t + beatLen * 0.5, s * 0.6);
+        break;
+      default: /* basic */
+        if (bar === 0) kick(t, k);
+        if (bar === 2) { kick(t, k * 0.8); kick(t + beatLen * 0.5, k * 0.5); }
+        if (bar === 1 || bar === 3) snare(t, s);
+    }
+  }
+
   function scheduleRound(r) {
     if (!ac || !r) return;
 
@@ -981,29 +1170,32 @@
     var c0 = st.chords[ci % st.chords.length];
     var c1 = st.chords[(ci + 1) % st.chords.length];
 
+    /* riser + crash on style change */
+    if (r.index > 0 && r.index % STYLE_EVERY === 0) {
+      riser(abs - beatLen * 2, beatLen * 2);
+      crash(abs, 0.16);
+    } else {
+      crash(abs, 0.05);
+    }
+
     for (var i = 0; i < ROUND_NOTES; i++) {
       var t = abs + i * beatLen;
       var c = i < 4 ? c0 : c1;
       var bar = i % 4;
 
-      /* drums */
-      if (st.fourOnFloor) {
-        kick(t, st.kickVol * 0.9);
-      } else {
-        if (bar === 0) kick(t, st.kickVol);
-        if (bar === 2) {
-          kick(t, st.kickVol * 0.8);
-          kick(t + beatLen * 0.5, st.kickVol * 0.5);
-        }
-      }
-      if (bar === 1 || bar === 3) snare(t, st.snareVol);
+      scheduleDrums(st, t, beatLen, bar);
 
-      for (var h = 0; h < st.hatSplit; h++) {
-        hat(t + h * beatLen / st.hatSplit, st.hatVol * (h === 0 ? 1 : 0.7));
+      /* hats */
+      var hs = st.hatSplit;
+      for (var h = 0; h < hs; h++) {
+        var hv = st.hatVol * (h === 0 ? 1 : (h === hs - 1 ? 0.6 : 0.78));
+        hat(t + h * beatLen / hs, hv);
       }
 
-      /* bass + arp */
+      /* bass */
       bass(t, c.bass, beatLen * 0.85, st);
+
+      /* arp */
       pluck(t, c.arp[i % c.arp.length], st.pluckVol, st);
       if (st.arpDouble) {
         pluck(t + beatLen * 0.5, c.arp[(i + 2) % c.arp.length], st.pluckVol * 0.6, st);
@@ -1015,29 +1207,74 @@
   }
 
   /* =========================================================
+     SCREEN FLASH
+     ========================================================= */
+  function screenFlash(rgba) {
+    appEl.style.setProperty('--flash-color', rgba);
+    appEl.classList.remove('screen-flash');
+    void appEl.offsetWidth;
+    appEl.classList.add('screen-flash');
+    clearTimeout(appEl._ft);
+    appEl._ft = setTimeout(function () { appEl.classList.remove('screen-flash'); }, 280);
+  }
+
+  /* =========================================================
      GAME FLOW
      ========================================================= */
   function startGame() {
+    if (S.phase === 'playing' || S.phase === 'starting') return;
+
     initAudio();
-    if (!ac) return;
-    resumeAudio();
+    if (!ac) {
+      ovDesc.textContent = 'Web Audio is not supported in this browser.';
+      overlay.classList.remove('hidden');
+      return;
+    }
+
+    /* release any focused input so keyboard works again */
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch (e) {}
+
+    S.phase = 'starting';
+
+    var go = function () {
+      try {
+        beginPlay();
+      } catch (err) {
+        S.phase = 'idle';
+        if (window.console) console.error(err);
+        ovDesc.textContent = 'ERROR: ' + (err && err.message ? err.message : String(err));
+        overlay.classList.remove('hidden');
+      }
+    };
+
+    if (ac.state === 'running') {
+      go();
+    } else {
+      try {
+        ac.resume().then(go).catch(go);
+      } catch (e) { go(); }
+    }
+  }
+
+  function beginPlay() {
     resetMusicBus();
 
     S.score = 0;
     S.xper = 0;
     S.peakXPer = 0;
     S.missCount = 0;
-    S.gameOver = false;
     S.saved = false;
-    S.running = true;
     S.ptr = 0;
     S.bpm = START_BPM;
-    S.audioStart = ac.currentTime + 0.3;
-    lastDir = null;
+    S.audioStart = ac.currentTime + 0.35;
+    S.phase = 'playing';
 
     var preLen = PRE_BEATS * (60 / START_BPM);
     var r0 = makeRound(0, START_BPM, preLen);
     var r1 = makeRound(1, START_BPM + BPM_STEP, preLen + ROUND_NOTES * (60 / START_BPM));
+
     S.round = r0;
     S.next = r1;
 
@@ -1085,9 +1322,8 @@
   }
 
   function gameOver(reason) {
-    if (S.gameOver) return;
-    S.gameOver = true;
-    S.running = false;
+    if (S.phase !== 'playing') return;
+    S.phase = 'over';
 
     cancelAnimationFrame(S.rafId);
     S.rafId = null;
@@ -1102,7 +1338,7 @@
   }
 
   function stopGame() {
-    if (!S.running) return;
+    if (S.phase !== 'playing') return;
     gameOver('STOPPED');
   }
 
@@ -1137,6 +1373,7 @@
       xperEl.classList.remove('big');
       void xperEl.offsetWidth;
       if (S.xper >= 2) xperEl.classList.add('big');
+      screenFlash('rgba(46,168,255,.30)');
     } else {
       S.xper = 0;
     }
@@ -1179,8 +1416,8 @@
      INPUT
      ========================================================= */
   function press(dir) {
-    if (!S.running || S.gameOver || !S.round) return;
-    resumeAudio();
+    if (S.phase !== 'playing' || !S.round) return;
+    if (ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
 
     var note = S.round.notes[S.ptr];
     if (!note || note.judged) return;
@@ -1193,7 +1430,7 @@
     /* wrong direction → MISS */
     if (dir !== note.dir) { resolveMiss(); return; }
 
-    /* too late (should already be caught by timeout) */
+    /* too late */
     if (dtBeats > BAD_WIN) { resolveMiss(); return; }
 
     var g = gradeFor(Math.abs(dtBeats));
@@ -1235,7 +1472,7 @@
     if (e.code === 'Space' || e.code === 'Enter') {
       if (document.activeElement === nameInput) return;
       e.preventDefault();
-      if (!S.running) startGame();
+      if (S.phase === 'idle' || S.phase === 'over') startGame();
     }
   }, { passive: false });
 
@@ -1243,17 +1480,17 @@
      MAIN LOOP
      ========================================================= */
   function loop() {
-    if (!S.running) return;
+    if (S.phase !== 'playing') return;
     var t = nowRel();
     checkTimeout(t);
-    if (!S.running) return;
+    if (S.phase !== 'playing') return;
     render(t);
     S.rafId = requestAnimationFrame(loop);
   }
 
   function checkTimeout(t) {
     var guard = 0;
-    while (S.running && guard++ < 16) {
+    while (S.phase === 'playing' && guard++ < 16) {
       if (!S.round) break;
       var note = S.round.notes[S.ptr];
       if (!note || note.judged) break;
@@ -1289,7 +1526,7 @@
   }
 
   function render(t) {
-    /* ---- countdown ---- */
+    /* countdown */
     var preLen = PRE_BEATS * (60 / START_BPM);
     if (t < preLen) {
       if (t < 0) {
@@ -1307,7 +1544,7 @@
       countEl.classList.remove('show');
     }
 
-    /* ---- sequence ---- */
+    /* sequence */
     if (!S.round) return;
     var els = seqEl.children;
     for (var i = 0; i < S.round.notes.length; i++) {
@@ -1317,7 +1554,7 @@
       var cls = 'seq-arrow';
       if (n.judged) {
         cls += (n.grade === 'miss' ? ' miss' : ' hit');
-      } else if (i === S.ptr && S.running) {
+      } else if (i === S.ptr && S.phase === 'playing') {
         cls += ' current';
       }
       if (el.className !== cls) el.className = cls;
@@ -1412,10 +1649,12 @@
 
     ovDesc.innerHTML =
       'Press the <em>6 arrows</em> in order — one note per beat.<br>' +
-      '<b>PERFECT 500</b> · GREAT 250 · COOL 125 · BAD 25 · MISS 0<br>' +
+      '<b style="color:#2ea8ff">PERFECT 500</b> · <b style="color:#ffd23f">GREAT 250</b> · ' +
+      '<b style="color:#3dffa0">COOL 125</b> · <b style="color:#ff7ad9">BAD 25</b> · ' +
+      '<b style="color:#ff3860">MISS 0</b><br>' +
       'Chain PERFECTs to build <b>X-PER</b>.<br>' +
       'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
-      'Music style changes every 4 rounds.<br>' +
+      'Music style changes every 4 rounds (12 styles).<br>' +
       '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
     ovStats.classList.remove('show');
@@ -1482,7 +1721,7 @@
   });
 
   stopBtn.addEventListener('click', function () {
-    if (S.running) stopGame();
+    stopGame();
   });
 
   muteBtn.addEventListener('click', function () {
@@ -1495,7 +1734,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) {
-      if (S.running || e.code === 'Space') {
+      if (S.phase === 'playing' || e.code === 'Space') {
         if (document.activeElement === nameInput) return;
         e.preventDefault();
       }
