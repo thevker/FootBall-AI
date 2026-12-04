@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05050d">
-<title>勁舞團 激舞模式 練習器</title>
+<title>BEAT UP — Rhythm Practice</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 
@@ -14,6 +14,7 @@
     font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
     color:#e8f6ff; user-select:none; -webkit-user-select:none;
   }
+  input { -webkit-user-select:text; user-select:text; }
 
   #app {
     position:relative;
@@ -38,30 +39,46 @@
   /* ---------- HUD ---------- */
   #hud {
     position:relative; z-index:2; flex:0 0 auto;
-    display:flex; gap:8px;
-    padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
+    display:flex; gap:6px;
+    padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
     border-bottom:1px solid rgba(0,245,255,.1);
     background:linear-gradient(180deg, rgba(0,245,255,.06), transparent);
   }
-  .stat { flex:1; display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .stat { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:1px; }
   .stat span {
-    font-size:9px; letter-spacing:2px; font-weight:700;
+    font-size:8px; letter-spacing:1.6px; font-weight:700;
     color:rgba(140,200,255,.5);
+    white-space:nowrap;
   }
   .stat b {
-    font-size:21px; font-weight:800; line-height:1.1;
+    font-size:clamp(13px,4.6vw,20px); font-weight:800; line-height:1.15;
     color:#7cf9ff;
     text-shadow:0 0 14px rgba(0,240,255,.6);
     font-variant-numeric:tabular-nums;
-    transform-origin:center;
+    white-space:nowrap;
   }
-  #maxBpm { color:#ffd23f; text-shadow:0 0 14px rgba(255,200,60,.65); }
+  #score { color:#ffffff; text-shadow:0 0 14px rgba(255,255,255,.45); }
+  #score.pulse { animation:scorePulse .3s ease-out; }
+  @keyframes scorePulse {
+    0% { transform:scale(1); }
+    40% { transform:scale(1.16); color:#ffd23f; text-shadow:0 0 18px rgba(255,210,63,.9); }
+    100% { transform:scale(1); }
+  }
   #bpm.flash { animation:flashBpm .45s ease-out; }
   @keyframes flashBpm {
     0% { transform:scale(1); }
-    30% { transform:scale(1.35); color:#fff; }
+    30% { transform:scale(1.32); color:#fff; }
     100% { transform:scale(1); }
   }
+  #xper { color:#ffd23f; text-shadow:0 0 14px rgba(255,200,60,.65); }
+  #xper.big { animation:flashBpm .35s ease-out; }
+  #missPips { display:flex; gap:3px; align-items:center; height:1.15em; }
+  #missPips i {
+    width:7px; height:7px; border-radius:50%;
+    background:#ff3860; box-shadow:0 0 9px rgba(255,56,96,.9);
+    transition:background .18s, box-shadow .18s;
+  }
+  #missPips i.off { background:rgba(255,56,96,.16); box-shadow:none; }
 
   /* ---------- 舞台 ---------- */
   #stage {
@@ -69,7 +86,7 @@
     flex:1 1 0; min-height:0;
     display:flex; flex-direction:column;
     align-items:center; justify-content:center;
-    gap:12px;
+    gap:6px;
     padding:6px 0;
   }
 
@@ -77,12 +94,12 @@
     display:flex; gap:4px;
     width:100%; padding:0 10px;
     align-items:center; justify-content:center;
-    min-height:48px;
+    min-height:46px;
   }
 
   .seq-arrow {
     flex:1 1 0; max-width:54px;
-    height:46px;
+    height:44px;
     border-radius:12px;
     border:2px solid rgba(255,255,255,.08);
     background:rgba(255,255,255,.03);
@@ -120,11 +137,65 @@
     75% { transform:translateX(5px); }
   }
 
+  /* ---------- 下一輪預告 ---------- */
+  #nextWrap {
+    display:flex; align-items:center; gap:6px;
+    width:100%; padding:0 10px;
+  }
+  .next-label {
+    font-size:8px; letter-spacing:2px; font-weight:800;
+    color:rgba(140,200,255,.38);
+    flex:0 0 auto;
+  }
+  #nextSeq {
+    flex:1 1 auto;
+    display:flex; gap:4px;
+    align-items:center; justify-content:center;
+  }
+  .next-arrow {
+    flex:1 1 0; max-width:54px;
+    height:22px;
+    border-radius:7px;
+    border:1px solid rgba(255,255,255,.07);
+    background:rgba(255,255,255,.02);
+    display:grid; place-items:center;
+    color:rgba(190,215,240,.20);
+  }
+  .next-arrow svg {
+    width:min(62%, 17px);
+    aspect-ratio:1; height:auto;
+    fill:currentColor; display:block;
+  }
+
+  /* ---------- 判定文字 ---------- */
+  #judge {
+    height:36px;
+    display:grid; place-items:center;
+    font-size:26px; font-weight:900;
+    letter-spacing:4px;
+    line-height:1;
+    opacity:0;
+    pointer-events:none;
+  }
+  #judge.show { animation:judgePop .46s ease-out forwards; }
+  @keyframes judgePop {
+    0%   { opacity:0; transform:translateY(7px) scale(.82); }
+    22%  { opacity:1; transform:translateY(0) scale(1.1); }
+    68%  { opacity:1; transform:translateY(0) scale(1); }
+    100% { opacity:0; transform:translateY(-9px) scale(.96); }
+  }
+  #judge.perfect { color:#ffd23f; text-shadow:0 0 26px rgba(255,210,63,.95), 0 0 60px rgba(255,160,0,.5); }
+  #judge.great   { color:#00f5ff; text-shadow:0 0 26px rgba(0,245,255,.9); }
+  #judge.cool    { color:#3dffa0; text-shadow:0 0 24px rgba(61,255,160,.85); }
+  #judge.bad     { color:#ff9b3f; text-shadow:0 0 24px rgba(255,155,63,.85); }
+  #judge.miss    { color:#ff3860; text-shadow:0 0 24px rgba(255,56,96,.9); }
+
   /* ---------- 倒數 ---------- */
   #countdown {
-    height:56px;
-    display:grid; place-items:center;
-    font-size:56px; font-weight:900;
+    position:absolute; left:0; right:0; top:50%;
+    transform:translateY(-50%);
+    text-align:center;
+    font-size:62px; font-weight:900;
     color:#7cf9ff;
     text-shadow:0 0 28px rgba(0,230,255,.9), 0 0 60px rgba(0,150,255,.5);
     letter-spacing:4px;
@@ -132,6 +203,7 @@
     pointer-events:none;
     transition:opacity .12s;
     line-height:1;
+    z-index:3;
   }
   #countdown.show { opacity:1; }
   #countdown.small { font-size:26px; letter-spacing:8px; }
@@ -205,18 +277,17 @@
   }
   .foot-spacer { flex:1; }
   .foot-text {
-    font-size:10px; letter-spacing:2px;
-    color:rgba(140,200,255,.32);
+    font-size:10px; letter-spacing:1.4px;
+    color:rgba(140,200,255,.42);
+    white-space:nowrap;
   }
+  #styleText { color:rgba(255,210,63,.7); font-weight:700; }
 
   /* ---------- 遮罩 ---------- */
   #overlay {
     position:absolute; inset:0; z-index:20;
-    display:flex; flex-direction:column;
-    align-items:center; justify-content:center;
-    gap:10px;
-    padding:26px;
-    text-align:center;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
     background:radial-gradient(circle at 50% 42%, rgba(20,8,44,.93), rgba(3,3,8,.985));
     backdrop-filter:blur(8px);
     -webkit-backdrop-filter:blur(8px);
@@ -224,8 +295,17 @@
   }
   #overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
 
+  #ovInner {
+    min-height:100%;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:10px;
+    padding:26px 20px calc(26px + env(safe-area-inset-bottom));
+    text-align:center;
+  }
+
   #ovTitle {
-    font-size:clamp(36px,12vw,54px);
+    font-size:clamp(34px,11vw,52px);
     font-weight:900;
     letter-spacing:7px;
     line-height:1.05;
@@ -243,45 +323,98 @@
   }
 
   #ovDesc {
-    font-size:12.5px; line-height:2;
-    letter-spacing:1px;
+    font-size:12px; line-height:1.95;
+    letter-spacing:.6px;
     color:rgba(170,210,255,.62);
-    max-width:320px;
+    max-width:340px;
   }
   #ovDesc em { font-style:normal; color:#00f5ff; font-weight:700; }
+  #ovDesc b { color:#ffd23f; font-weight:700; }
 
-  #ovMax {
-    font-size:12px; letter-spacing:2px;
-    color:rgba(255,210,63,.85);
-    margin-top:2px;
-  }
-  #ovMax b { font-size:18px; }
-
-  #result {
+  #ovStats {
     display:none;
-    flex-direction:column;
-    gap:6px;
-    width:100%; max-width:280px;
-    margin:4px 0 2px;
+    flex-direction:column; gap:5px;
+    width:100%; max-width:300px;
+    margin:2px 0;
   }
-  #result.show { display:flex; }
+  #ovStats.show { display:flex; }
   .res-row {
     display:flex; justify-content:space-between; align-items:baseline;
-    font-size:12px; letter-spacing:1.5px;
+    font-size:11px; letter-spacing:1.5px;
     color:rgba(160,205,255,.55);
     border-bottom:1px dashed rgba(0,245,255,.12);
     padding-bottom:4px;
   }
   .res-row b {
-    font-size:18px; color:#7cf9ff;
+    font-size:17px; color:#7cf9ff;
     font-variant-numeric:tabular-nums;
   }
   .res-row b.gold { color:#ffd23f; text-shadow:0 0 12px rgba(255,200,60,.5); }
-  .res-reason {
-    margin-top:4px;
-    font-size:11px; letter-spacing:2px;
-    color:#ff5c7c;
+
+  #saveBox {
+    display:none;
+    gap:6px;
+    width:100%; max-width:300px;
   }
+  #saveBox.show { display:flex; }
+  #nameInput {
+    flex:1 1 auto; min-width:0;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid rgba(0,245,255,.3);
+    background:rgba(0,245,255,.06);
+    color:#e8f6ff;
+    font-family:inherit; font-size:13px;
+    letter-spacing:2px; text-align:center;
+    text-transform:uppercase;
+    outline:none;
+  }
+  #nameInput:focus { border-color:#00f5ff; box-shadow:0 0 16px rgba(0,245,255,.35); }
+  #nameInput::placeholder { color:rgba(140,200,255,.3); letter-spacing:2px; }
+  #saveBtn {
+    flex:0 0 auto;
+    padding:10px 18px;
+    border-radius:10px; border:none;
+    background:linear-gradient(135deg,#00f5ff,#4dffd2);
+    color:#04121a;
+    font-family:inherit; font-weight:800; font-size:12px;
+    letter-spacing:2px;
+    touch-action:manipulation;
+  }
+  #saveBtn:active { transform:scale(.95); }
+
+  #boards {
+    display:none;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    width:100%; max-width:360px;
+    margin:4px 0 2px;
+  }
+  #boards.show { display:grid; }
+  .board h4 {
+    font-size:8px; letter-spacing:2px; font-weight:800;
+    color:rgba(140,200,255,.45);
+    margin-bottom:5px;
+  }
+  .brows { display:flex; flex-direction:column; gap:2px; }
+  .brow {
+    display:flex; align-items:center; gap:4px;
+    font-size:10px; letter-spacing:.5px;
+    padding:2px 4px;
+    border-radius:4px;
+  }
+  .brow .rk { flex:0 0 12px; text-align:right; color:rgba(140,200,255,.35); font-variant-numeric:tabular-nums; }
+  .brow .nm {
+    flex:1 1 auto; min-width:0;
+    text-align:left;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:#bfe6ff;
+  }
+  .brow .vl { flex:0 0 auto; font-weight:700; color:#7cf9ff; font-variant-numeric:tabular-nums; }
+  .brow.hl { background:rgba(255,210,63,.16); }
+  .brow.hl .vl { color:#ffd23f; }
+  .brow.hl .nm { color:#ffe9a8; }
+  .bempty { font-size:10px; color:rgba(140,200,255,.28); letter-spacing:1px; padding:3px 0; }
 
   #ovBtn {
     margin-top:8px;
@@ -306,13 +439,19 @@
 <div id="app">
 
   <header id="hud">
+    <div class="stat"><span>SCORE</span><b id="score">0</b></div>
     <div class="stat"><span>BPM</span><b id="bpm">120</b></div>
-    <div class="stat"><span>最高記錄</span><b id="maxBpm">--</b></div>
-    <div class="stat"><span>進度</span><b id="progress">0/8</b></div>
+    <div class="stat"><span>X-PER</span><b id="xper">0</b></div>
+    <div class="stat"><span>MISS</span><b id="missPips"><i></i><i></i><i></i></b></div>
   </header>
 
   <main id="stage">
     <div id="sequence"></div>
+    <div id="judge"></div>
+    <div id="nextWrap">
+      <span class="next-label">NEXT</span>
+      <div id="nextSeq"></div>
+    </div>
     <div id="countdown"></div>
   </main>
 
@@ -321,17 +460,32 @@
   <footer id="footer">
     <button class="ctrl-btn on" id="muteBtn">♪</button>
     <div class="foot-spacer"></div>
-    <span class="foot-text">按錯 / 漏按 = 結束</span>
+    <span class="foot-text" id="styleText">—</span>
     <div class="foot-spacer"></div>
     <button class="ctrl-btn danger" id="stopBtn">■</button>
   </footer>
 
   <div id="overlay">
-    <div id="ovTitle">BEAT UP</div>
-    <div id="ovDesc"></div>
-    <div id="ovMax"></div>
-    <div id="result"></div>
-    <button id="ovBtn">START</button>
+    <div id="ovInner">
+      <div id="ovTitle">BEAT UP</div>
+      <div id="ovDesc"></div>
+      <div id="ovStats"></div>
+      <div id="saveBox">
+        <input id="nameInput" type="text" maxlength="10" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
+        <button id="saveBtn">SAVE</button>
+      </div>
+      <div id="boards">
+        <div class="board">
+          <h4>SCORE RANK</h4>
+          <div class="brows" id="scoreBoard"></div>
+        </div>
+        <div class="board">
+          <h4>BPM RANK</h4>
+          <div class="brows" id="bpmBoard"></div>
+        </div>
+      </div>
+      <button id="ovBtn">START</button>
+    </div>
   </div>
 
 </div>
@@ -341,28 +495,92 @@
   'use strict';
 
   /* =========================================================
-     常數
+     CONSTANTS
      ========================================================= */
   var DIRS = ['ul', 'ur', 'left', 'right', 'dl', 'dr'];
 
-  var PRE_BEATS   = 4;        // 前奏拍數（倒數）
-  var ROUND_NOTES = 8;        // 每輪 8 個方向
-  var REST_BEATS  = 2;        // 每輪結束後休息拍數
-  var ROUND_BEATS = ROUND_NOTES + REST_BEATS; // 10 拍
+  var PRE_BEATS   = 4;              // countdown beats
+  var ROUND_NOTES = 8;              // notes per round (no gap between rounds)
+  var START_BPM   = 120;
+  var BPM_STEP    = 5;
+  var MAX_MISS    = 3;
+  var MULT_STEP   = 1.05;           // +5% score per round
+  var STYLE_EVERY = 4;              // music style changes every 4 rounds
 
-  var START_BPM = 120;
-  var BPM_STEP  = 2;
-  var LS_KEY    = 'beatup_max_bpm_v1';
+  var LS_SCORE = 'beatup_lb_score_v2';
+  var LS_BPM   = 'beatup_lb_bpm_v2';
+  var LS_NAME  = 'beatup_name_v2';
+  var LB_SIZE  = 8;
+
+  /* Judgement table (window expressed in beats) */
+  var GRADES = [
+    { key:'perfect', label:'PERFECT', base:500, win:0.12 },
+    { key:'great',   label:'GREAT',   base:250, win:0.25 },
+    { key:'cool',    label:'COOL',    base:125, win:0.40 },
+    { key:'bad',     label:'BAD',     base:25,  win:0.65 }
+  ];
+  var BAD_WIN = GRADES[GRADES.length - 1].win;
 
   /* =========================================================
-     音樂素材
+     MUSIC STYLES
      ========================================================= */
-  // Am - F - C - G
-  var CHORDS = [
-    { bass: 110.00, pad: [220.00, 261.63, 329.63], arp: [440.00, 523.25, 659.25, 523.25] },
-    { bass:  87.31, pad: [174.61, 220.00, 261.63], arp: [349.23, 440.00, 523.25, 440.00] },
-    { bass: 130.81, pad: [261.63, 329.63, 392.00], arp: [523.25, 659.25, 783.99, 659.25] },
-    { bass:  98.00, pad: [196.00, 246.94, 293.66], arp: [392.00, 493.88, 587.33, 493.88] }
+  var STYLES = [
+    {
+      name: 'NEON',
+      bassWave:'sawtooth', bassCut:720,  bassVol:0.22,
+      pluckWave:'triangle', pluckVol:0.055, pluckDecay:0.26,
+      padWave:'sawtooth', padCut:950,  padVol:0.045,
+      hatVol:0.050, hatSplit:2, kickVol:1.00, snareVol:0.82,
+      fourOnFloor:false, arpDouble:false,
+      chords: [
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25,523.25] },
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,440.00] },
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,659.25] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33,493.88] }
+      ]
+    },
+    {
+      name: 'RETRO',
+      bassWave:'square', bassCut:520, bassVol:0.15,
+      pluckWave:'square', pluckVol:0.038, pluckDecay:0.13,
+      padWave:'square', padCut:640, padVol:0.026,
+      hatVol:0.035, hatSplit:2, kickVol:0.92, snareVol:0.72,
+      fourOnFloor:false, arpDouble:true,
+      chords: [
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
+        { bass:110.00, pad:[220.00,261.63,329.63], arp:[440.00,523.25,659.25, 880.00] },
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25, 698.46] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33, 783.99] }
+      ]
+    },
+    {
+      name: 'TRANCE',
+      bassWave:'sawtooth', bassCut:820, bassVol:0.20,
+      pluckWave:'sawtooth', pluckVol:0.034, pluckDecay:0.18,
+      padWave:'sawtooth', padCut:1200, padVol:0.050,
+      hatVol:0.042, hatSplit:4, kickVol:1.00, snareVol:0.75,
+      fourOnFloor:true, arpDouble:true,
+      chords: [
+        { bass: 82.41, pad:[164.81,196.00,246.94], arp:[329.63,392.00,493.88, 659.25] },
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,1046.50] },
+        { bass: 98.00, pad:[196.00,246.94,293.66], arp:[392.00,493.88,587.33, 783.99] },
+        { bass:146.83, pad:[293.66,369.99,440.00], arp:[587.33,739.99,880.00,1174.66] }
+      ]
+    },
+    {
+      name: 'TRAP',
+      bassWave:'sine', bassCut:300, bassVol:0.36,
+      pluckWave:'triangle', pluckVol:0.045, pluckDecay:0.32,
+      padWave:'triangle', padCut:800, padVol:0.035,
+      hatVol:0.048, hatSplit:4, kickVol:0.95, snareVol:0.70,
+      fourOnFloor:false, arpDouble:false,
+      chords: [
+        { bass:146.83, pad:[293.66,349.23,440.00], arp:[587.33,698.46,880.00,698.46] },
+        { bass:116.54, pad:[233.08,293.66,349.23], arp:[466.16,587.33,698.46,587.33] },
+        { bass: 87.31, pad:[174.61,220.00,261.63], arp:[349.23,440.00,523.25,440.00] },
+        { bass:130.81, pad:[261.63,329.63,392.00], arp:[523.25,659.25,783.99,659.25] }
+      ]
+    }
   ];
 
   var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
@@ -371,23 +589,33 @@
      DOM
      ========================================================= */
   var $ = function (id) { return document.getElementById(id); };
+  var scoreEl    = $('score');
   var bpmEl      = $('bpm');
-  var maxBpmEl   = $('maxBpm');
-  var progressEl = $('progress');
+  var xperEl     = $('xper');
+  var missPips   = $('missPips');
+  var pipEls     = missPips.querySelectorAll('i');
   var seqEl      = $('sequence');
+  var judgeEl    = $('judge');
+  var nextSeqEl  = $('nextSeq');
   var countEl    = $('countdown');
   var padEl      = $('pad');
+  var styleText  = $('styleText');
   var overlay    = $('overlay');
   var ovTitle    = $('ovTitle');
   var ovDesc     = $('ovDesc');
-  var ovMax      = $('ovMax');
-  var resultBox  = $('result');
+  var ovStats    = $('ovStats');
+  var saveBox    = $('saveBox');
+  var nameInput  = $('nameInput');
+  var saveBtn    = $('saveBtn');
+  var boardsEl   = $('boards');
+  var scoreBoardEl = $('scoreBoard');
+  var bpmBoardEl   = $('bpmBoard');
   var ovBtn      = $('ovBtn');
   var muteBtn    = $('muteBtn');
   var stopBtn    = $('stopBtn');
 
   /* =========================================================
-     箭頭 SVG
+     ARROW SVG
      ========================================================= */
   var P_LEFT  = 'M2 12 L11 3 L11 9 L22 9 L22 15 L11 15 L11 21 Z';
   var P_RIGHT = 'M22 12 L13 21 L13 15 L2 15 L2 9 L13 9 L13 3 Z';
@@ -404,7 +632,7 @@
   }
 
   /* =========================================================
-     建立六方向按鍵
+     BUILD PAD
      ========================================================= */
   DIRS.forEach(function (dir) {
     var btn = document.createElement('button');
@@ -415,7 +643,7 @@
   });
 
   /* =========================================================
-     音訊引擎
+     AUDIO ENGINE
      ========================================================= */
   var ac = null;
   var master = null;
@@ -446,7 +674,23 @@
     if (ac && ac.state === 'suspended') ac.resume();
   }
 
-  /* ---------- 鼓組 ---------- */
+  function resetMusicBus() {
+    if (!ac) return;
+    if (musicBus) { try { musicBus.disconnect(); } catch (e) {} }
+    musicBus = ac.createGain();
+    musicBus.gain.value = 1;
+    musicBus.connect(master);
+  }
+
+  function fadeMusic() {
+    if (!ac || !musicBus) return;
+    var t = ac.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setValueAtTime(musicBus.gain.value, t);
+    musicBus.gain.linearRampToValueAtTime(0.0001, t + 0.35);
+  }
+
+  /* ---------- drums ---------- */
   function kick(t, vol) {
     vol = vol == null ? 1 : vol;
     var o = ac.createOscillator();
@@ -488,84 +732,106 @@
     src.start(t); src.stop(t + 0.06);
   }
 
-  /* ---------- 貝斯 ---------- */
-  function bass(t, freq, dur) {
+  /* ---------- tonal ---------- */
+  function bass(t, freq, dur, st) {
     var o = ac.createOscillator();
-    o.type = 'sawtooth';
+    o.type = st.bassWave;
     o.frequency.value = freq;
     var f = ac.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.setValueAtTime(720, t);
-    f.frequency.exponentialRampToValueAtTime(160, t + dur);
+    f.frequency.setValueAtTime(st.bassCut, t);
+    f.frequency.exponentialRampToValueAtTime(140, t + dur);
     var g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(st.bassVol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(f); f.connect(g); g.connect(musicBus);
     o.start(t); o.stop(t + dur + 0.03);
   }
 
-  /* ---------- 琶音 ---------- */
-  function pluck(t, freq, vol) {
+  function pluck(t, freq, vol, st) {
     var o = ac.createOscillator();
-    o.type = 'triangle';
+    o.type = st.pluckWave;
     o.frequency.value = freq;
     var g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + st.pluckDecay);
     o.connect(g); g.connect(musicBus);
-    o.start(t); o.stop(t + 0.28);
+    o.start(t); o.stop(t + st.pluckDecay + 0.02);
   }
 
-  /* ---------- 和弦墊底 ---------- */
-  function pad(t, freqs, dur) {
+  function pad(t, freqs, dur, st) {
     freqs.forEach(function (freq, i) {
       var o = ac.createOscillator();
-      o.type = 'sawtooth';
+      o.type = st.padWave;
       o.frequency.value = freq;
       o.detune.value = (i - 1) * 6;
       var f = ac.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.value = 950;
+      f.frequency.value = st.padCut;
       var g = ac.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.045, t + 0.09);
-      g.gain.setValueAtTime(0.045, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(st.padVol, t + 0.09);
+      g.gain.setValueAtTime(st.padVol, t + dur * 0.7);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(f); f.connect(g); g.connect(musicBus);
       o.start(t); o.stop(t + dur + 0.05);
     });
   }
 
-  /* ---------- 按鍵成功音效（連到 master，不受音樂淡出影響） ---------- */
-  function hitSound(step) {
+  /* ---------- judgement SFX (goes through master) ---------- */
+  function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
     var freq = HIT_SCALE[step % HIT_SCALE.length];
+    var vol, dur, wave;
+
+    if (grade === 'perfect')      { vol = 0.22; dur = 0.24; wave = 'sine'; }
+    else if (grade === 'great')   { vol = 0.16; dur = 0.20; wave = 'sine'; }
+    else if (grade === 'cool')    { vol = 0.12; dur = 0.16; wave = 'triangle'; }
+    else                          { vol = 0.09; dur = 0.12; wave = 'triangle'; freq *= 0.75; }
 
     var o = ac.createOscillator();
     var g = ac.createGain();
-    o.type = 'sine';
+    o.type = wave;
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.2, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(master);
-    o.start(t); o.stop(t + 0.24);
+    o.start(t); o.stop(t + dur + 0.02);
 
-    var o2 = ac.createOscillator();
-    var g2 = ac.createGain();
-    o2.type = 'triangle';
-    o2.frequency.value = freq * 2;
-    g2.gain.setValueAtTime(0.0001, t);
-    g2.gain.exponentialRampToValueAtTime(0.07, t + 0.005);
-    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-    o2.connect(g2); g2.connect(master);
-    o2.start(t); o2.stop(t + 0.16);
+    if (grade === 'perfect' || grade === 'great') {
+      var o2 = ac.createOscillator();
+      var g2 = ac.createGain();
+      o2.type = 'triangle';
+      o2.frequency.value = freq * 2;
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(grade === 'perfect' ? 0.085 : 0.05, t + 0.005);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      o2.connect(g2); g2.connect(master);
+      o2.start(t); o2.stop(t + 0.17);
+    }
   }
 
-  /* ---------- 失敗音效 ---------- */
+  function missSound() {
+    if (!ac) return;
+    var t = ac.currentTime;
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    var f = ac.createBiquadFilter();
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(70, t + 0.18);
+    f.type = 'lowpass';
+    f.frequency.value = 1200;
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.22);
+  }
+
   function failSound() {
     if (!ac) return;
     var t = ac.currentTime;
@@ -584,69 +850,74 @@
     o.start(t); o.stop(t + 0.72);
   }
 
-  function fadeMusic() {
-    if (!ac || !musicBus) return;
-    var t = ac.currentTime;
-    musicBus.gain.cancelScheduledValues(t);
-    musicBus.gain.setValueAtTime(musicBus.gain.value, t);
-    musicBus.gain.linearRampToValueAtTime(0.0001, t + 0.35);
-  }
-
   /* =========================================================
-     狀態
+     STATE
      ========================================================= */
   var S = {
     running: false,
     gameOver: false,
+    saved: false,
     muted: false,
 
     bpm: START_BPM,
-    maxBpm: 0,
+    score: 0,
+    xper: 0,
+    peakXPer: 0,
+    missCount: 0,
 
     audioStart: 0,
     round: null,
+    next: null,
     ptr: 0,
 
     rafId: null
   };
 
   /* =========================================================
-     最高記錄
+     STORAGE
      ========================================================= */
-  function loadMax() {
+  function loadBoard(key) {
     try {
-      var v = parseInt(localStorage.getItem(LS_KEY) || '0', 10);
-      return isNaN(v) ? 0 : v;
-    } catch (e) { return 0; }
-  }
-  function saveMax() {
-    try { localStorage.setItem(LS_KEY, String(S.maxBpm)); } catch (e) {}
+      var raw = localStorage.getItem(key);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function (e) {
+        return e && typeof e.name === 'string' && isFinite(e.score) && isFinite(e.bpm);
+      });
+    } catch (e) { return []; }
   }
 
-  S.maxBpm = loadMax();
-  maxBpmEl.textContent = S.maxBpm > 0 ? S.maxBpm : '--';
+  function saveBoard(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function loadName() {
+    try { return localStorage.getItem(LS_NAME) || ''; } catch (e) { return ''; }
+  }
+  function saveName(n) {
+    try { localStorage.setItem(LS_NAME, n); } catch (e) {}
+  }
 
   /* =========================================================
-     時間
+     TIME / CHART
      ========================================================= */
   function nowRel() {
     return ac ? (ac.currentTime - S.audioStart) : 0;
   }
 
-  function getWinMs() {
-    var bpm = S.round ? S.round.bpm : S.bpm;
-    var beatMs = 60000 / bpm;
-    return Math.min(200, beatMs * 0.42);
+  function styleFor(index) {
+    return STYLES[Math.floor(index / STYLE_EVERY) % STYLES.length];
   }
 
-  /* =========================================================
-     譜面
-     ========================================================= */
+  function multFor(index) {
+    return Math.pow(MULT_STEP, index);
+  }
+
   var lastDir = null;
 
   function randomDir() {
-    var d;
-    var guard = 0;
+    var d, guard = 0;
     do {
       d = DIRS[Math.floor(Math.random() * DIRS.length)];
       guard++;
@@ -662,19 +933,27 @@
       notes.push({
         dir: randomDir(),
         time: startRel + i * beatLen,
-        judged: false
+        judged: false,
+        grade: null
       });
     }
-    return { index: index, bpm: bpm, startRel: startRel, beatLen: beatLen, notes: notes };
+    return {
+      index: index,
+      bpm: bpm,
+      startRel: startRel,
+      beatLen: beatLen,
+      notes: notes
+    };
   }
 
   /* =========================================================
-     音樂排程
+     MUSIC SCHEDULING
      ========================================================= */
   function schedulePreRoll() {
     if (!ac) return;
     var beatLen = 60 / START_BPM;
     var abs = S.audioStart;
+    var st = STYLES[0];
 
     for (var i = 0; i < PRE_BEATS; i++) {
       var t = abs + i * beatLen;
@@ -686,108 +965,126 @@
 
     var rise = [440.00, 523.25, 659.25, 880.00];
     for (var j = 0; j < 4; j++) {
-      pluck(abs + j * beatLen, rise[j], 0.075);
+      pluck(abs + j * beatLen, rise[j], 0.075, st);
     }
 
-    pad(abs, CHORDS[0].pad, beatLen * PRE_BEATS);
+    pad(abs, st.chords[0].pad, beatLen * PRE_BEATS, st);
   }
 
-  function scheduleRound(startRel, bpm, roundIndex) {
-    if (!ac) return;
-    var beatLen = 60 / bpm;
-    var abs = S.audioStart + startRel;
-    var c0 = roundIndex % 4;
-    var c1 = (c0 + 1) % 4;
-    var c2 = (c0 + 2) % 4;
+  function scheduleRound(r) {
+    if (!ac || !r) return;
 
-    for (var i = 0; i < ROUND_BEATS; i++) {
+    var st = styleFor(r.index);
+    var beatLen = r.beatLen;
+    var abs = S.audioStart + r.startRel;
+    var ci = r.index % 4;
+    var c0 = st.chords[ci % st.chords.length];
+    var c1 = st.chords[(ci + 1) % st.chords.length];
+
+    for (var i = 0; i < ROUND_NOTES; i++) {
       var t = abs + i * beatLen;
-      var ci = i < 4 ? c0 : (i < 8 ? c1 : c2);
-      var c = CHORDS[ci];
+      var c = i < 4 ? c0 : c1;
       var bar = i % 4;
 
-      // 鼓
-      if (bar === 0) kick(t, 1);
-      if (bar === 2) { kick(t, 0.8); kick(t + beatLen * 0.5, 0.55); }
-      if (bar === 1 || bar === 3) snare(t, 0.82);
-      hat(t, 0.045);
-      hat(t + beatLen * 0.5, 0.07);
+      /* drums */
+      if (st.fourOnFloor) {
+        kick(t, st.kickVol * 0.9);
+      } else {
+        if (bar === 0) kick(t, st.kickVol);
+        if (bar === 2) {
+          kick(t, st.kickVol * 0.8);
+          kick(t + beatLen * 0.5, st.kickVol * 0.5);
+        }
+      }
+      if (bar === 1 || bar === 3) snare(t, st.snareVol);
 
-      // 貝斯（僅音符段）
-      if (i < ROUND_NOTES) bass(t, c.bass, beatLen * 0.85);
+      for (var h = 0; h < st.hatSplit; h++) {
+        hat(t + h * beatLen / st.hatSplit, st.hatVol * (h === 0 ? 1 : 0.7));
+      }
 
-      // 琶音（僅音符段）
-      if (i < ROUND_NOTES) pluck(t, c.arp[i % 4], 0.052);
+      /* bass + arp */
+      bass(t, c.bass, beatLen * 0.85, st);
+      pluck(t, c.arp[i % c.arp.length], st.pluckVol, st);
+      if (st.arpDouble) {
+        pluck(t + beatLen * 0.5, c.arp[(i + 2) % c.arp.length], st.pluckVol * 0.6, st);
+      }
     }
 
-    // 和弦墊底
-    pad(abs, CHORDS[c0].pad, beatLen * 4);
-    pad(abs + beatLen * 4, CHORDS[c1].pad, beatLen * 4);
-    pad(abs + beatLen * 8, CHORDS[c2].pad, beatLen * 2.2);
+    pad(abs, c0.pad, beatLen * 4, st);
+    pad(abs + beatLen * 4, c1.pad, beatLen * 4, st);
   }
 
   /* =========================================================
-     遊戲流程
+     GAME FLOW
      ========================================================= */
   function startGame() {
     initAudio();
     if (!ac) return;
     resumeAudio();
+    resetMusicBus();
 
-    S.bpm = START_BPM;
+    S.score = 0;
+    S.xper = 0;
+    S.peakXPer = 0;
+    S.missCount = 0;
     S.gameOver = false;
+    S.saved = false;
     S.running = true;
     S.ptr = 0;
-    S.audioStart = ac.currentTime + 0.25;
+    S.bpm = START_BPM;
+    S.audioStart = ac.currentTime + 0.3;
     lastDir = null;
 
-    // 恢復音樂音量
-    musicBus.gain.cancelScheduledValues(ac.currentTime);
-    musicBus.gain.setValueAtTime(1, ac.currentTime);
-
-    // 前奏
-    schedulePreRoll();
-
-    // 第 1 輪
     var preLen = PRE_BEATS * (60 / START_BPM);
-    scheduleRound(preLen, START_BPM, 0);
-    S.round = makeRound(0, START_BPM, preLen);
+    var r0 = makeRound(0, START_BPM, preLen);
+    var r1 = makeRound(1, START_BPM + BPM_STEP, preLen + ROUND_NOTES * (60 / START_BPM));
+    S.round = r0;
+    S.next = r1;
+
+    schedulePreRoll();
+    scheduleRound(r0);
+    scheduleRound(r1);
 
     buildSequence();
+    buildNextSeq();
     updateHUD();
-    countEl.classList.remove('show');
 
+    countEl.classList.remove('show');
+    judgeEl.className = '';
     overlay.classList.add('hidden');
 
     cancelAnimationFrame(S.rafId);
     S.rafId = requestAnimationFrame(loop);
   }
 
-  function roundClear() {
-    // 過關 → BPM +2
-    S.bpm += BPM_STEP;
-    if (S.bpm > S.maxBpm) {
-      S.maxBpm = S.bpm;
-      saveMax();
-    }
+  function nextRound() {
+    if (!S.next) return;
 
-    var nextStartRel = S.round.startRel + ROUND_BEATS * S.round.beatLen;
-    var nextIndex = S.round.index + 1;
-
-    scheduleRound(nextStartRel, S.bpm, nextIndex);
-    S.round = makeRound(nextIndex, S.bpm, nextStartRel);
+    S.round = S.next;
     S.ptr = 0;
+    S.bpm = S.round.bpm;
+
+    var nIdx = S.round.index + 1;
+    var nBpm = S.bpm + BPM_STEP;
+    var nStart = S.round.startRel + ROUND_NOTES * S.round.beatLen;
+    S.next = makeRound(nIdx, nBpm, nStart);
+
+    scheduleRound(S.next);
 
     buildSequence();
+    buildNextSeq();
     updateHUD();
 
-    // BPM 閃爍
     bpmEl.classList.remove('flash');
     void bpmEl.offsetWidth;
     bpmEl.classList.add('flash');
   }
 
-  function failGame(reason) {
+  function checkRoundEnd() {
+    if (S.ptr >= ROUND_NOTES) nextRound();
+  }
+
+  function gameOver(reason) {
     if (S.gameOver) return;
     S.gameOver = true;
     S.running = false;
@@ -795,62 +1092,116 @@
     cancelAnimationFrame(S.rafId);
     S.rafId = null;
 
-    // 標記失敗的箭頭
     var el = seqEl.children[S.ptr];
     if (el) el.className = 'seq-arrow miss';
 
     failSound();
     fadeMusic();
 
-    setTimeout(function () {
-      showGameOver(reason);
-    }, 520);
+    setTimeout(function () { showGameOverPanel(reason); }, 620);
   }
 
   function stopGame() {
-    if (!S.running && !S.gameOver) return;
-    S.running = false;
-    S.gameOver = true;
-    cancelAnimationFrame(S.rafId);
-    S.rafId = null;
-    fadeMusic();
-    setTimeout(showStartPanel, 260);
+    if (!S.running) return;
+    gameOver('STOPPED');
   }
 
   /* =========================================================
-     輸入
+     JUDGEMENT
+     ========================================================= */
+  function gradeFor(absBeats) {
+    for (var i = 0; i < GRADES.length; i++) {
+      if (absBeats <= GRADES[i].win) return GRADES[i];
+    }
+    return null;
+  }
+
+  function showJudge(label, key) {
+    judgeEl.className = '';
+    void judgeEl.offsetWidth;
+    judgeEl.textContent = label;
+    judgeEl.className = 'show ' + key;
+  }
+
+  function resolveHit(g) {
+    var note = S.round.notes[S.ptr];
+    note.judged = true;
+    note.grade = g.key;
+
+    var add = Math.round(g.base * multFor(S.round.index));
+    S.score += add;
+
+    if (g.key === 'perfect') {
+      S.xper++;
+      if (S.xper > S.peakXPer) S.peakXPer = S.xper;
+      xperEl.classList.remove('big');
+      void xperEl.offsetWidth;
+      if (S.xper >= 2) xperEl.classList.add('big');
+    } else {
+      S.xper = 0;
+    }
+
+    hitSound(S.ptr, g.key);
+    showJudge(g.label, g.key);
+
+    S.ptr++;
+    updateHUD();
+
+    scoreEl.classList.remove('pulse');
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add('pulse');
+
+    checkRoundEnd();
+  }
+
+  function resolveMiss() {
+    var note = S.round.notes[S.ptr];
+    note.judged = true;
+    note.grade = 'miss';
+
+    S.xper = 0;
+    S.missCount++;
+
+    missSound();
+    showJudge('MISS', 'miss');
+
+    S.ptr++;
+    updateHUD();
+
+    if (S.missCount >= MAX_MISS) {
+      gameOver('MISS x' + MAX_MISS);
+      return;
+    }
+    checkRoundEnd();
+  }
+
+  /* =========================================================
+     INPUT
      ========================================================= */
   function press(dir) {
     if (!S.running || S.gameOver || !S.round) return;
     resumeAudio();
 
     var note = S.round.notes[S.ptr];
-    if (!note) return;
+    if (!note || note.judged) return;
 
-    var dtMs = (nowRel() - note.time) * 1000;
-    var winMs = getWinMs();
+    var dtBeats = (nowRel() - note.time) / S.round.beatLen;
 
-    // 太早 → 忽略（不懲罰）
-    if (dtMs < -winMs) return;
+    /* way too early → ignore (no penalty) */
+    if (dtBeats < -BAD_WIN) return;
 
-    // 太晚 → 漏按
-    if (dtMs > winMs) { failGame('漏按了'); return; }
+    /* wrong direction → MISS */
+    if (dir !== note.dir) { resolveMiss(); return; }
 
-    // 方向錯誤 → 立即結束
-    if (dir !== note.dir) { failGame('按錯方向'); return; }
+    /* too late (should already be caught by timeout) */
+    if (dtBeats > BAD_WIN) { resolveMiss(); return; }
 
-    // 成功
-    note.judged = true;
-    S.ptr++;
-    hitSound(S.ptr - 1);
-    updateHUD();
+    var g = gradeFor(Math.abs(dtBeats));
+    if (!g) { resolveMiss(); return; }
 
-    if (S.ptr >= ROUND_NOTES) {
-      roundClear();
-    }
+    resolveHit(g);
   }
 
-  // 觸控
   padEl.addEventListener('pointerdown', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-dir]') : null;
     if (!btn) return;
@@ -865,7 +1216,6 @@
     btn._t = setTimeout(function () { btn.classList.remove('active'); }, 80);
   }
 
-  // 鍵盤（桌面除錯用）
   var KEYMAP = {
     KeyQ: 'ul', KeyE: 'ur', KeyA: 'left', KeyD: 'right', KeyZ: 'dl', KeyC: 'dr',
     Numpad7: 'ul', Numpad9: 'ur', Numpad4: 'left',
@@ -883,34 +1233,38 @@
       return;
     }
     if (e.code === 'Space' || e.code === 'Enter') {
+      if (document.activeElement === nameInput) return;
       e.preventDefault();
       if (!S.running) startGame();
     }
   }, { passive: false });
 
   /* =========================================================
-     主循環
+     MAIN LOOP
      ========================================================= */
   function loop() {
     if (!S.running) return;
     var t = nowRel();
     checkTimeout(t);
+    if (!S.running) return;
     render(t);
     S.rafId = requestAnimationFrame(loop);
   }
 
   function checkTimeout(t) {
-    if (!S.round) return;
-    var note = S.round.notes[S.ptr];
-    if (!note) return;
-    var winSec = getWinMs() / 1000;
-    if (t > note.time + winSec) {
-      failGame('漏按了');
+    var guard = 0;
+    while (S.running && guard++ < 16) {
+      if (!S.round) break;
+      var note = S.round.notes[S.ptr];
+      if (!note || note.judged) break;
+      var dtBeats = (t - note.time) / S.round.beatLen;
+      if (dtBeats > BAD_WIN) resolveMiss();
+      else break;
     }
   }
 
   /* =========================================================
-     渲染
+     RENDER
      ========================================================= */
   function buildSequence() {
     seqEl.innerHTML = '';
@@ -923,16 +1277,27 @@
     }
   }
 
+  function buildNextSeq() {
+    nextSeqEl.innerHTML = '';
+    if (!S.next) return;
+    for (var i = 0; i < S.next.notes.length; i++) {
+      var el = document.createElement('div');
+      el.className = 'next-arrow';
+      el.innerHTML = arrowSVG(S.next.notes[i].dir);
+      nextSeqEl.appendChild(el);
+    }
+  }
+
   function render(t) {
-    /* ---- 倒數 ---- */
+    /* ---- countdown ---- */
     var preLen = PRE_BEATS * (60 / START_BPM);
     if (t < preLen) {
-      var beatLen = 60 / START_BPM;
-      var idx = Math.floor(t / beatLen);
       if (t < 0) {
         countEl.textContent = 'READY';
         countEl.classList.add('small');
       } else {
+        var beatLen = 60 / START_BPM;
+        var idx = Math.floor(t / beatLen);
         var labels = ['3', '2', '1', 'GO'];
         countEl.textContent = labels[Math.min(idx, 3)];
         countEl.classList.remove('small');
@@ -942,67 +1307,179 @@
       countEl.classList.remove('show');
     }
 
-    /* ---- 序列 ---- */
+    /* ---- sequence ---- */
     if (!S.round) return;
     var els = seqEl.children;
     for (var i = 0; i < S.round.notes.length; i++) {
       var el = els[i];
       if (!el) continue;
+      var n = S.round.notes[i];
       var cls = 'seq-arrow';
-      if (i < S.ptr) cls += ' hit';
-      else if (i === S.ptr && S.running) cls += ' current';
+      if (n.judged) {
+        cls += (n.grade === 'miss' ? ' miss' : ' hit');
+      } else if (i === S.ptr && S.running) {
+        cls += ' current';
+      }
       if (el.className !== cls) el.className = cls;
     }
   }
 
   function updateHUD() {
+    scoreEl.textContent = S.score;
     bpmEl.textContent = S.bpm;
-    maxBpmEl.textContent = S.maxBpm > 0 ? S.maxBpm : '--';
-    progressEl.textContent = Math.min(S.ptr, ROUND_NOTES) + '/' + ROUND_NOTES;
+    xperEl.textContent = S.xper;
+
+    for (var i = 0; i < pipEls.length; i++) {
+      pipEls[i].classList.toggle('off', i < S.missCount);
+    }
+
+    if (S.round) {
+      var st = styleFor(S.round.index);
+      styleText.textContent = st.name + ' · x' + multFor(S.round.index).toFixed(2);
+    } else {
+      styleText.textContent = '—';
+    }
   }
 
   /* =========================================================
-     覆蓋層
+     LEADERBOARDS
+     ========================================================= */
+  function fillBoard(el, list, field, hlTs) {
+    el.innerHTML = '';
+    if (!list.length) {
+      var empty = document.createElement('div');
+      empty.className = 'bempty';
+      empty.textContent = 'NO RECORDS';
+      el.appendChild(empty);
+      return;
+    }
+    list.forEach(function (e, i) {
+      var row = document.createElement('div');
+      row.className = 'brow' + (hlTs && e.ts === hlTs ? ' hl' : '');
+
+      var rk = document.createElement('span');
+      rk.className = 'rk';
+      rk.textContent = String(i + 1);
+
+      var nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = e.name;
+
+      var vl = document.createElement('span');
+      vl.className = 'vl';
+      vl.textContent = String(field === 'score' ? e.score : e.bpm);
+
+      row.appendChild(rk);
+      row.appendChild(nm);
+      row.appendChild(vl);
+      el.appendChild(row);
+    });
+  }
+
+  function renderBoards(hlTs) {
+    fillBoard(scoreBoardEl, loadBoard(LS_SCORE), 'score', hlTs);
+    fillBoard(bpmBoardEl, loadBoard(LS_BPM), 'bpm', hlTs);
+  }
+
+  function saveScore(name) {
+    var entry = {
+      name: name,
+      score: S.score,
+      bpm: S.bpm,
+      xper: S.peakXPer,
+      ts: Date.now()
+    };
+
+    var sb = loadBoard(LS_SCORE);
+    sb.push(entry);
+    sb.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
+    saveBoard(LS_SCORE, sb.slice(0, LB_SIZE));
+
+    var bb = loadBoard(LS_BPM);
+    bb.push(entry);
+    bb.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
+    saveBoard(LS_BPM, bb.slice(0, LB_SIZE));
+
+    return entry.ts;
+  }
+
+  /* =========================================================
+     OVERLAY PANELS
      ========================================================= */
   function showStartPanel() {
     ovTitle.textContent = 'BEAT UP';
     ovTitle.classList.remove('over');
 
     ovDesc.innerHTML =
-      '跟著音樂，每輪依序按下 <em>八個方向</em><br>' +
-      '只有左上、左、左下、右上、右、右下<br>' +
-      '每過一輪 BPM <em>+2</em>，按錯或漏按即結束';
+      'Press the <em>6 arrows</em> in order — one note per beat.<br>' +
+      '<b>PERFECT 500</b> · GREAT 250 · COOL 125 · BAD 25 · MISS 0<br>' +
+      'Chain PERFECTs to build <b>X-PER</b>.<br>' +
+      'Every round: <em>BPM +5</em> and score <em>×1.05</em>.<br>' +
+      'Music style changes every 4 rounds.<br>' +
+      '<b>' + MAX_MISS + ' MISSES = GAME OVER</b>';
 
-    ovMax.innerHTML = '最高記錄：<b>' + (S.maxBpm > 0 ? S.maxBpm + ' BPM' : '--') + '</b>';
-
-    resultBox.classList.remove('show');
-    resultBox.innerHTML = '';
+    ovStats.classList.remove('show');
+    ovStats.innerHTML = '';
+    saveBox.classList.remove('show');
+    boardsEl.classList.add('show');
+    renderBoards();
 
     ovBtn.textContent = 'START';
     overlay.classList.remove('hidden');
+    overlay.scrollTop = 0;
   }
 
-  function showGameOver(reason) {
+  function showGameOverPanel(reason) {
     ovTitle.textContent = 'GAME OVER';
     ovTitle.classList.add('over');
 
-    ovDesc.innerHTML = '這輪挑戰結束，再試一次突破記錄！';
-    ovMax.innerHTML = '最高記錄：<b>' + (S.maxBpm > 0 ? S.maxBpm + ' BPM' : '--') + '</b>';
+    ovDesc.innerHTML = reason;
 
-    resultBox.innerHTML =
-      '<div class="res-row"><span>結束 BPM</span><b>' + S.bpm + '</b></div>' +
-      '<div class="res-row"><span>最高記錄</span><b class="gold">' + (S.maxBpm || '--') + '</b></div>' +
-      '<div class="res-reason">' + reason + '</div>';
-    resultBox.classList.add('show');
+    ovStats.innerHTML =
+      '<div class="res-row"><span>SCORE</span><b class="gold">' + S.score + '</b></div>' +
+      '<div class="res-row"><span>TOP BPM</span><b>' + S.bpm + '</b></div>' +
+      '<div class="res-row"><span>MAX X-PER</span><b>' + S.peakXPer + '</b></div>';
+    ovStats.classList.add('show');
 
-    ovBtn.textContent = '再試一次';
+    saveBox.classList.add('show');
+    nameInput.value = loadName();
+    saveBtn.textContent = 'SAVE';
+
+    boardsEl.classList.remove('show');
+    renderBoards();
+
+    ovBtn.textContent = 'RETRY';
     overlay.classList.remove('hidden');
+    overlay.scrollTop = 0;
+  }
+
+  function doSave() {
+    if (S.saved) return;
+    var nm = (nameInput.value || '').trim().toUpperCase().slice(0, 10);
+    if (!nm) nm = 'PLAYER';
+
+    saveName(nm);
+    var ts = saveScore(nm);
+    S.saved = true;
+
+    saveBox.classList.remove('show');
+    boardsEl.classList.add('show');
+    renderBoards(ts);
   }
 
   /* =========================================================
-     事件
+     EVENTS
      ========================================================= */
   ovBtn.addEventListener('click', startGame);
+  saveBtn.addEventListener('click', doSave);
+
+  nameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doSave();
+      nameInput.blur();
+    }
+  });
 
   stopBtn.addEventListener('click', function () {
     if (S.running) stopGame();
@@ -1018,18 +1495,20 @@
 
   window.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) {
-      if (S.running || e.code === 'Space') e.preventDefault();
+      if (S.running || e.code === 'Space') {
+        if (document.activeElement === nameInput) return;
+        e.preventDefault();
+      }
     }
   }, { passive: false });
 
-  // 防止手機雙擊縮放
   document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
 
   /* =========================================================
-     初始化
+     INIT
      ========================================================= */
-  showStartPanel();
   updateHUD();
+  showStartPanel();
 
 })();
 </script>
