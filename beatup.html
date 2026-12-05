@@ -415,21 +415,15 @@
       if (el.tagName === 'INPUT') {
         el.placeholder = t(key);
       } else {
-        // 保留特定的 HTML 標籤（例如 start_desc）
         if (key === 'start_desc') el.innerHTML = t(key);
         else if (key === 'toast_levelup') el.textContent = t(key);
         else el.textContent = t(key);
       }
     });
 
-    // 更新天賦 UI
     if (!talentOverlay.classList.contains('hidden')) renderTalents();
-
-    // 更新排行榜標題
     document.querySelector('#boards .board:nth-child(1) h4').textContent = t('rank_score');
     document.querySelector('#boards .board:nth-child(2) h4').textContent = t('rank_bpm');
-
-    // 更新按鈕
     ovBtn.textContent = S.phase === 'over' ? t('btn_retry') : t('btn_start');
 
     langBtns.forEach(function(b) { b.classList.toggle('active', b.dataset.lang === currentLang); });
@@ -437,10 +431,7 @@
   }
 
   langBtns.forEach(function(btn) {
-    btn.onclick = function() {
-      currentLang = this.dataset.lang;
-      updateLanguage();
-    };
+    btn.onclick = function() { currentLang = this.dataset.lang; updateLanguage(); };
   });
 
   /* =========================================================
@@ -691,15 +682,29 @@
      ========================================================= */
   function startGame() {
     if (S.phase === 'playing' || S.phase === 'starting') return;
-    if (!(S.name || '').trim()) { nameInput.classList.add('err'); nameInput.focus(); return; }
+    
+    S.name = nameInput.value;
+    if (!S.name.trim()) { nameInput.classList.add('err'); nameInput.focus(); return; }
+    
     initAudio();
     if (!ac) { ovDesc.textContent = 'Web Audio not supported.'; overlay.classList.remove('hidden'); return; }
+    
     S.phase = 'starting';
     try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
+
     var go = function () {
-      try { beginPlay(); } catch (err) { S.phase = 'idle'; ovDesc.textContent = 'ERROR: ' + err.message; overlay.classList.remove('hidden'); console.error(err); }
+      try { beginPlay(); } 
+      catch (err) { 
+        S.phase = 'idle'; 
+        ovDesc.textContent = 'ERROR: ' + err.message; 
+        overlay.classList.remove('hidden'); 
+        console.error(err); 
+      }
     };
-    if (ac.state === 'suspended') { ac.resume().then(go).catch(function(e) { go(); }); } else { go(); }
+
+    if (ac.state === 'suspended') {
+      ac.resume().then(function() { setTimeout(go, 50); }).catch(function(e) { console.error('Resume failed', e); go(); });
+    } else { go(); }
   }
 
   function beginPlay() {
@@ -997,7 +1002,6 @@
     bpmBoardEl.innerHTML = `<div class="bempty">${t('loading')}</div>`;
     
     var resS = await loadBoardFromCloud('beatup_score_board'); 
-    // 前端也做一次去重與排序，確保顯示正確
     var sData = deduplicate(resS.data || [], 'score').sort(function(a,b) { return b.score - a.score || b.bpm - a.bpm; }).slice(0, LB_SIZE);
     fillBoard(scoreBoardEl, sData, 'score', hlTs);
     
@@ -1009,14 +1013,12 @@
   async function saveScore(name, finalScore) {
     var entry = { name: name, score: finalScore, bpm: S.bpm, xper: S.peakXPer, ts: Date.now() };
     
-    // Score 榜：先讀取 -> 去重 -> 合併 -> 排序 -> 截斷 -> 儲存
     var sb = await loadBoardFromCloud('beatup_score_board'); 
     var scoreArr = deduplicate(sb.data || [], 'score');
     scoreArr.push(entry); 
     scoreArr.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
     await saveBoardToCloud('beatup_score_board', scoreArr.slice(0, LB_SIZE));
     
-    // BPM 榜：分開計算去重
     var bb = await loadBoardFromCloud('beatup_bpm_board'); 
     var bpmArr = deduplicate(bb.data || [], 'bpm');
     bpmArr.push(entry); 
@@ -1040,7 +1042,11 @@
   
   nameInput.value = loadName();
   if(!nameInput.value) ovBtn.disabled = true;
-  nameInput.oninput = function() { ovBtn.disabled = !this.value.trim(); localStorage.setItem(LS_NAME, this.value); };
+  
+  nameInput.oninput = function() { 
+    ovBtn.disabled = !this.value.trim(); 
+    localStorage.setItem(LS_NAME, this.value); 
+  };
 
   ovBtn.onclick = startGame;
   stopBtn.onclick = function() { if(S.phase === 'playing') gameOver(t('stopped')); };
@@ -1055,6 +1061,10 @@
     if (document.activeElement === nameInput) return;
     var map = { KeyQ:'ul', KeyE:'ur', KeyA:'left', KeyD:'right', KeyZ:'dl', KeyC:'dr' };
     if (map[e.code] && S.phase === 'playing') { e.preventDefault(); press(map[e.code]); }
+    if ((e.code === 'Space' || e.code === 'Enter') && S.phase === 'over') {
+        e.preventDefault();
+        startGame();
+    }
   });
 
   padEl.addEventListener('pointerdown', function (e) {
