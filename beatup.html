@@ -255,7 +255,6 @@
     { key:'bad',     label:'BAD',     base:25,  win:0.65 }
   ];
   
-  // 加回音高：C4 到 C5，確保第一音最低、第八音最高
   var HIT_SCALE = [
     261.63, // 1. C4
     293.66, // 2. D4
@@ -504,7 +503,6 @@
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
-    // 嚴格限制 0~7，保證第八音不會掉回第一音
     var safeStep = Math.max(0, Math.min(Math.floor(step), 7));
     var freq = HIT_SCALE[safeStep];
     var vol = grade === 'perfect' ? 0.4 : grade === 'great' ? 0.3 : grade === 'cool' ? 0.2 : 0.1;
@@ -1084,8 +1082,9 @@
     var finalScore = Math.round(g.base * roundMult);
     S.score += finalScore;
 
-    if (g.key === 'perfect') { S.xper++; if (S.xper > S.peakXPer) S.peakXPer = S.xper; }
-    else S.xper = 0;
+    // 【修改這裡】所有的成功判定（Perfect, Great, Cool, Bad）都會累積 Combo
+    S.xper++;
+    if (S.xper > S.peakXPer) S.peakXPer = S.xper;
 
     hitSound(note.index, g.key); showJudge(g.label, g.key);
     S.ptr++; updateHUD();
@@ -1106,7 +1105,7 @@
     if (!note || note.judged) return;
     note.judged = true; note.grade = 'miss';
 
-    S.xper = 0;
+    S.xper = 0; // Miss 歸零
     S.missCount++;
     missSound(); showJudge('MISS', 'miss');
     S.ptr++; updateHUD();
