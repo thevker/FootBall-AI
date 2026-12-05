@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>賽前得失反推器</title>
+<title>賽前得失反推器 · 10場滾動版</title>
 <style>
 :root{
   --bg:#1a1a1a; --card:#222222; --card2:#2a2a2a; --line:#3a3a3a;
@@ -23,19 +23,9 @@ h1{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wr
 .version-tag{font-size:11px;background:rgba(167,139,250,.2);color:#a78bfa;padding:3px 8px;border-radius:6px;font-weight:700}
 .sub{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.6}
 
-.mode-switch{
-  display:flex;align-items:center;gap:10px;margin-bottom:16px;
-  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;
-  flex-wrap:wrap;
-}
-.mode-switch .label{font-size:12px;color:var(--muted);flex:none}
-.seg{display:flex;background:#151515;border-radius:8px;padding:3px;gap:3px;flex:1}
-.seg button{
-  flex:1;padding:8px 6px;border:0;border-radius:6px;cursor:pointer;
-  font-size:12px;font-weight:700;background:transparent;color:var(--muted);
-  -webkit-tap-highlight-color:transparent;transition:all .15s;white-space:nowrap;
-}
-.seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
+.formula-box{background:#151515;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:var(--muted);line-height:1.7}
+.formula-box b{color:var(--accent);font-size:13px;display:block;margin-bottom:4px;}
+.formula-box code{color:#a78bfa;background:#0e0e0e;padding:2px 6px;border-radius:4px;font-family:ui-monospace,monospace;font-weight:bold;}
 
 .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
 .card h2{font-size:14px;margin:0 0 10px;color:var(--accent2);display:flex;align-items:center;gap:8px}
@@ -78,30 +68,20 @@ label{display:block;font-size:12px;color:var(--muted);margin:8px 0 6px}
 .res-item .delta{font-size:10px;color:var(--muted);margin-top:4px}
 .res-item .delta b{color:var(--accent)}
 
-.hint{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.3);color:var(--warn);font-size:12px;line-height:1.7;padding:10px 12px;border-radius:10px;margin-top:10px}
-.hint b{color:#ffd47a}
-
 .err{color:var(--error);font-size:13px;margin-top:10px;text-align:center;min-height:1.2em;font-weight:600}
-
-.formula-box{background:#151515;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--muted);line-height:1.7}
-.formula-box b{color:var(--accent)}
-.formula-box code{color:var(--value,#a78bfa);background:#0e0e0e;padding:1px 6px;border-radius:4px;font-family:ui-monospace,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🔁 賽前得失反推器 <span class="version-tag">10 場均值</span></h1>
-  <p class="sub">輸入「賽後 10 場平均」+「本場比分」，反推「賽前 10 場平均」。適合找回被更新覆蓋的原始數據。</p>
+  <h1>🔁 賽前得失反推器 <span class="version-tag">10場滾動版</span></h1>
+  <p class="sub">輸入「賽後 10 場平均」與「本場比分」，精準反推被踢走前的「賽前 10 場平均」。</p>
 
-  <div class="mode-switch">
-    <span class="label">更新假設</span>
-    <div class="seg">
-      <button type="button" class="active" id="modeLinear" onclick="setMode('linear')">簡化線性</button>
-      <button type="button" id="modeWindow" onclick="setMode('window')">滾動窗口</button>
-    </div>
+  <div class="formula-box">
+    <b>💡 核心公式</b>
+    賽前 = (10 × 賽後 − 本場) ÷ 9
+    <br><br>
+    <span style="font-size:11px;opacity:0.8;">* 原理：新總和 = (賽前平均 × 9) + 本場數據。假設被剔除的舊場數據約等於賽前平均。</span>
   </div>
-
-  <div class="formula-box" id="formulaBox"></div>
 
   <div class="card">
     <h2>⚽ 本場比分</h2>
@@ -162,27 +142,11 @@ label{display:block;font-size:12px;color:var(--muted);margin:8px 0 6px}
         </div>
       </div>
     </div>
-    <div class="hint" id="hint"></div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-let mode = 'linear';
-
-const FORMULAS = {
-  linear: '<b>簡化線性</b>　賽前 = 賽後 − 本場 / 10　<code>前提：數據商直接疊加本場、忽略舊場剔除</code>',
-  window: '<b>滾動窗口</b>　賽前 = (10 × 賽後 − 本場) / 9　<code>前提：標準 10 場滾動，舊場 ≈ 賽前平均</code>'
-};
-
-function setMode(m){
-  mode = m;
-  $('modeLinear').classList.toggle('active', m === 'linear');
-  $('modeWindow').classList.toggle('active', m === 'window');
-  $('formulaBox').innerHTML = FORMULAS[m];
-  if ($('result').classList.contains('show')) calc();
-}
-$('formulaBox').innerHTML = FORMULAS.linear;
 
 /* 輸入淨化 */
 document.querySelectorAll('input').forEach(el => {
@@ -232,41 +196,27 @@ function calc(){
     return;
   }
 
-  let preHGF, preHGA, preAGF, preAGA;
-
-  if (mode === 'linear'){
-    preHGF = hGF - hG / 10;
-    preHGA = hGA - aG / 10;
-    preAGF = aGF - aG / 10;
-    preAGA = aGA - hG / 10;
-  } else {
-    preHGF = (10 * hGF - hG) / 9;
-    preHGA = (10 * hGA - aG) / 9;
-    preAGF = (10 * aGF - aG) / 9;
-    preAGA = (10 * aGA - hG) / 9;
-  }
+  // 公式：賽前 = (10 * 賽後 - 本場) / 9
+  const preHGF = (10 * hGF - hG) / 9;
+  const preHGA = (10 * hGA - aG) / 9;
+  const preAGF = (10 * aGF - aG) / 9;
+  const preAGA = (10 * aGA - hG) / 9;
 
   $('hGFpre').textContent = fmt(preHGF);
   $('hGApre').textContent = fmt(preHGA);
   $('aGFpre').textContent = fmt(preAGF);
   $('aGApre').textContent = fmt(preAGA);
 
-  $('hGFdelta').innerHTML = `賽後 ${fmt(hGF)} → 變化 <b>${(hG/10).toFixed(2)}</b>`;
-  $('hGAdelta').innerHTML = `賽後 ${fmt(hGA)} → 變化 <b>${(aG/10).toFixed(2)}</b>`;
-  $('aGFdelta').innerHTML = `賽後 ${fmt(aGF)} → 變化 <b>${(aG/10).toFixed(2)}</b>`;
-  $('aGAdelta').innerHTML = `賽後 ${fmt(aGA)} → 變化 <b>${(hG/10).toFixed(2)}</b>`;
+  // 顯示變化量 (相對於賽前的差值)
+  const diff = (pre, post) => (post - pre >= 0 ? '+' : '') + (post - pre).toFixed(2);
 
-  let hint = mode === 'linear'
-    ? '簡化線性：完全符合你的例子（1.20、本場 2 球 → 賽前 1.00）。'
-    : '滾動窗口：假設被剔除的舊場數據約等於賽前平均值，適用於標準 10 場滿窗。';
+  $('hGFdelta').innerHTML = `賽後 ${fmt(hGF)} <span style="color:var(--muted);font-size:9px;">(差值 ${diff(preHGF, hGF)})</span>`;
+  $('hGAdelta').innerHTML = `賽後 ${fmt(hGA)} <span style="color:var(--muted);font-size:9px;">(差值 ${diff(preHGA, hGA)})</span>`;
+  $('aGFdelta').innerHTML = `賽後 ${fmt(aGF)} <span style="color:var(--muted);font-size:9px;">(差值 ${diff(preAGF, aGF)})</span>`;
+  $('aGAdelta').innerHTML = `賽後 ${fmt(aGA)} <span style="color:var(--muted);font-size:9px;">(差值 ${diff(preAGA, aGA)})</span>`;
 
-  const negs = [preHGF, preHGA, preAGF, preAGA].filter(v => v < 0);
-  if (negs.length){
-    hint += `<br>⚠️ 有賽前值 &lt; 0，可能輸入或假設不符，建議切換另一模式對照。`;
-  }
-
-  $('hint').innerHTML = hint;
   $('result').classList.add('show');
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 $('calc').addEventListener('click', calc);
