@@ -1340,7 +1340,7 @@
   /* =========================================================
      CLOUD DATABASE (TinyWebDB)
      ========================================================= */
-  // 從雲端讀取（加入超時與防呆）
+  // 從雲端讀取（加入超時、HTML解碼、去殼防呆）
   async function loadBoardFromCloud(tag) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1356,19 +1356,43 @@
       clearTimeout(timeoutId);
       
       var text = await res.text();
-      console.log('[Cloud] 讀取', tag, '長度:', text.length);
+      console.log('[Cloud] 讀取', tag, '原始長度:', text.length);
       
-      if (!text || text === 'null' || text === 'undefined' || text.trim() === '""') {
+      // 1. 基本清理與空值判斷
+      if (!text) return [];
+      text = text.replace(/[\u0000-\u001F]+/g, '').trim(); // 移除控制字元與空白
+      
+      if (text === 'null' || text === 'undefined' || text === '""') {
         return [];
       }
 
+      // 2. 處理 HTML 實體編碼 (例如把 &quot; 轉回 ")
+      if (text.indexOf('&quot;') >= 0 || text.indexOf('&') >= 0) {
+        var txtArea = document.createElement('textarea');
+        txtArea.innerHTML = text;
+        text = txtArea.value;
+      }
+
+      // 3. 嘗試解析 JSON
+      var parsed;
       try {
-        var arr = JSON.parse(text);
-        return Array.isArray(arr) ? arr : [];
+        parsed = JSON.parse(text);
+        // 如果解析出來是字串（被多包了一層引號），再解析一次
+        if (typeof parsed === 'string') {
+          parsed = JSON.parse(parsed);
+        }
       } catch (parseErr) {
-        console.warn('[Cloud] JSON 解析失敗，可能資料太大被截斷。回傳開頭:', text.substring(0, 100));
+        console.warn('[Cloud] JSON 解析失敗，回傳內容開頭為:', text.substring(0, 50));
         return [];
       }
+      
+      // 4. 確保回傳的是陣列
+      if (Array.isArray(parsed)) {
+        console.log('[Cloud] 成功解析出', parsed.length, '筆資料');
+        return parsed;
+      }
+      
+      return [];
     } catch (e) {
       clearTimeout(timeoutId);
       console.error('[Cloud] 網絡請求失敗:', e);
