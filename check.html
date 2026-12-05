@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>賽前得失反推器</title>
+<style>
+:root{
+  --bg:#1a1a1a; --card:#222222; --card2:#2a2a2a; --line:#3a3a3a;
+  --txt:#e0e0e0; --muted:#888888;
+  --accent:#3ddc97; --accent2:#4da3ff; --warn:#ffb347;
+  --error:#ff4d4d;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;
+  background:var(--bg);color:var(--txt);padding:24px 16px 60px;
+  display:flex;justify-content:center;
+}
+.wrap{width:100%;max-width:520px}
+h1{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.version-tag{font-size:11px;background:rgba(167,139,250,.2);color:#a78bfa;padding:3px 8px;border-radius:6px;font-weight:700}
+.sub{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.6}
+
+.mode-switch{
+  display:flex;align-items:center;gap:10px;margin-bottom:16px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;
+  flex-wrap:wrap;
+}
+.mode-switch .label{font-size:12px;color:var(--muted);flex:none}
+.seg{display:flex;background:#151515;border-radius:8px;padding:3px;gap:3px;flex:1}
+.seg button{
+  flex:1;padding:8px 6px;border:0;border-radius:6px;cursor:pointer;
+  font-size:12px;font-weight:700;background:transparent;color:var(--muted);
+  -webkit-tap-highlight-color:transparent;transition:all .15s;white-space:nowrap;
+}
+.seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
+
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--accent2);display:flex;align-items:center;gap:8px}
+.card.away h2{color:var(--warn)}
+
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 6px}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+.num-input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#151515;color:var(--txt);font-size:16px !important;font-variant-numeric:tabular-nums;-webkit-appearance:none;outline:none;transition:border-color .15s}
+.num-input:focus{border-color:var(--accent2)}
+.num-input.invalid{border-color:var(--error);animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+.score-row{display:flex;gap:10px;align-items:center;justify-content:center;padding:6px 0}
+.score-row .vs{font-size:20px;color:var(--muted);font-weight:800;flex:none}
+.score-row .num-input{text-align:center;font-size:22px !important;font-weight:800;padding:14px}
+
+#calc{
+  width:100%;padding:16px;border:0;border-radius:14px;cursor:pointer;
+  font-size:16px;font-weight:800;color:#06231a;
+  background:linear-gradient(135deg,#3ddc97,#4da3ff);
+  -webkit-tap-highlight-color:transparent;margin-top:4px;
+}
+#calc:active{transform:translateY(1px)}
+
+#result{display:none;margin-top:20px}
+#result.show{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+.res-card{background:linear-gradient(160deg,#2e2e2e,#1e1e1e);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.res-card.home{border-color:rgba(77,163,255,.55);box-shadow:0 0 0 1px rgba(77,163,255,.1) inset}
+.res-card.away{border-color:rgba(255,179,71,.55);box-shadow:0 0 0 1px rgba(255,179,71,.1) inset}
+.res-title{font-size:13px;font-weight:800;margin-bottom:12px;letter-spacing:1px}
+.res-card.home .res-title{color:var(--accent2)}
+.res-card.away .res-title{color:var(--warn)}
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res-item{background:#151515;border:1px solid var(--line);border-radius:10px;padding:12px 10px;text-align:center}
+.res-item .lbl{font-size:11px;color:var(--muted);margin-bottom:4px;letter-spacing:1px}
+.res-item .val{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--txt)}
+.res-item .delta{font-size:10px;color:var(--muted);margin-top:4px}
+.res-item .delta b{color:var(--accent)}
+
+.hint{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.3);color:var(--warn);font-size:12px;line-height:1.7;padding:10px 12px;border-radius:10px;margin-top:10px}
+.hint b{color:#ffd47a}
+
+.err{color:var(--error);font-size:13px;margin-top:10px;text-align:center;min-height:1.2em;font-weight:600}
+
+.formula-box{background:#151515;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--muted);line-height:1.7}
+.formula-box b{color:var(--accent)}
+.formula-box code{color:var(--value,#a78bfa);background:#0e0e0e;padding:1px 6px;border-radius:4px;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔁 賽前得失反推器 <span class="version-tag">10 場均值</span></h1>
+  <p class="sub">輸入「賽後 10 場平均」+「本場比分」，反推「賽前 10 場平均」。適合找回被更新覆蓋的原始數據。</p>
+
+  <div class="mode-switch">
+    <span class="label">更新假設</span>
+    <div class="seg">
+      <button type="button" class="active" id="modeLinear" onclick="setMode('linear')">簡化線性</button>
+      <button type="button" id="modeWindow" onclick="setMode('window')">滾動窗口</button>
+    </div>
+  </div>
+
+  <div class="formula-box" id="formulaBox"></div>
+
+  <div class="card">
+    <h2>⚽ 本場比分</h2>
+    <div class="score-row">
+      <input type="text" inputmode="numeric" class="num-input" id="hGoals" aria-label="主隊本場入球" placeholder="0">
+      <span class="vs">–</span>
+      <input type="text" inputmode="numeric" class="num-input" id="aGoals" aria-label="客隊本場入球" placeholder="0">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🏠 主隊賽後場均</h2>
+    <div class="row">
+      <div><label>得球</label><input type="text" inputmode="decimal" class="num-input" id="hGFpost" aria-label="主隊賽後場均得球" placeholder="0.00"></div>
+      <div><label>失球</label><input type="text" inputmode="decimal" class="num-input" id="hGApost" aria-label="主隊賽後場均失球" placeholder="0.00"></div>
+    </div>
+  </div>
+
+  <div class="card away">
+    <h2>✈️ 客隊賽後場均</h2>
+    <div class="row">
+      <div><label>得球</label><input type="text" inputmode="decimal" class="num-input" id="aGFpost" aria-label="客隊賽後場均得球" placeholder="0.00"></div>
+      <div><label>失球</label><input type="text" inputmode="decimal" class="num-input" id="aGApost" aria-label="客隊賽後場均失球" placeholder="0.00"></div>
+    </div>
+  </div>
+
+  <button id="calc">計算賽前原值</button>
+  <div class="err" id="err"></div>
+
+  <div id="result">
+    <div class="res-card home">
+      <div class="res-title">🏠 主隊賽前</div>
+      <div class="res-grid">
+        <div class="res-item">
+          <div class="lbl">得球</div>
+          <div class="val" id="hGFpre">-</div>
+          <div class="delta" id="hGFdelta"></div>
+        </div>
+        <div class="res-item">
+          <div class="lbl">失球</div>
+          <div class="val" id="hGApre">-</div>
+          <div class="delta" id="hGAdelta"></div>
+        </div>
+      </div>
+    </div>
+    <div class="res-card away">
+      <div class="res-title">✈️ 客隊賽前</div>
+      <div class="res-grid">
+        <div class="res-item">
+          <div class="lbl">得球</div>
+          <div class="val" id="aGFpre">-</div>
+          <div class="delta" id="aGFdelta"></div>
+        </div>
+        <div class="res-item">
+          <div class="lbl">失球</div>
+          <div class="val" id="aGApre">-</div>
+          <div class="delta" id="aGAdelta"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let mode = 'linear';
+
+const FORMULAS = {
+  linear: '<b>簡化線性</b>　賽前 = 賽後 − 本場 / 10　<code>前提：數據商直接疊加本場、忽略舊場剔除</code>',
+  window: '<b>滾動窗口</b>　賽前 = (10 × 賽後 − 本場) / 9　<code>前提：標準 10 場滾動，舊場 ≈ 賽前平均</code>'
+};
+
+function setMode(m){
+  mode = m;
+  $('modeLinear').classList.toggle('active', m === 'linear');
+  $('modeWindow').classList.toggle('active', m === 'window');
+  $('formulaBox').innerHTML = FORMULAS[m];
+  if ($('result').classList.contains('show')) calc();
+}
+$('formulaBox').innerHTML = FORMULAS.linear;
+
+/* 輸入淨化 */
+document.querySelectorAll('input').forEach(el => {
+  el.addEventListener('input', () => {
+    let v = el.value.replace(/[^0-9.]/g, '');
+    const parts = v.split('.');
+    if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+    if (v.startsWith('.')) v = '0' + v;
+    if (el.value !== v) el.value = v;
+    el.classList.remove('invalid');
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') calc(); });
+});
+
+function parseNum(id){
+  const raw = $(id).value.trim();
+  if (raw === '') return null;
+  const v = parseFloat(raw);
+  return isFinite(v) ? v : NaN;
+}
+const fmt = x => (Math.round(x * 100) / 100).toFixed(2);
+
+function calc(){
+  $('err').textContent = '';
+  const hG  = parseNum('hGoals');
+  const aG  = parseNum('aGoals');
+  const hGF = parseNum('hGFpost');
+  const hGA = parseNum('hGApost');
+  const aGF = parseNum('aGFpost');
+  const aGA = parseNum('aGApost');
+
+  const fields = [
+    ['hGoals', hG, '主隊本場入球'],
+    ['aGoals', aG, '客隊本場入球'],
+    ['hGFpost', hGF, '主隊賽後得球'],
+    ['hGApost', hGA, '主隊賽後失球'],
+    ['aGFpost', aGF, '客隊賽後得球'],
+    ['aGApost', aGA, '客隊賽後失球']
+  ];
+  const miss = fields.filter(f => f[1] === null || isNaN(f[1]));
+  if (miss.length){
+    miss.forEach(f => {
+      $(f[0]).classList.add('invalid');
+      setTimeout(() => $(f[0]).classList.remove('invalid'), 1500);
+    });
+    $('err').textContent = '請填寫：' + miss.map(f => f[2]).join('、');
+    return;
+  }
+
+  let preHGF, preHGA, preAGF, preAGA;
+
+  if (mode === 'linear'){
+    preHGF = hGF - hG / 10;
+    preHGA = hGA - aG / 10;
+    preAGF = aGF - aG / 10;
+    preAGA = aGA - hG / 10;
+  } else {
+    preHGF = (10 * hGF - hG) / 9;
+    preHGA = (10 * hGA - aG) / 9;
+    preAGF = (10 * aGF - aG) / 9;
+    preAGA = (10 * aGA - hG) / 9;
+  }
+
+  $('hGFpre').textContent = fmt(preHGF);
+  $('hGApre').textContent = fmt(preHGA);
+  $('aGFpre').textContent = fmt(preAGF);
+  $('aGApre').textContent = fmt(preAGA);
+
+  $('hGFdelta').innerHTML = `賽後 ${fmt(hGF)} → 變化 <b>${(hG/10).toFixed(2)}</b>`;
+  $('hGAdelta').innerHTML = `賽後 ${fmt(hGA)} → 變化 <b>${(aG/10).toFixed(2)}</b>`;
+  $('aGFdelta').innerHTML = `賽後 ${fmt(aGF)} → 變化 <b>${(aG/10).toFixed(2)}</b>`;
+  $('aGAdelta').innerHTML = `賽後 ${fmt(aGA)} → 變化 <b>${(hG/10).toFixed(2)}</b>`;
+
+  let hint = mode === 'linear'
+    ? '簡化線性：完全符合你的例子（1.20、本場 2 球 → 賽前 1.00）。'
+    : '滾動窗口：假設被剔除的舊場數據約等於賽前平均值，適用於標準 10 場滿窗。';
+
+  const negs = [preHGF, preHGA, preAGF, preAGA].filter(v => v < 0);
+  if (negs.length){
+    hint += `<br>⚠️ 有賽前值 &lt; 0，可能輸入或假設不符，建議切換另一模式對照。`;
+  }
+
+  $('hint').innerHTML = hint;
+  $('result').classList.add('show');
+}
+
+$('calc').addEventListener('click', calc);
+</script>
+</body>
+</html>
