@@ -547,8 +547,10 @@
   .brow.hl .vl { color:#ffd23f; text-shadow:0 0 10px rgba(255,200,60,.6); }
   .brow.hl .nm { color:#ffe9a8; }
   .brow.hl .bav { border-color:rgba(255,210,63,.75); box-shadow:0 0 12px rgba(255,210,63,.4); }
-  .bempty { font-size:11px; color:rgba(140,200,255,.3); letter-spacing:1px; padding:4px 0; }
-  .bempty.err { color:#ff3860; font-weight:700; }
+  
+  /* 錯誤訊息樣式 */
+  .bempty { font-size:11px; color:rgba(140,200,255,.3); letter-spacing:1px; padding:4px 0; word-break: break-all; }
+  .bempty.err { color:#ff3860; font-weight:700; text-align:left; font-size:10px; line-height: 1.2; }
 
   @media (max-width: 380px) {
     #boards { gap:9px; max-width:100%; }
@@ -1340,7 +1342,7 @@
   /* =========================================================
      CLOUD DATABASE (TinyWebDB)
      ========================================================= */
-  // 從雲端讀取（加入超時、HTML解碼、去殼防呆）
+  // 讀取時帶回傳格式，並將錯誤顯示在 UI 上
   async function loadBoardFromCloud(tag) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1348,55 +1350,38 @@
     body.append('action', 'get');
     body.append('tag', tag);
 
-    var controller = new AbortController();
-    var timeoutId = setTimeout(function() { controller.abort(); }, 5000); // 5秒超時
-
     try {
-      var res = await fetch(TWDB_API, { method: 'POST', body: body, signal: controller.signal });
-      clearTimeout(timeoutId);
-      
+      var res = await fetch(TWDB_API, { method: 'POST', body: body });
       var text = await res.text();
-      console.log('[Cloud] 讀取', tag, '原始長度:', text.length);
       
-      // 1. 基本清理與空值判斷
-      if (!text) return [];
-      text = text.replace(/[\u0000-\u001F]+/g, '').trim(); // 移除控制字元與空白
-      
-      if (text === 'null' || text === 'undefined' || text === '""') {
-        return [];
+      if (!text || text.trim() === '' || text === 'null' || text === 'undefined') {
+        return { data: [], debug: 'EMPTY:[' + text + ']' };
       }
 
-      // 2. 處理 HTML 實體編碼 (例如把 &quot; 轉回 ")
-      if (text.indexOf('&quot;') >= 0 || text.indexOf('&') >= 0) {
-        var txtArea = document.createElement('textarea');
-        txtArea.innerHTML = text;
-        text = txtArea.value;
-      }
-
-      // 3. 嘗試解析 JSON
-      var parsed;
       try {
-        parsed = JSON.parse(text);
-        // 如果解析出來是字串（被多包了一層引號），再解析一次
+        var parsed = JSON.parse(text);
         if (typeof parsed === 'string') {
-          parsed = JSON.parse(parsed);
+          parsed = JSON.parse(parsed); // 解開雙重引號
         }
-      } catch (parseErr) {
-        console.warn('[Cloud] JSON 解析失敗，回傳內容開頭為:', text.substring(0, 50));
-        return [];
+        
+        // 如果 TinyWebDB 返回的是 ["OK", "tag", "value"] 這種形式
+        if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
+           var inner = parsed[parsed.length - 1];
+           try {
+              var arr = JSON.parse(inner);
+              if (Array.isArray(arr)) return { data: arr, debug: null };
+           } catch(e) {}
+        }
+
+        if (Array.isArray(parsed)) {
+           return { data: parsed, debug: null };
+        }
+        return { data: [], debug: 'NOT_ARRAY:' + text.substring(0, 15) };
+      } catch (e) {
+        return { data: [], debug: 'PARSE_ERR:' + text.substring(0, 15) };
       }
-      
-      // 4. 確保回傳的是陣列
-      if (Array.isArray(parsed)) {
-        console.log('[Cloud] 成功解析出', parsed.length, '筆資料');
-        return parsed;
-      }
-      
-      return [];
     } catch (e) {
-      clearTimeout(timeoutId);
-      console.error('[Cloud] 網絡請求失敗:', e);
-      throw new Error(e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK ERROR');
+      return { data: [], debug: 'FETCH_ERR:' + e.message.substring(0, 15) };
     }
   }
 
@@ -1409,18 +1394,10 @@
     body.append('tag', tag);
     body.append('value', JSON.stringify(arr));
 
-    var controller = new AbortController();
-    var timeoutId = setTimeout(function() { controller.abort(); }, 5000);
-
     try {
-      var res = await fetch(TWDB_API, { method: 'POST', body: body, signal: controller.signal });
-      clearTimeout(timeoutId);
-      var text = await res.text();
-      console.log('[Cloud] 寫入', tag, '回應:', text);
+      await fetch(TWDB_API, { method: 'POST', body: body });
     } catch (e) {
-      clearTimeout(timeoutId);
-      console.error('[Cloud] 寫入失敗:', e);
-      throw new Error(e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK ERROR');
+      throw new Error('NETWORK ERROR');
     }
   }
 
@@ -1465,7 +1442,7 @@
   function avatarNode(avatar) {
     var el = document.createElement('span');
     el.className = 'bav';
-    if (avatar && avatar.length < 5000) { // 安全限制，防破圖
+    if (avatar && avatar.length < 5000) {
       var img = document.createElement('img');
       img.src = avatar;
       img.alt = '';
@@ -1728,7 +1705,6 @@
     if (S.ptr >= ROUND_NOTES) nextRound();
   }
 
-  // 點擊停止或 Game Over 時觸發
   function gameOver(reason) {
     if (S.phase !== 'playing') return;
     S.phase = 'over';
@@ -1742,13 +1718,12 @@
     failSound();
     fadeMusic();
 
-    // 先顯示「上傳中」的面板
     ovTitle.textContent = 'GAME OVER';
     ovTitle.classList.add('over');
     ovDesc.innerHTML = reason + '<br><em style="color:#ffd23f;animation:pulse 1s infinite;">UPLOADING SCORE...</em>';
     
     ovStats.innerHTML = ''; ovStats.classList.remove('show');
-    boardsEl.classList.remove('show'); // 先隱藏排行榜
+    boardsEl.classList.remove('show'); 
     profileBox.style.display = 'none';
     modeSelect.style.display = 'none';
     
@@ -1758,7 +1733,6 @@
     overlay.classList.remove('hidden');
     overlay.scrollTop = 0;
 
-    // 執行非同步上傳
     var raw = (S.name || '').trim();
     var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
     if (!nm) nm = 'PLAYER';
@@ -1767,7 +1741,6 @@
       S.lastSaveTs = ts;
       setTimeout(function () { showGameOverPanel(reason); }, 300);
     }).catch(function () {
-      // 如果上傳失敗，依然顯示面板並報錯
       showGameOverPanel(reason + ' (UPLOAD FAILED)');
     });
   }
@@ -2029,7 +2002,6 @@
     if (errMsg) {
       var errDiv = document.createElement('div');
       errDiv.className = 'bempty err';
-      errDiv.style.fontSize = '10px'; // 縮小字體塞得下
       errDiv.textContent = errMsg;
       el.appendChild(errDiv);
       return;
@@ -2058,7 +2030,6 @@
       vl.textContent = String(field === 'score' ? e.score : e.bpm);
 
       row.appendChild(rk);
-      // 排行榜不顯示頭像，避免資料過大
       row.appendChild(avatarNode(null)); 
       row.appendChild(nm);
       row.appendChild(vl);
@@ -2070,19 +2041,11 @@
     scoreBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
     bpmBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
 
-    try {
-      var scoreList = await loadBoardFromCloud('beatup_score_board');
-      fillBoard(scoreBoardEl, scoreList, 'score', hlTs, null);
-    } catch (e) {
-      fillBoard(scoreBoardEl, [], 'score', hlTs, 'ERR: ' + e.message);
-    }
+    var resS = await loadBoardFromCloud('beatup_score_board');
+    fillBoard(scoreBoardEl, resS.data, 'score', hlTs, resS.debug);
 
-    try {
-      var bpmList = await loadBoardFromCloud('beatup_bpm_board');
-      fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs, null);
-    } catch (e) {
-      fillBoard(bpmBoardEl, [], 'bpm', hlTs, 'ERR: ' + e.message);
-    }
+    var resB = await loadBoardFromCloud('beatup_bpm_board');
+    fillBoard(bpmBoardEl, resB.data, 'bpm', hlTs, resB.debug);
   }
 
   async function saveScore(name, avatar) {
@@ -2091,22 +2054,21 @@
       score: S.score,
       bpm: S.bpm,
       xper: S.peakXPer,
-      // 為了防止 TinyWebDB 崩潰，雲端不存 Base64 頭像
       avatar: null, 
       ts: Date.now()
     };
 
-    // 更新 SCORE 榜
     var sb = await loadBoardFromCloud('beatup_score_board');
-    sb.push(entry);
-    sb.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
-    await saveBoardToCloud('beatup_score_board', sb.slice(0, LB_SIZE));
+    var scoreArr = sb.data || [];
+    scoreArr.push(entry);
+    scoreArr.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
+    await saveBoardToCloud('beatup_score_board', scoreArr.slice(0, LB_SIZE));
 
-    // 更新 BPM 榜
     var bb = await loadBoardFromCloud('beatup_bpm_board');
-    bb.push(entry);
-    bb.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
-    await saveBoardToCloud('beatup_bpm_board', bb.slice(0, LB_SIZE));
+    var bpmArr = bb.data || [];
+    bpmArr.push(entry);
+    bpmArr.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
+    await saveBoardToCloud('beatup_bpm_board', bpmArr.slice(0, LB_SIZE));
 
     return entry.ts;
   }
@@ -2133,7 +2095,6 @@
     ovStats.innerHTML = '';
     boardsEl.classList.add('show');
     
-    // 讀取雲端排行榜
     renderBoards();
 
     profileBox.style.display = 'flex';
