@@ -90,9 +90,9 @@
   /* OVERLAYS */
   #overlay, #talentOverlay { position:absolute; inset:0; z-index:20; overflow-y:auto; -webkit-overflow-scrolling:touch; background:radial-gradient(circle at 50% 42%, rgba(20,8,44,.95), rgba(3,3,8,.98)); backdrop-filter:blur(8px); transition:opacity .3s, visibility .3s; }
   #overlay.hidden, #talentOverlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
-  #ovInner { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:26px 20px calc(26px + env(safe-area-inset-bottom)); text-align:center; }
+  #ovInner { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; padding:30px 20px calc(30px + env(safe-area-inset-bottom)); text-align:center; }
 
-  #ovTitle { font-size:clamp(34px,11vw,52px); font-weight:900; letter-spacing:7px; background:linear-gradient(90deg,#00f5ff,#b56bff,#ff3fa4); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 24px rgba(0,240,255,.5)); }
+  #ovTitle { font-size:clamp(34px,11vw,52px); font-weight:900; letter-spacing:7px; background:linear-gradient(90deg,#00f5ff,#b56bff,#ff3fa4); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 24px rgba(0,240,255,.5)); margin-top: 20px; }
   #ovTitle.over { background:linear-gradient(90deg,#ff3fa4,#ff6b3f); -webkit-background-clip:text; color:transparent; }
   #ovDev { font-size:10px; letter-spacing:5px; font-weight:800; color:rgba(140,200,255,.55); margin-bottom:4px; }
   #ovDesc { font-size:12px; line-height:1.95; color:rgba(170,210,255,.62); max-width:340px; }
@@ -120,14 +120,14 @@
   #talentBtn.pulse { animation: talentPulse 1.5s infinite; }
   @keyframes talentPulse { 0% { box-shadow: 0 0 0 0 rgba(255,210,63,.7); } 70% { box-shadow: 0 0 0 10px rgba(255,210,63,0); } 100% { box-shadow: 0 0 0 0 rgba(255,210,63,0); } }
 
-  #ovStats { display:none; flex-direction:column; gap:5px; width:100%; max-width:300px; }
+  #ovStats { display:none; flex-direction:column; gap:5px; width:100%; max-width:300px; margin-bottom: 10px; }
   #ovStats.show { display:flex; }
   .res-row { display:flex; justify-content:space-between; font-size:11px; color:rgba(160,205,255,.55); border-bottom:1px dashed rgba(0,245,255,.12); padding-bottom:4px; }
   .res-row b { font-size:17px; color:#7cf9ff; }
   .res-row b.gold { color:#ffd23f; }
 
-  #boards { display:none; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:440px; margin:8px 0 4px; }
-  #boards.show { display:grid; }
+  /* BOARDS (Always visible now) */
+  #boards { display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:440px; margin:15px 0 4px; }
   .board h4 { font-size:10px; letter-spacing:2.5px; color:rgba(150,210,255,.6); margin-bottom:8px; }
   .brows { display:flex; flex-direction:column; gap:4px; }
   .brow { display:flex; align-items:center; gap:7px; font-size:11px; padding:4px 6px; border-radius:8px; background:rgba(140,200,255,.05); }
@@ -172,7 +172,6 @@
 <body>
 
 <div id="app">
-  <!-- Language Switcher -->
   <div id="langSwitch">
     <button class="lang-btn active" data-lang="en">EN</button>
     <button class="lang-btn" data-lang="vi">VN</button>
@@ -234,11 +233,13 @@
 
       <div id="ovStats"></div>
 
+      <!-- 已將 START 按鈕移到排行榜上方 -->
+      <button id="ovBtn" disabled data-i18n="btn_start">START</button>
+
       <div id="boards">
         <div class="board"><h4 data-i18n="rank_score">SCORE RANK</h4><div class="brows" id="scoreBoard"></div></div>
         <div class="board"><h4 data-i18n="rank_bpm">BPM RANK</h4><div class="brows" id="bpmBoard"></div></div>
       </div>
-      <button id="ovBtn" disabled data-i18n="btn_start">START</button>
     </div>
   </div>
 
@@ -392,6 +393,9 @@
      ========================================================= */
   var $ = function (id) { return document.getElementById(id); };
   var scoreEl = $('score'), bpmEl = $('bpm'), xperEl = $('xper'), missPips = $('missPips'), seqEl = $('sequence'), judgeEl = $('judge'), nextSeqEl = $('nextSeq'), countEl = $('countdown'), padEl = $('pad'), styleText = $('styleText');
+  // 🚨 修復報錯：補上 pipEls 的宣告
+  var pipEls = missPips.querySelectorAll('i');
+
   var overlay = $('overlay'), ovTitle = $('ovTitle'), ovDesc = $('ovDesc'), ovStats = $('ovStats'), nameInput = $('nameInput'), avatarInput = $('avatarInput'), avatarPick = $('avatarPick'), avatarPreview = $('avatarPreview'), profileBox = $('profileBox'), boardsEl = $('boards'), scoreBoardEl = $('scoreBoard'), bpmBoardEl = $('bpmBoard'), ovBtn = $('ovBtn'), muteBtn = $('muteBtn'), stopBtn = $('stopBtn'), modeSelect = $('modeSelect'), modeBtns = modeSelect.querySelectorAll('.mode-btn');
   var lvlText = $('lvlText'), expText = $('expText'), expFill = $('expFill'), talentBtn = $('talentBtn'), talentOverlay = $('talentOverlay'), talentGrid = $('talentGrid'), availPointsEl = $('availPoints'), talentCloseBtn = $('talentCloseBtn'), toastEl = $('toast'), talentTabs = $('talentTabs'), appEl = $('app');
   var langBtns = document.querySelectorAll('.lang-btn');
@@ -774,7 +778,6 @@
                         `<div class="res-row"><span>${t('max_xper')}</span><b>${S.peakXPer}</b></div>`;
     ovStats.classList.add('show');
     profileBox.style.display = 'flex'; modeSelect.style.display = 'none';
-    boardsEl.classList.add('show'); 
     
     var raw = (S.name || '').trim(); var nm = raw.substring(0, NAME_MAX).toUpperCase() || 'PLAYER';
     if (P.talents.god === 0) {
@@ -975,7 +978,6 @@
     try { await fetch(TWDB_API, { method: 'POST', body: body }); } catch (e) { throw new Error('NETWORK'); }
   }
 
-  // 去重函數：保留最高分/最高BPM
   function deduplicate(arr, key) {
     var map = {};
     for (var i = 0; i < arr.length; i++) {
