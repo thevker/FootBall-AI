@@ -256,15 +256,13 @@
     { key:'bad',     label:'BAD',     base:25,  win:0.65 }
   ];
   
-  // 改良音階：第八個音絕對是高音 (C5 到 C6 的大調音階)
-  var HIT_SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
+  // 重新設計音階：從 C4 (261.63Hz) 到 C5 (523.25Hz)，確保第一個最低音，第八個最高音
+  var HIT_SCALE = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
   var DEFAULT_AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.6" r="3.6"/><path d="M12 13.2c-4.1 0-7.5 2.5-7.5 6.5V21h15v-1.3c0-4-3.4-6.5-7.5-6.5z"/></svg>';
   var DEV_PASSWORD = 'y511634a';
 
   /* =========================================================
      全地球動物資料庫 (130+ 種)
-     t = type: bird, mammal, reptile, aquatic, insect
-     f = feature: 特殊特徵
      ========================================================= */
   var ANIMALS = [
     // 鳥類
@@ -451,33 +449,35 @@
     src.connect(f); f.connect(g); g.connect(master);
     src.start(t); src.stop(t + dur);
   }
-  // 確保第八個按鍵為高音的主音效
+  
+  // 保證第一個按鈕是最低音，第八個按鈕是最高音
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
+    // 確保 step 從 0 到 7 對應 C4 到 C5
     var freq = HIT_SCALE[step % HIT_SCALE.length];
     var baseVol = grade === 'perfect' ? 0.4 : grade === 'great' ? 0.3 : grade === 'cool' ? 0.2 : 0.15;
 
-    // 主音 (亮麗的正弦波)
-    var o2 = ac.createOscillator(), g2 = ac.createGain();
-    o2.type = 'sine';
-    o2.frequency.setValueAtTime(freq, t);
-    o2.frequency.exponentialRampToValueAtTime(freq * 1.5, t + 0.05);
-    g2.gain.setValueAtTime(baseVol, t);
-    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-    o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.22);
+    // 主音 (三角波，聲音清晰且不會有太刺耳的高頻混疊)
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(baseVol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.28);
 
-    // 低音墊底 (小聲)
+    // 超低頻打擊 (80Hz)，增加節奏感但不干擾音高的感知
     var o1 = ac.createOscillator(), g1 = ac.createGain();
-    o1.type = 'triangle';
-    o1.frequency.setValueAtTime(freq / 2, t);
-    g1.gain.setValueAtTime(baseVol * 0.25, t);
-    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.12);
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(80, t);
+    g1.gain.setValueAtTime(baseVol * 0.4, t);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.1);
 
     // 高頻 click
-    playNoise(t, baseVol * 0.4, 0.02, 'highpass', 8000);
+    playNoise(t, baseVol * 0.2, 0.02, 'highpass', 8000);
   }
+  
   function missSound() { if (!ac) return; playTone(ac.currentTime, 90, 0.18, 0.35, 'sawtooth'); }
   function failSound() {
     if (!ac) return;
@@ -557,12 +557,10 @@
   function addDancer() {
     if (dancers.length >= MAX_DANCERS) return;
     
-    // 從資料庫抽取隨機動物
     var a = ANIMALS[(Math.random() * ANIMALS.length) | 0];
     var isMoving = Math.random() > 0.5;
     var dx = isMoving ? (Math.random() * 0.015 + 0.005) * (Math.random() > 0.5 ? 1 : -1) : 0;
     
-    // 生成隨機色調或使用預設色
     var hue = Math.floor(Math.random() * 360);
     var color = a.c || ('hsl(' + hue + ', 75%, 60%)');
     
@@ -588,139 +586,136 @@
     var swing = Math.sin(phase + d.armPhase) * d.armAmp;
     var bounce = Math.abs(Math.sin(phase + d.bouncePhase)) * d.bounceAmp;
     var py = y - bounce;
-    var s = 1.5; // 縮放比例
+    var s = 1.5;
     var col = d.color;
     var dark = d.dark;
 
     dctx.fillStyle = col;
 
     if (d.type === 'bird') {
-      // 基礎鳥類
-      dctx.fillRect(x - 2*s, py - 8*s, 4*s, 3*s); // 頭
-      dctx.fillRect(x + 2*s, py - 7*s, 2*s, 1.5*s); // 喙
+      dctx.fillRect(x - 2*s, py - 8*s, 4*s, 3*s);
+      dctx.fillRect(x + 2*s, py - 7*s, 2*s, 1.5*s);
       dctx.fillStyle = '#f1c40f'; dctx.fillRect(x + 2*s, py - 7*s, 2*s, 1.5*s);
       dctx.fillStyle = col;
       
       if (d.feature === 'longNeck') {
-        dctx.fillRect(x - 1*s, py - 13*s, 2*s, 5*s); // 長脖子
-        dctx.fillRect(x - 1.5*s, py - 15*s, 3*s, 2*s); // 頭
+        dctx.fillRect(x - 1*s, py - 13*s, 2*s, 5*s);
+        dctx.fillRect(x - 1.5*s, py - 15*s, 3*s, 2*s);
       } else {
-        dctx.fillRect(x - 3*s, py - 5*s, 6*s, 5*s); // 身體
+        dctx.fillRect(x - 3*s, py - 5*s, 6*s, 5*s);
       }
 
-      dctx.fillRect(x - 4*s, py - 5*s + swing, 2*s, 3*s); // 翅膀
-      dctx.fillRect(x + 2*s, py - 5*s - swing, 2*s, 3*s); // 另一邊翅膀
-      dctx.fillRect(x - 1*s, py, 1*s, 2*s); // 腿
+      dctx.fillRect(x - 4*s, py - 5*s + swing, 2*s, 3*s);
+      dctx.fillRect(x + 2*s, py - 5*s - swing, 2*s, 3*s);
+      dctx.fillRect(x - 1*s, py, 1*s, 2*s);
       dctx.fillRect(x + 1*s, py, 1*s, 2*s);
 
       if (d.feature === 'tailFan') {
         dctx.fillStyle = '#3498db';
-        dctx.fillRect(x - 6*s, py - 2*s + swing, 4*s, 4*s); // 孔雀尾扇
+        dctx.fillRect(x - 6*s, py - 2*s + swing, 4*s, 4*s);
       }
 
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 1.5*s, py - 7*s, 1*s, 1*s); // 眼睛
+      dctx.fillRect(x - 1.5*s, py - 7*s, 1*s, 1*s);
     } 
     else if (d.type === 'mammal') {
-      // 基礎哺乳類
       if (d.feature === 'longNeck') {
-        dctx.fillRect(x - 2*s, py - 15*s, 4*s, 10*s); // 長頸
-        dctx.fillRect(x - 3*s, py - 17*s, 6*s, 3*s); // 頭
-        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
-        dctx.fillRect(x - 3*s, py, 2*s, 4*s); // 前腿
-        dctx.fillRect(x + 1*s, py, 2*s, 4*s); // 後腿
+        dctx.fillRect(x - 2*s, py - 15*s, 4*s, 10*s);
+        dctx.fillRect(x - 3*s, py - 17*s, 6*s, 3*s);
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s);
+        dctx.fillRect(x - 3*s, py, 2*s, 4*s);
+        dctx.fillRect(x + 1*s, py, 2*s, 4*s);
       } else if (d.feature === 'trunk') {
-        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
-        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 頭
-        dctx.fillRect(x - 1*s, py - 5*s, 2*s, 5*s); // 象鼻
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s);
+        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s);
+        dctx.fillRect(x - 1*s, py - 5*s, 2*s, 5*s);
         dctx.fillRect(x - 3*s, py, 2*s, 3*s);
         dctx.fillRect(x + 1*s, py, 2*s, 3*s);
       } else {
-        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
-        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 頭
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s);
+        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s);
         
-        // 耳朵與角
         if (d.feature === 'horns') {
           dctx.fillRect(x - 4*s, py - 11*s, 1.5*s, 3*s);
           dctx.fillRect(x + 2.5*s, py - 11*s, 1.5*s, 3*s);
         } else if (d.feature === 'horn') {
-          dctx.fillRect(x - 1*s, py - 11*s, 2*s, 2*s); // 犀牛角
+          dctx.fillRect(x - 1*s, py - 11*s, 2*s, 2*s);
         } else {
-          dctx.fillRect(x - 4*s, py - 10*s, 2*s, 2*s); // 耳朵
+          dctx.fillRect(x - 4*s, py - 10*s, 2*s, 2*s);
           dctx.fillRect(x + 2*s, py - 10*s, 2*s, 2*s);
         }
         
-        dctx.fillRect(x - 3*s, py, 2*s, 3*s); // 前腿
-        dctx.fillRect(x + 1*s, py, 2*s, 3*s); // 後腿
+        dctx.fillRect(x - 3*s, py, 2*s, 3*s);
+        dctx.fillRect(x + 1*s, py, 2*s, 3*s);
         
         if (d.feature === 'mane') {
-          dctx.fillStyle = dark; dctx.fillRect(x - 5*s, py - 10*s, 10*s, 8*s); // 獅子鬃毛
-          dctx.fillStyle = col; dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 臉
+          dctx.fillStyle = dark; dctx.fillRect(x - 5*s, py - 10*s, 10*s, 8*s);
+          dctx.fillStyle = col; dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s);
         } else if (d.feature === 'pouch') {
-          dctx.fillRect(x - 5*s, py - 3*s, 2*s, 4*s); // 袋鼠袋
+          dctx.fillRect(x - 5*s, py - 3*s, 2*s, 4*s);
         }
       }
       
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 2*s, py - 8*s, 1*s, 1*s); // 眼
+      dctx.fillRect(x - 2*s, py - 8*s, 1*s, 1*s);
       dctx.fillRect(x + 1*s, py - 8*s, 1*s, 1*s);
     }
     else if (d.type === 'reptile') {
       if (d.feature === 'long') {
-        dctx.fillRect(x - 6*s, py - 2*s, 8*s, 2*s); // 長身體
-        dctx.fillRect(x + 2*s, py - 3*s, 3*s, 3*s); // 頭
-        dctx.fillRect(x - 4*s, py, 1*s, 2*s); // 腳
+        dctx.fillRect(x - 6*s, py - 2*s, 8*s, 2*s);
+        dctx.fillRect(x + 2*s, py - 3*s, 3*s, 3*s);
+        dctx.fillRect(x - 4*s, py, 1*s, 2*s);
         dctx.fillRect(x + 1*s, py, 1*s, 2*s);
       } else if (d.feature === 'shell') {
         dctx.fillRect(x - 3*s, py - 4*s, 6*s, 4*s);
         dctx.fillStyle = dark;
-        dctx.fillRect(x - 4*s, py - 6*s, 8*s, 3*s); // 龜殼
+        dctx.fillRect(x - 4*s, py - 6*s, 8*s, 3*s);
         dctx.fillStyle = col;
-        dctx.fillRect(x + 3*s, py - 4*s, 2*s, 2*s); // 頭
+        dctx.fillRect(x + 3*s, py - 4*s, 2*s, 2*s);
       } else {
-        dctx.fillRect(x - 4*s, py - 3*s, 8*s, 3*s); // 鱷魚身
-        dctx.fillRect(x - 6*s, py - 3*s, 3*s, 2*s); // 頭
+        dctx.fillRect(x - 4*s, py - 3*s, 8*s, 3*s);
+        dctx.fillRect(x - 6*s, py - 3*s, 3*s, 2*s);
         dctx.fillRect(x - 4*s, py, 1.5*s, 2*s);
         dctx.fillRect(x + 1*s, py, 1.5*s, 2*s);
       }
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 5*s, py - 2*s, 1*s, 1*s); // 眼
+      dctx.fillRect(x - 5*s, py - 2*s, 1*s, 1*s);
     }
     else if (d.type === 'aquatic') {
       if (d.feature === 'tentacles') {
-        dctx.fillRect(x - 3*s, py - 6*s, 6*s, 5*s); // 水母/章魚頭
-        dctx.fillRect(x - 3*s, py - 1*s + swing, 1*s, 3*s); // 觸手
+        dctx.fillRect(x - 3*s, py - 6*s, 6*s, 5*s);
+        dctx.fillRect(x - 3*s, py - 1*s + swing, 1*s, 3*s);
         dctx.fillRect(x - 1*s, py - 1*s - swing, 1*s, 3*s);
         dctx.fillRect(x + 1*s, py - 1*s + swing, 1*s, 3*s);
       } else {
         var bodyS = d.feature === 'large' ? 1.5 : 1;
-        dctx.fillRect(x - 4*s*bodyS, py - 4*s*bodyS, 8*s*bodyS, 5*s*bodyS); // 魚身
-        dctx.fillRect(x - 7*s*bodyS, py - 5*s*bodyS + swing, 3*s*bodyS, 7*s*bodyS); // 尾鰭
-        dctx.fillRect(x - 1*s*bodyS, py - 6*s*bodyS, 3*s*bodyS, 2*s*bodyS); // 背鰭
+        dctx.fillRect(x - 4*s*bodyS, py - 4*s*bodyS, 8*s*bodyS, 5*s*bodyS);
+        dctx.fillRect(x - 7*s*bodyS, py - 5*s*bodyS + swing, 3*s*bodyS, 7*s*bodyS);
+        dctx.fillRect(x - 1*s*bodyS, py - 6*s*bodyS, 3*s*bodyS, 2*s*bodyS);
       }
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 3*s, py - 3*s, 1*s, 1*s); // 眼
+      dctx.fillRect(x - 3*s, py - 3*s, 1*s, 1*s);
     }
     else if (d.type === 'insect') {
       if (d.feature === 'eightLegs') {
-        dctx.fillRect(x - 2*s, py - 3*s, 4*s, 3*s); // 蜘蛛身
-        dctx.fillRect(x - 3*s, py - 2*s + swing, 1*s, 2*s); // 腳
+        dctx.fillRect(x - 2*s, py - 3*s, 4*s, 3*s);
+        dctx.fillRect(x - 3*s, py - 2*s + swing, 1*s, 2*s);
         dctx.fillRect(x + 2*s, py - 2*s - swing, 1*s, 2*s);
         dctx.fillRect(x - 4*s, py - 1*s, 1*s, 2*s);
         dctx.fillRect(x + 3*s, py - 1*s, 1*s, 2*s);
       } else {
-        dctx.fillRect(x - 2*s, py - 4*s, 4*s, 4*s); // 昆蟲身
-        dctx.fillRect(x - 2*s, py - 6*s, 4*s, 2*s); // 頭
-        dctx.fillRect(x - 1*s, py, 1*s, 2*s); // 腿
+        dctx.fillRect(x - 2*s, py - 4*s, 4*s, 4*s);
+        dctx.fillRect(x - 2*s, py - 6*s, 4*s, 2*s);
+        dctx.fillRect(x - 1*s, py, 1*s, 2*s);
         dctx.fillRect(x + 1*s, py, 1*s, 2*s);
         if (d.feature === 'wings') {
           dctx.fillStyle = 'rgba(255,255,255,0.6)';
-          dctx.fillRect(x - 4*s, py - 6*s + swing, 2*s, 3*s); // 翅膀
+          dctx.fillRect(x - 4*s, py - 6*s + swing, 2*s, 3*s);
           dctx.fillRect(x + 2*s, py - 6*s - swing, 2*s, 3*s);
         }
       }
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 1.5*s, py - 5*s, 1*s, 1*s); // 眼
+      dctx.fillRect(x - 1.5*s, py - 5*s, 1*s, 1*s);
     }
   }
 
@@ -868,7 +863,6 @@
   }
 
   function beginPlay() {
-    // 斷開舊的 master 節點並重新建立，防止重玩時音樂重疊播放
     if (master) { try { master.disconnect(); } catch(e){} }
     master = ac.createGain();
     master.gain.value = muteBtn.classList.contains('on') ? 0.8 : 0;
@@ -879,7 +873,7 @@
     S.roundDone = false; S._shakeLock = false;
 
     dancers = [];
-    addDancer(); // 第一位來賓
+    addDancer();
 
     modeSelect.style.display = 'flex';
     ovTitle.textContent = 'BEAT UP'; ovTitle.classList.remove('over');
