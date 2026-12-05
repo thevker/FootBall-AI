@@ -676,8 +676,8 @@
      TINYWEBDB CONFIG
      ========================================================= */
   var TWDB_API = 'https://tinywebdb.appinventor.space/api';
-  var TWDB_USER = 'beatupup';
-  var TWDB_SECRET = 'beatupup';
+  var TWDB_USER = 'share';
+  var TWDB_SECRET = 'everyone';
 
   var LS_NAME   = 'beatup_name_v2';
   var LS_AVATAR = 'beatup_avatar_v1';
@@ -1340,7 +1340,7 @@
   /* =========================================================
      CLOUD DATABASE (TinyWebDB)
      ========================================================= */
-  // 從雲端讀取
+  // 從雲端讀取（加入超時與防呆）
   async function loadBoardFromCloud(tag) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1348,18 +1348,31 @@
     body.append('action', 'get');
     body.append('tag', tag);
 
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function() { controller.abort(); }, 5000); // 5秒超時
+
     try {
-      var res = await fetch(TWDB_API, { method: 'POST', body: body });
+      var res = await fetch(TWDB_API, { method: 'POST', body: body, signal: controller.signal });
+      clearTimeout(timeoutId);
+      
       var text = await res.text();
-      console.log('[Cloud] 讀取', tag, '回應:', text);
+      console.log('[Cloud] 讀取', tag, '長度:', text.length);
       
-      if (!text || text === 'null') return [];
-      
-      var arr = JSON.parse(text);
-      return Array.isArray(arr) ? arr : [];
+      if (!text || text === 'null' || text === 'undefined' || text.trim() === '""') {
+        return [];
+      }
+
+      try {
+        var arr = JSON.parse(text);
+        return Array.isArray(arr) ? arr : [];
+      } catch (parseErr) {
+        console.warn('[Cloud] JSON 解析失敗，可能資料太大被截斷。回傳開頭:', text.substring(0, 100));
+        return [];
+      }
     } catch (e) {
-      console.error('[Cloud] 讀取失敗:', e);
-      throw new Error('讀取失敗');
+      clearTimeout(timeoutId);
+      console.error('[Cloud] 網絡請求失敗:', e);
+      throw new Error(e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK ERROR');
     }
   }
 
@@ -1372,13 +1385,18 @@
     body.append('tag', tag);
     body.append('value', JSON.stringify(arr));
 
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function() { controller.abort(); }, 5000);
+
     try {
-      var res = await fetch(TWDB_API, { method: 'POST', body: body });
+      var res = await fetch(TWDB_API, { method: 'POST', body: body, signal: controller.signal });
+      clearTimeout(timeoutId);
       var text = await res.text();
       console.log('[Cloud] 寫入', tag, '回應:', text);
     } catch (e) {
+      clearTimeout(timeoutId);
       console.error('[Cloud] 寫入失敗:', e);
-      throw new Error('寫入失敗');
+      throw new Error(e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK ERROR');
     }
   }
 
@@ -1423,7 +1441,7 @@
   function avatarNode(avatar) {
     var el = document.createElement('span');
     el.className = 'bav';
-    if (avatar) {
+    if (avatar && avatar.length < 5000) { // 安全限制，防破圖
       var img = document.createElement('img');
       img.src = avatar;
       img.alt = '';
@@ -1982,12 +2000,13 @@
   /* =========================================================
      LEADERBOARDS (CLOUD)
      ========================================================= */
-  function fillBoard(el, list, field, hlTs, isError) {
+  function fillBoard(el, list, field, hlTs, errMsg) {
     el.innerHTML = '';
-    if (isError) {
+    if (errMsg) {
       var errDiv = document.createElement('div');
       errDiv.className = 'bempty err';
-      errDiv.textContent = 'LOAD ERROR';
+      errDiv.style.fontSize = '10px'; // 縮小字體塞得下
+      errDiv.textContent = errMsg;
       el.appendChild(errDiv);
       return;
     }
@@ -2015,7 +2034,8 @@
       vl.textContent = String(field === 'score' ? e.score : e.bpm);
 
       row.appendChild(rk);
-      row.appendChild(avatarNode(e.avatar));
+      // 排行榜不顯示頭像，避免資料過大
+      row.appendChild(avatarNode(null)); 
       row.appendChild(nm);
       row.appendChild(vl);
       el.appendChild(row);
@@ -2028,16 +2048,16 @@
 
     try {
       var scoreList = await loadBoardFromCloud('beatup_score_board');
-      fillBoard(scoreBoardEl, scoreList, 'score', hlTs, false);
+      fillBoard(scoreBoardEl, scoreList, 'score', hlTs, null);
     } catch (e) {
-      fillBoard(scoreBoardEl, [], 'score', hlTs, true);
+      fillBoard(scoreBoardEl, [], 'score', hlTs, 'ERR: ' + e.message);
     }
 
     try {
       var bpmList = await loadBoardFromCloud('beatup_bpm_board');
-      fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs, false);
+      fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs, null);
     } catch (e) {
-      fillBoard(bpmBoardEl, [], 'bpm', hlTs, true);
+      fillBoard(bpmBoardEl, [], 'bpm', hlTs, 'ERR: ' + e.message);
     }
   }
 
@@ -2047,7 +2067,8 @@
       score: S.score,
       bpm: S.bpm,
       xper: S.peakXPer,
-      avatar: avatar || null,
+      // 為了防止 TinyWebDB 崩潰，雲端不存 Base64 頭像
+      avatar: null, 
       ts: Date.now()
     };
 
