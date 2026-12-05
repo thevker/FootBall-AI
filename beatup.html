@@ -60,7 +60,6 @@
   #countdown { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; font-size:62px; font-weight:900; color:#7cf9ff; text-shadow:0 0 28px rgba(0,230,255,.9); letter-spacing:4px; opacity:0; pointer-events:none; transition:opacity .12s; z-index:3; }
   #countdown.show { opacity:1; }
 
-  /* 專屬小型舞台 */
   #danceStage {
     position: relative;
     z-index: 1;
@@ -256,16 +255,25 @@
     { key:'bad',     label:'BAD',     base:25,  win:0.65 }
   ];
   
-  // 重新設計音階：從 C4 (261.63Hz) 到 C5 (523.25Hz)，確保第一個最低音，第八個最高音
-  var HIT_SCALE = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+  // 加回音高：C4 到 C5，確保第一音最低、第八音最高
+  var HIT_SCALE = [
+    261.63, // 1. C4
+    293.66, // 2. D4
+    329.63, // 3. E4
+    349.23, // 4. F4
+    392.00, // 5. G4
+    440.00, // 6. A4
+    493.88, // 7. B4
+    523.25  // 8. C5
+  ];
+  
   var DEFAULT_AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.6" r="3.6"/><path d="M12 13.2c-4.1 0-7.5 2.5-7.5 6.5V21h15v-1.3c0-4-3.4-6.5-7.5-6.5z"/></svg>';
   var DEV_PASSWORD = 'y511634a';
 
   /* =========================================================
-     全地球動物資料庫 (130+ 種)
+     全地球動物資料庫
      ========================================================= */
   var ANIMALS = [
-    // 鳥類
     { n: 'seagull', t: 'bird' }, { n: 'pigeon', t: 'bird' }, { n: 'crane', t: 'bird', f: 'longNeck' },
     { n: 'eagle', t: 'bird' }, { n: 'sparrow', t: 'bird' }, { n: 'swallow', t: 'bird' },
     { n: 'swan', t: 'bird', f: 'longNeck', c: '#fff' }, { n: 'goose', t: 'bird', f: 'longNeck' },
@@ -274,7 +282,6 @@
     { n: 'owl', t: 'bird' }, { n: 'peacock', t: 'bird', f: 'tailFan', c: '#3498db' }, { n: 'penguin', t: 'bird', c: '#000' },
     { n: 'chicken', t: 'bird', c: '#fff' }, { n: 'turkey', t: 'bird', c: '#e67e22' }, { n: 'duck', t: 'bird', c: '#f1c40f' },
     { n: 'spoonbill', t: 'bird', f: 'longNeck', c: '#fff' },
-    // 哺乳類
     { n: 'leopard', t: 'mammal', c: '#f39c12' }, { n: 'clouded leopard', t: 'mammal', c: '#d35400' },
     { n: 'leopard cat', t: 'mammal', c: '#f39c12' }, { n: 'cheetah', t: 'mammal', c: '#f1c40f' },
     { n: 'lion', t: 'mammal', f: 'mane', c: '#e67e22' }, { n: 'tiger', t: 'mammal', c: '#e67e22' },
@@ -306,14 +313,12 @@
     { n: 'donkey', t: 'mammal', c: '#95a5a6' }, { n: 'horse', t: 'mammal', c: '#8d6e63' },
     { n: 'camel', t: 'mammal', c: '#d35400' }, { n: 'skunk', t: 'mammal' }, { n: 'panda', t: 'mammal', c: '#fff' },
     { n: 'tapir', t: 'mammal', c: '#2c3e50' }, { n: 'gibbon', t: 'mammal', c: '#8d6e63' },
-    // 爬蟲兩棲
     { n: 'crocodile', t: 'reptile', c: '#27ae60' }, { n: 'alligator', t: 'reptile', c: '#2c3e50' },
     { n: 'snake', t: 'reptile', f: 'long', c: '#27ae60' }, { n: 'cobra', t: 'reptile', f: 'long', c: '#f39c12' },
     { n: 'anaconda', t: 'reptile', f: 'long', c: '#27ae60' }, { n: 'turtle', t: 'reptile', f: 'shell', c: '#27ae60' },
     { n: 'frog', t: 'reptile', c: '#27ae60' }, { n: 'toad', t: 'reptile', c: '#795548' },
     { n: 'chameleon', t: 'reptile', c: '#2ecc71' }, { n: 'gecko', t: 'reptile', c: '#f39c12' },
     { n: 'lizard', t: 'reptile', c: '#27ae60' },
-    // 水生
     { n: 'squid', t: 'aquatic', f: 'tentacles', c: '#ffb8b8' }, { n: 'octopus', t: 'aquatic', f: 'tentacles', c: '#e74c3c' },
     { n: 'tuna', t: 'aquatic', c: '#3498db' }, { n: 'salmon', t: 'aquatic', c: '#e67e22' },
     { n: 'oyster', t: 'aquatic', c: '#95a5a6' }, { n: 'clam', t: 'aquatic', c: '#95a5a6' },
@@ -323,13 +328,58 @@
     { n: 'whale', t: 'aquatic', f: 'large', c: '#3498db' }, { n: 'seahorse', t: 'aquatic', c: '#f39c12' },
     { n: 'jellyfish', t: 'aquatic', f: 'tentacles', c: '#9b59b6' }, { n: 'dolphin', t: 'aquatic', c: '#3498db' },
     { n: 'shark', t: 'aquatic', f: 'large', c: '#95a5a6' },
-    // 昆蟲
     { n: 'butterfly', t: 'insect', f: 'wings', c: '#f39c12' }, { n: 'caterpillar', t: 'insect', c: '#27ae60' },
     { n: 'bee', t: 'insect', f: 'wings', c: '#f1c40f' }, { n: 'mosquito', t: 'insect', f: 'wings', c: '#2c3e50' },
     { n: 'fly', t: 'insect', f: 'wings', c: '#2c3e50' }, { n: 'ant', t: 'insect', c: '#2c3e50' },
     { n: 'cockroach', t: 'insect', c: '#795548' }, { n: 'centipede', t: 'insect', f: 'long', c: '#d35400' },
     { n: 'spider', t: 'insect', f: 'eightLegs', c: '#2c3e50' }, { n: 'scorpion', t: 'insect', f: 'eightLegs', c: '#e67e22' }
   ];
+
+  /* =========================================================
+     極大量音樂風格庫 (30+ 種)
+     ========================================================= */
+  var STYLES = [
+    { name: 'DISCO', bpm: 120, root: 36, scale: 'major', drums: 'four', bass: 'octave' },
+    { name: 'HOUSE', bpm: 128, root: 38, scale: 'minor', drums: 'four', bass: 'offbeat' },
+    { name: 'TECHNO', bpm: 135, root: 33, scale: 'phrygian', drums: 'four', bass: 'rolling' },
+    { name: 'TRANCE', bpm: 140, root: 36, scale: 'minor', drums: 'four', bass: 'rolling' },
+    { name: 'HIP-HOP', bpm: 90, root: 31, scale: 'minor', drums: 'boom-bap', bass: 'syncopated' },
+    { name: 'TRAP', bpm: 140, root: 29, scale: 'minor', drums: 'trap', bass: '808' },
+    { name: 'DUBSTEP', bpm: 140, root: 26, scale: 'minor', drums: 'half-time', bass: 'wobble' },
+    { name: 'DRUM & BASS', bpm: 174, root: 33, scale: 'minor', drums: 'dnb', bass: 'sub' },
+    { name: 'JUNGLE', bpm: 165, root: 35, scale: 'minor', drums: 'dnb', bass: 'sub' },
+    { name: 'ROCK', bpm: 120, root: 40, scale: 'pentatonic', drums: 'rock', bass: 'straight' },
+    { name: 'METAL', bpm: 150, root: 28, scale: 'phrygian', drums: 'double-kick', bass: 'straight' },
+    { name: 'PUNK', bpm: 160, root: 40, scale: 'major', drums: 'fast', bass: 'straight' },
+    { name: 'JAZZ', bpm: 100, root: 43, scale: 'blues', drums: 'swing', bass: 'walking' },
+    { name: 'FUNK', bpm: 110, root: 33, scale: 'dorian', drums: 'funk', bass: 'slap' },
+    { name: 'SOUL', bpm: 95, root: 36, scale: 'major', drums: 'soul', bass: 'groove' },
+    { name: 'REGGAE', bpm: 80, root: 33, scale: 'major', drums: 'reggae', bass: 'reggae' },
+    { name: 'LATIN', bpm: 120, root: 38, scale: 'minor', drums: 'latin', bass: 'tumbao' },
+    { name: 'SAMBA', bpm: 130, root: 36, scale: 'major', drums: 'samba', bass: 'samba' },
+    { name: 'TANGO', bpm: 110, root: 31, scale: 'minor', drums: 'tango', bass: 'tango' },
+    { name: 'GOSPEL', bpm: 80, root: 41, scale: 'major', drums: 'gospel', bass: 'gospel' },
+    { name: 'AMBIENT', bpm: 70, root: 48, scale: 'lydian', drums: 'ambient', bass: 'ambient' },
+    { name: 'CHILLOUT', bpm: 90, root: 45, scale: 'dorian', drums: 'chill', bass: 'chill' },
+    { name: 'SYNTHWAVE', bpm: 110, root: 33, scale: 'minor', drums: 'synthwave', bass: 'synthwave' },
+    { name: 'VAPORWAVE', bpm: 80, root: 40, scale: 'major', drums: 'vaporwave', bass: 'vaporwave' },
+    { name: 'LO-FI', bpm: 85, root: 43, scale: 'dorian', drums: 'lofi', bass: 'lofi' },
+    { name: 'ELECTRO', bpm: 130, root: 31, scale: 'minor', drums: 'electro', bass: 'electro' },
+    { name: 'BREAKBEAT', bpm: 135, root: 36, scale: 'minor', drums: 'breakbeat', bass: 'breakbeat' },
+    { name: 'GARAGE', bpm: 130, root: 38, scale: 'minor', drums: 'garage', bass: 'garage' },
+    { name: 'GRIME', bpm: 140, root: 29, scale: 'phrygian', drums: 'grime', bass: 'grime' },
+    { name: 'HARDCORE', bpm: 180, root: 26, scale: 'minor', drums: 'hardcore', bass: 'hardcore' }
+  ];
+
+  var SCALES = {
+    major: [0, 2, 4, 5, 7, 9, 11],
+    minor: [0, 2, 3, 5, 7, 8, 10],
+    phrygian: [0, 1, 3, 5, 7, 8, 10],
+    lydian: [0, 2, 4, 6, 7, 9, 11],
+    dorian: [0, 2, 3, 5, 7, 9, 10],
+    pentatonic: [0, 2, 4, 7, 9],
+    blues: [0, 3, 5, 6, 7, 10]
+  };
 
   /* =========================================================
      DOM
@@ -450,32 +500,40 @@
     src.start(t); src.stop(t + dur);
   }
   
-  // 保證第一個按鈕是最低音，第八個按鈕是最高音
+  // 完美結合：主音音高 (第一音低、第八音高) + Bass 打擊感
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
-    // 確保 step 從 0 到 7 對應 C4 到 C5
-    var freq = HIT_SCALE[step % HIT_SCALE.length];
-    var baseVol = grade === 'perfect' ? 0.4 : grade === 'great' ? 0.3 : grade === 'cool' ? 0.2 : 0.15;
+    // 嚴格限制 0~7，保證第八音不會掉回第一音
+    var safeStep = Math.max(0, Math.min(Math.floor(step), 7));
+    var freq = HIT_SCALE[safeStep];
+    var vol = grade === 'perfect' ? 0.4 : grade === 'great' ? 0.3 : grade === 'cool' ? 0.2 : 0.1;
 
-    // 主音 (三角波，聲音清晰且不會有太刺耳的高頻混疊)
-    var o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(baseVol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.28);
-
-    // 超低頻打擊 (80Hz)，增加節奏感但不干擾音高的感知
+    // 1. 清脆的主音音高 (Sine + Triangle 混音)
     var o1 = ac.createOscillator(), g1 = ac.createGain();
-    o1.type = 'sine';
-    o1.frequency.setValueAtTime(80, t);
-    g1.gain.setValueAtTime(baseVol * 0.4, t);
-    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.1);
+    o1.type = 'sine'; o1.frequency.setValueAtTime(freq, t);
+    g1.gain.setValueAtTime(vol, t);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.22);
 
-    // 高頻 click
-    playNoise(t, baseVol * 0.2, 0.02, 'highpass', 8000);
+    var o2 = ac.createOscillator(), g2 = ac.createGain();
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 2, t);
+    g2.gain.setValueAtTime(vol * 0.4, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.12);
+
+    // 2. 沉重的 Bass 打擊墊底 (純粹的節奏感)
+    var oBass = ac.createOscillator(), gBass = ac.createGain();
+    oBass.type = 'sine';
+    oBass.frequency.setValueAtTime(120, t);
+    oBass.frequency.exponentialRampToValueAtTime(45, t + 0.12); // 快速下潛
+    gBass.gain.setValueAtTime(vol * 1.2, t);
+    gBass.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    oBass.connect(gBass); gBass.connect(master);
+    oBass.start(t); oBass.stop(t + 0.2);
+
+    // 3. 高頻 Click
+    playNoise(t, vol * 0.15, 0.015, 'highpass', 6000);
   }
   
   function missSound() { if (!ac) return; playTone(ac.currentTime, 90, 0.18, 0.35, 'sawtooth'); }
@@ -767,10 +825,11 @@
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-  var SCALE = [0, 2, 3, 5, 7, 8, 10];
-  function scaleNote(deg) {
+  
+  function scaleNote(deg, scaleName) {
+    var scale = SCALES[scaleName] || SCALES.major;
     var d = Math.floor(deg);
-    return SCALE[d % 7] + 12 * Math.floor(d / 7);
+    return scale[d % scale.length] + 12 * Math.floor(d / scale.length);
   }
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
@@ -778,9 +837,9 @@
   function getStyle(seed) {
     if (_styleCache[seed]) return _styleCache[seed];
     var rnd = mulberry32(seed);
-    var root = 36 + (rnd() * 12 | 0);
-    _styleCache[seed] = { root: root };
-    return _styleCache[seed];
+    var st = STYLES[(rnd() * STYLES.length) | 0];
+    _styleCache[seed] = st;
+    return st;
   }
 
   function reverseCountForBpm(bpm) {
@@ -796,7 +855,8 @@
       notes.push({
         dir: dirs[(Math.random() * dirs.length) | 0],
         time: startRel + i * beatLen,
-        judged: false, grade: null, isReverse: false
+        judged: false, grade: null, isReverse: false,
+        index: i
       });
     }
     var revCount = reverseCountForBpm(bpm);
@@ -810,20 +870,65 @@
     return { index: index, bpm: bpm, startRel: startRel, beatLen: beatLen, notes: notes, style: getStyle(index) };
   }
 
+  // 背景音樂，確保第 8 拍旋律走向高潮，絕不重置
   function scheduleRound(r) {
     if (!ac || !r) return;
     var st = r.style, beatLen = r.beatLen, abs = S.audioStart + r.startRel;
+    var drums = st.drums, bassStyle = st.bass;
+    
+    styleText.textContent = st.name;
+
+    var melodyPattern = [0, 2, 4, 2, 5, 4, 6, 7];
+
     for (var b = 0; b < ROUND_NOTES; b++) {
       var tt = abs + b * beatLen;
-      playKick(tt, 0.7);
-      if (b % 2 === 1) playSnare(tt, 0.25);
-      playHat(tt + beatLen / 2, 0.05);
-      var bFreq = mtof(st.root + scaleNote(b % 4));
-      playTone(tt, bFreq, 0.14, beatLen * 0.8, 'triangle');
-      var lFreq = mtof(st.root + 24 + scaleNote(b % 7));
-      playTone(tt, lFreq, 0.05, beatLen * 0.5, 'square');
-      var bassNote = st.root + scaleNote(Math.floor(b / 2) % 7);
-      playBass(tt, mtof(bassNote), 0.1, beatLen * 0.9);
+      
+      // 鼓點
+      if (drums === 'four') {
+        playKick(tt, 0.7);
+        if (b % 2 === 1) playSnare(tt, 0.3);
+        playHat(tt + beatLen/2, 0.05);
+      } else if (drums === 'boom-bap') {
+        if (b === 0 || b === 2 || b === 5) playKick(tt, 0.7);
+        if (b === 2 || b === 6) playSnare(tt, 0.4);
+        playHat(tt, 0.03); playHat(tt + beatLen/2, 0.03);
+      } else if (drums === 'trap' || drums === 'half-time') {
+        if (b === 0 || b === 3) playKick(tt, 0.8);
+        if (b === 4) playSnare(tt, 0.5);
+        playHat(tt, 0.04); playHat(tt + beatLen/4, 0.04); playHat(tt + beatLen/2, 0.04); playHat(tt + beatLen*0.75, 0.04);
+      } else if (drums === 'dnb') {
+        if (b === 0 || b === 3 || b === 5) playKick(tt, 0.7);
+        if (b === 2 || b === 6) playSnare(tt, 0.4);
+        playHat(tt, 0.05); playHat(tt + beatLen/2, 0.05);
+      } else if (drums === 'rock') {
+        playKick(tt, 0.6);
+        if (b % 2 === 1) playSnare(tt, 0.4);
+      } else {
+        playKick(tt, 0.7);
+        if (b % 2 === 1) playSnare(tt, 0.3);
+        playHat(tt, 0.04);
+      }
+
+      // 旋律
+      var deg = melodyPattern[b];
+      var noteFreq = mtof(st.root + scaleNote(deg, st.scale)); 
+      playTone(tt, noteFreq, 0.08, beatLen * 0.7, 'triangle');
+      playTone(tt, noteFreq * 2, 0.03, beatLen * 0.4, 'sine');
+      
+      // Bass
+      var bassDeg = melodyPattern[Math.floor(b / 2) * 2] || 0;
+      var bassFreq = mtof(st.root + scaleNote(bassDeg, st.scale)) / 2; 
+      
+      if (bassStyle === 'octave') {
+        playBass(tt, bassFreq, 0.1, beatLen * 0.9);
+      } else if (bassStyle === 'offbeat') {
+        playBass(tt + beatLen/2, bassFreq, 0.12, beatLen * 0.4);
+      } else if (bassStyle === 'rolling') {
+        playBass(tt, bassFreq, 0.1, beatLen * 0.4);
+        playBass(tt + beatLen/2, bassFreq * 1.5, 0.1, beatLen * 0.4);
+      } else {
+        playBass(tt, bassFreq, 0.1, beatLen * 0.9);
+      }
     }
   }
 
@@ -879,7 +984,6 @@
     ovTitle.textContent = 'BEAT UP'; ovTitle.classList.remove('over');
     ovDesc.innerHTML = 'Press arrows. <span style="color:#ff3860">RED</span> means OPPOSITE.';
     ovStats.classList.remove('show');
-    styleText.textContent = 'DISCO';
 
     _styleCache = {};
 
@@ -983,7 +1087,7 @@
     if (g.key === 'perfect') { S.xper++; if (S.xper > S.peakXPer) S.peakXPer = S.xper; }
     else S.xper = 0;
 
-    hitSound(S.ptr, g.key); showJudge(g.label, g.key);
+    hitSound(note.index, g.key); showJudge(g.label, g.key);
     S.ptr++; updateHUD();
 
     if (!S._shakeLock) {
