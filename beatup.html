@@ -1342,7 +1342,6 @@
   /* =========================================================
      CLOUD DATABASE (TinyWebDB)
      ========================================================= */
-  // 讀取時帶回傳格式，並將錯誤顯示在 UI 上
   async function loadBoardFromCloud(tag) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1355,37 +1354,37 @@
       var text = await res.text();
       
       if (!text || text.trim() === '' || text === 'null' || text === 'undefined') {
-        return { data: [], debug: 'EMPTY:[' + text + ']' };
+        return { data: [], debug: null };
       }
 
-      try {
-        var parsed = JSON.parse(text);
-        if (typeof parsed === 'string') {
-          parsed = JSON.parse(parsed); // 解開雙重引號
-        }
-        
-        // 如果 TinyWebDB 返回的是 ["OK", "tag", "value"] 這種形式
-        if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
-           var inner = parsed[parsed.length - 1];
-           try {
-              var arr = JSON.parse(inner);
-              if (Array.isArray(arr)) return { data: arr, debug: null };
-           } catch(e) {}
-        }
-
-        if (Array.isArray(parsed)) {
-           return { data: parsed, debug: null };
-        }
-        return { data: [], debug: 'NOT_ARRAY:' + text.substring(0, 15) };
-      } catch (e) {
-        return { data: [], debug: 'PARSE_ERR:' + text.substring(0, 15) };
+      var parsed = JSON.parse(text);
+      
+      // 如果解析出來是字串，再解一次
+      if (typeof parsed === 'string') {
+        parsed = JSON.parse(parsed);
       }
+
+      // 🚨 修正點：處理 TinyWebDB 回傳物件格式 { "tag": "[...]" }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+         if (parsed[tag] !== undefined) {
+             var inner = parsed[tag];
+             if (typeof inner === 'string') {
+                 inner = JSON.parse(inner);
+             }
+             parsed = inner;
+         }
+      }
+
+      if (Array.isArray(parsed)) {
+        return { data: parsed, debug: null };
+      }
+      
+      return { data: [], debug: 'NOT_ARRAY:' + text.substring(0, 15) };
     } catch (e) {
-      return { data: [], debug: 'FETCH_ERR:' + e.message.substring(0, 15) };
+      return { data: [], debug: 'ERR:' + e.message.substring(0, 15) };
     }
   }
 
-  // 寫入雲端
   async function saveBoardToCloud(tag, arr) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
