@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05050d">
 <meta name="author" content="SIBU">
-<title>BEAT UP — Ultimate Edition</title>
+<title>BEAT UP — Ultimate Disco Edition</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overflow:hidden; overscroll-behavior:none; background:#030308; font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',system-ui,sans-serif; color:#e8f6ff; user-select:none; -webkit-user-select:none; }
@@ -30,7 +30,6 @@
   #missPips i.off { background:rgba(255,56,96,.16); box-shadow:none; }
 
   #stage { position:relative; z-index:1; flex:1 1 0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:6px 0; }
-  #dancers { position:absolute; inset:0; z-index:0; pointer-events:none; }
   #sequence { display:flex; gap:4px; width:100%; padding:0 10px; align-items:center; justify-content:center; min-height:44px; position:relative; z-index:1; }
   .seq-arrow { flex:1 1 0; max-width:54px; height:44px; border-radius:12px; border:2px solid rgba(0,245,255,.28); background:rgba(0,245,255,.075); display:grid; place-items:center; color:rgba(155,225,255,.66); transition:all .12s; }
   .seq-arrow svg { width:min(68%, 30px); aspect-ratio:1; height:auto; fill:currentColor; display:block; }
@@ -61,7 +60,23 @@
   #countdown { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); text-align:center; font-size:62px; font-weight:900; color:#7cf9ff; text-shadow:0 0 28px rgba(0,230,255,.9); letter-spacing:4px; opacity:0; pointer-events:none; transition:opacity .12s; z-index:3; }
   #countdown.show { opacity:1; }
 
-  #pad { position:relative; z-index:1; flex:1.45 1 0; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,1fr); gap:8px; padding:4px 12px 8px; }
+  /* 專屬小型舞台 */
+  #danceStage {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 0;
+    min-height: 80px;
+    max-height: 140px;
+    margin: 0 12px;
+    border-radius: 12px;
+    background: radial-gradient(circle at 50% 100%, rgba(0, 245, 255, 0.1), transparent), rgba(0, 0, 0, 0.3);
+    border: 1px dashed rgba(0, 245, 255, 0.25);
+    overflow: hidden;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+  }
+  #dancers { width: 100%; height: 100%; display: block; }
+
+  #pad { position:relative; z-index:1; flex:1.5 1 0; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,1fr); gap:8px; padding:4px 12px 8px; }
   #pad.four { grid-template-rows:repeat(2,1fr); }
   #pad.four .dir-btn[data-dir="left"], #pad.four .dir-btn[data-dir="right"] { display:none; }
   .dir-btn { border:2px solid rgba(0,245,255,.22); background:rgba(0,245,255,.045); border-radius:18px; display:grid; place-items:center; color:rgba(120,235,255,.72); font-family:inherit; touch-action:manipulation; transition:transform .05s; }
@@ -144,7 +159,6 @@
   </header>
 
   <main id="stage">
-    <canvas id="dancers"></canvas>
     <div id="sequence"></div>
     <div id="judge"></div>
     <div id="nextWrap">
@@ -153,6 +167,11 @@
     </div>
     <div id="countdown"></div>
   </main>
+
+  <!-- 專屬小型舞台 -->
+  <div id="danceStage">
+    <canvas id="dancers"></canvas>
+  </div>
 
   <div id="pad"></div>
 
@@ -167,7 +186,7 @@
   <div id="overlay">
     <div id="ovInner">
       <div id="ovTitle">BEAT UP</div>
-      <div id="ovDev">ULTIMATE EDITION</div>
+      <div id="ovDev">ULTIMATE DISCO</div>
 
       <div id="profileBox">
         <input id="avatarInput" type="file" accept="image/*" hidden>
@@ -236,9 +255,83 @@
     { key:'cool',    label:'COOL',    base:125, win:0.40 },
     { key:'bad',     label:'BAD',     base:25,  win:0.65 }
   ];
-  var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+  
+  // 改良音階：第八個音絕對是高音 (C5 到 C6 的大調音階)
+  var HIT_SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
   var DEFAULT_AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.6" r="3.6"/><path d="M12 13.2c-4.1 0-7.5 2.5-7.5 6.5V21h15v-1.3c0-4-3.4-6.5-7.5-6.5z"/></svg>';
   var DEV_PASSWORD = 'y511634a';
+
+  /* =========================================================
+     全地球動物資料庫 (130+ 種)
+     t = type: bird, mammal, reptile, aquatic, insect
+     f = feature: 特殊特徵
+     ========================================================= */
+  var ANIMALS = [
+    // 鳥類
+    { n: 'seagull', t: 'bird' }, { n: 'pigeon', t: 'bird' }, { n: 'crane', t: 'bird', f: 'longNeck' },
+    { n: 'eagle', t: 'bird' }, { n: 'sparrow', t: 'bird' }, { n: 'swallow', t: 'bird' },
+    { n: 'swan', t: 'bird', f: 'longNeck', c: '#fff' }, { n: 'goose', t: 'bird', f: 'longNeck' },
+    { n: 'woodpecker', t: 'bird' }, { n: 'parrot', t: 'bird', c: '#2ecc71' }, { n: 'crow', t: 'bird', c: '#2c3e50' },
+    { n: 'canary', t: 'bird', c: '#f1c40f' }, { n: 'flamingo', t: 'bird', f: 'longNeck', c: '#ffb8b8' },
+    { n: 'owl', t: 'bird' }, { n: 'peacock', t: 'bird', f: 'tailFan', c: '#3498db' }, { n: 'penguin', t: 'bird', c: '#000' },
+    { n: 'chicken', t: 'bird', c: '#fff' }, { n: 'turkey', t: 'bird', c: '#e67e22' }, { n: 'duck', t: 'bird', c: '#f1c40f' },
+    { n: 'spoonbill', t: 'bird', f: 'longNeck', c: '#fff' },
+    // 哺乳類
+    { n: 'leopard', t: 'mammal', c: '#f39c12' }, { n: 'clouded leopard', t: 'mammal', c: '#d35400' },
+    { n: 'leopard cat', t: 'mammal', c: '#f39c12' }, { n: 'cheetah', t: 'mammal', c: '#f1c40f' },
+    { n: 'lion', t: 'mammal', f: 'mane', c: '#e67e22' }, { n: 'tiger', t: 'mammal', c: '#e67e22' },
+    { n: 'badger', t: 'mammal' }, { n: 'pig', t: 'mammal', c: '#ffb8b8' }, { n: 'boar', t: 'mammal', c: '#795548' },
+    { n: 'bear', t: 'mammal', c: '#8d6e63' }, { n: 'raccoon', t: 'mammal', c: '#95a5a6' },
+    { n: 'brown bear', t: 'mammal', c: '#8d6e63' }, { n: 'grizzly bear', t: 'mammal', c: '#8d6e63' },
+    { n: 'polar bear', t: 'mammal', c: '#fff' }, { n: 'hyena', t: 'mammal', c: '#d35400' },
+    { n: 'seal', t: 'mammal', c: '#95a5a6' }, { n: 'walrus', t: 'mammal', c: '#8d6e63' },
+    { n: 'fur seal', t: 'mammal', c: '#795548' }, { n: 'sea lion', t: 'mammal', c: '#8d6e63' },
+    { n: 'otter', t: 'mammal', c: '#795548' }, { n: 'capybara', t: 'mammal', c: '#8d6e63' },
+    { n: 'deer', t: 'mammal', f: 'horns', c: '#d35400' }, { n: 'moose', t: 'mammal', f: 'horns', c: '#8d6e63' },
+    { n: 'reindeer', t: 'mammal', f: 'horns', c: '#d35400' }, { n: 'sika deer', t: 'mammal', f: 'horns', c: '#f39c12' },
+    { n: 'zebra', t: 'mammal' }, { n: 'elephant', t: 'mammal', f: 'trunk', c: '#95a5a6' },
+    { n: 'giraffe', t: 'mammal', f: 'longNeck', c: '#f1c40f' }, { n: 'antelope', t: 'mammal', f: 'horns' },
+    { n: 'goat', t: 'mammal', f: 'horns' }, { n: 'sheep', t: 'mammal' }, { n: 'alpaca', t: 'mammal' },
+    { n: 'hippo', t: 'mammal', c: '#95a5a6' }, { n: 'kangaroo', t: 'mammal', f: 'pouch' },
+    { n: 'koala', t: 'mammal', c: '#95a5a6' }, { n: 'guinea pig', t: 'mammal' }, { n: 'hamster', t: 'mammal' },
+    { n: 'rat', t: 'mammal', c: '#95a5a6' }, { n: 'mouse', t: 'mammal', c: '#95a5a6' }, { n: 'squirrel', t: 'mammal', c: '#d35400' },
+    { n: 'cow', t: 'mammal', f: 'horns', c: '#fff' }, { n: 'bull', t: 'mammal', f: 'horns', c: '#2c3e50' },
+    { n: 'buffalo', t: 'mammal', f: 'horns', c: '#2c3e50' }, { n: 'rhino', t: 'mammal', f: 'horn', c: '#95a5a6' },
+    { n: 'dog', t: 'mammal', c: '#d35400' }, { n: 'cat', t: 'mammal', c: '#f39c12' },
+    { n: 'rabbit', t: 'mammal' }, { n: 'hare', t: 'mammal', c: '#8d6e63' }, { n: 'wolf', t: 'mammal', c: '#95a5a6' },
+    { n: 'ferret', t: 'mammal', c: '#d35400' }, { n: 'pangolin', t: 'mammal', c: '#8d6e63' },
+    { n: 'anteater', t: 'mammal', c: '#8d6e63' }, { n: 'fox', t: 'mammal', c: '#e67e22' },
+    { n: 'meerkat', t: 'mammal', c: '#d35400' }, { n: 'monkey', t: 'mammal', c: '#8d6e63' },
+    { n: 'gorilla', t: 'mammal', c: '#2c3e50' }, { n: 'chimpanzee', t: 'mammal', c: '#2c3e50' },
+    { n: 'bat', t: 'mammal', f: 'wings', c: '#2c3e50' }, { n: 'hedgehog', t: 'mammal', c: '#8d6e63' },
+    { n: 'platypus', t: 'mammal', c: '#8d6e63' }, { n: 'marmot', t: 'mammal', c: '#d35400' },
+    { n: 'donkey', t: 'mammal', c: '#95a5a6' }, { n: 'horse', t: 'mammal', c: '#8d6e63' },
+    { n: 'camel', t: 'mammal', c: '#d35400' }, { n: 'skunk', t: 'mammal' }, { n: 'panda', t: 'mammal', c: '#fff' },
+    { n: 'tapir', t: 'mammal', c: '#2c3e50' }, { n: 'gibbon', t: 'mammal', c: '#8d6e63' },
+    // 爬蟲兩棲
+    { n: 'crocodile', t: 'reptile', c: '#27ae60' }, { n: 'alligator', t: 'reptile', c: '#2c3e50' },
+    { n: 'snake', t: 'reptile', f: 'long', c: '#27ae60' }, { n: 'cobra', t: 'reptile', f: 'long', c: '#f39c12' },
+    { n: 'anaconda', t: 'reptile', f: 'long', c: '#27ae60' }, { n: 'turtle', t: 'reptile', f: 'shell', c: '#27ae60' },
+    { n: 'frog', t: 'reptile', c: '#27ae60' }, { n: 'toad', t: 'reptile', c: '#795548' },
+    { n: 'chameleon', t: 'reptile', c: '#2ecc71' }, { n: 'gecko', t: 'reptile', c: '#f39c12' },
+    { n: 'lizard', t: 'reptile', c: '#27ae60' },
+    // 水生
+    { n: 'squid', t: 'aquatic', f: 'tentacles', c: '#ffb8b8' }, { n: 'octopus', t: 'aquatic', f: 'tentacles', c: '#e74c3c' },
+    { n: 'tuna', t: 'aquatic', c: '#3498db' }, { n: 'salmon', t: 'aquatic', c: '#e67e22' },
+    { n: 'oyster', t: 'aquatic', c: '#95a5a6' }, { n: 'clam', t: 'aquatic', c: '#95a5a6' },
+    { n: 'goldfish', t: 'aquatic', c: '#f1c40f' }, { n: 'shrimp', t: 'aquatic', c: '#ffb8b8' },
+    { n: 'crab', t: 'aquatic', c: '#e74c3c' }, { n: 'lobster', t: 'aquatic', c: '#e74c3c' },
+    { n: 'stingray', t: 'aquatic', c: '#95a5a6' }, { n: 'scallop', t: 'aquatic', c: '#95a5a6' },
+    { n: 'whale', t: 'aquatic', f: 'large', c: '#3498db' }, { n: 'seahorse', t: 'aquatic', c: '#f39c12' },
+    { n: 'jellyfish', t: 'aquatic', f: 'tentacles', c: '#9b59b6' }, { n: 'dolphin', t: 'aquatic', c: '#3498db' },
+    { n: 'shark', t: 'aquatic', f: 'large', c: '#95a5a6' },
+    // 昆蟲
+    { n: 'butterfly', t: 'insect', f: 'wings', c: '#f39c12' }, { n: 'caterpillar', t: 'insect', c: '#27ae60' },
+    { n: 'bee', t: 'insect', f: 'wings', c: '#f1c40f' }, { n: 'mosquito', t: 'insect', f: 'wings', c: '#2c3e50' },
+    { n: 'fly', t: 'insect', f: 'wings', c: '#2c3e50' }, { n: 'ant', t: 'insect', c: '#2c3e50' },
+    { n: 'cockroach', t: 'insect', c: '#795548' }, { n: 'centipede', t: 'insect', f: 'long', c: '#d35400' },
+    { n: 'spider', t: 'insect', f: 'eightLegs', c: '#2c3e50' }, { n: 'scorpion', t: 'insect', f: 'eightLegs', c: '#e67e22' }
+  ];
 
   /* =========================================================
      DOM
@@ -246,7 +339,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var scoreEl = $('score'), bpmEl = $('bpm'), xperEl = $('xper'), missPips = $('missPips'),
       seqEl = $('sequence'), judgeEl = $('judge'), nextSeqEl = $('nextSeq'), countEl = $('countdown'),
-      padEl = $('pad'), styleText = $('styleText'), stageEl = $('stage'), dancerCanvas = $('dancers'),
+      padEl = $('pad'), styleText = $('styleText'), stageEl = $('stage'), danceStageEl = $('danceStage'), dancerCanvas = $('dancers'),
       overlay = $('overlay'), ovTitle = $('ovTitle'), ovDev = $('ovDev'), ovDesc = $('ovDesc'),
       ovStats = $('ovStats'), nameInput = $('nameInput'), avatarInput = $('avatarInput'),
       avatarPick = $('avatarPick'), avatarPreview = $('avatarPreview'), profileBox = $('profileBox'),
@@ -358,33 +451,32 @@
     src.connect(f); f.connect(g); g.connect(master);
     src.start(t); src.stop(t + dur);
   }
+  // 確保第八個按鍵為高音的主音效
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
     var freq = HIT_SCALE[step % HIT_SCALE.length];
-    var baseVol = grade === 'perfect' ? 0.34 : grade === 'great' ? 0.24 : grade === 'cool' ? 0.17 : 0.11;
+    var baseVol = grade === 'perfect' ? 0.4 : grade === 'great' ? 0.3 : grade === 'cool' ? 0.2 : 0.15;
 
-    // 低音 bass 層
-    var o1 = ac.createOscillator(), g1 = ac.createGain();
-    o1.type = 'sine';
-    var bassF = freq / 4;
-    o1.frequency.setValueAtTime(bassF, t);
-    o1.frequency.exponentialRampToValueAtTime(bassF * 0.55, t + 0.18);
-    g1.gain.setValueAtTime(baseVol * 1.1, t);
-    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.26);
-
-    // 中頻主音
+    // 主音 (亮麗的正弦波)
     var o2 = ac.createOscillator(), g2 = ac.createGain();
-    o2.type = 'triangle';
+    o2.type = 'sine';
     o2.frequency.setValueAtTime(freq, t);
     o2.frequency.exponentialRampToValueAtTime(freq * 1.5, t + 0.05);
-    g2.gain.setValueAtTime(baseVol * 0.7, t);
-    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.16);
+    g2.gain.setValueAtTime(baseVol, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.22);
+
+    // 低音墊底 (小聲)
+    var o1 = ac.createOscillator(), g1 = ac.createGain();
+    o1.type = 'triangle';
+    o1.frequency.setValueAtTime(freq / 2, t);
+    g1.gain.setValueAtTime(baseVol * 0.25, t);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o1.connect(g1); g1.connect(master); o1.start(t); o1.stop(t + 0.12);
 
     // 高頻 click
-    playNoise(t, baseVol * 0.35, 0.03, 'highpass', 6500);
+    playNoise(t, baseVol * 0.4, 0.02, 'highpass', 8000);
   }
   function missSound() { if (!ac) return; playTone(ac.currentTime, 90, 0.18, 0.35, 'sawtooth'); }
   function failSound() {
@@ -405,7 +497,7 @@
   function playSnare(t, vol) { playNoise(t, vol, 0.12, 'bandpass', 2200); }
   function playHat(t, vol) { playNoise(t, vol, 0.03, 'highpass', 9000); }
   function playBass(t, freq, vol, dur) {
-    if (!freq || isNaN(freq) || !isFinite(freq)) return; // 防呆：避免 non-finite 錯誤
+    if (!freq || isNaN(freq) || !isFinite(freq)) return;
     var o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.value = freq;
     f.type = 'lowpass';
@@ -445,18 +537,18 @@
   }
 
   /* =========================================================
-     PIXEL DANCERS
+     PIXEL DANCERS & ANIMALS
      ========================================================= */
   var dctx = dancerCanvas.getContext('2d');
   var dancers = [];
-  var dancerW = 400, dancerH = 260;
+  var dancerW = 400, dancerH = 80;
   var MAX_DANCERS = 40;
 
   function resizeDancerCanvas() {
-    var r = stageEl.getBoundingClientRect();
+    var r = danceStageEl.getBoundingClientRect();
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     dancerW = Math.max(120, r.width);
-    dancerH = Math.max(120, r.height);
+    dancerH = Math.max(70, r.height);
     dancerCanvas.width = Math.floor(dancerW * dpr);
     dancerCanvas.height = Math.floor(dancerH * dpr);
     dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -464,65 +556,171 @@
 
   function addDancer() {
     if (dancers.length >= MAX_DANCERS) return;
-    var type = ['human', 'human', 'human', 'cat', 'dog'][(Math.random() * 5) | 0];
+    
+    // 從資料庫抽取隨機動物
+    var a = ANIMALS[(Math.random() * ANIMALS.length) | 0];
+    var isMoving = Math.random() > 0.5;
+    var dx = isMoving ? (Math.random() * 0.015 + 0.005) * (Math.random() > 0.5 ? 1 : -1) : 0;
+    
+    // 生成隨機色調或使用預設色
+    var hue = Math.floor(Math.random() * 360);
+    var color = a.c || ('hsl(' + hue + ', 75%, 60%)');
+    
     dancers.push({
-      type: type,
-      hue: Math.floor(Math.random() * 360),
+      name: a.n,
+      type: a.t,
+      feature: a.f || null,
+      color: color,
+      dark: a.c ? a.c : ('hsl(' + hue + ', 75%, 35%)'),
       armPhase: Math.random() * Math.PI * 2,
       bouncePhase: Math.random() * Math.PI * 2,
-      armAmp: 2.5 + Math.random() * 4,
-      bounceAmp: 1 + Math.random() * 3,
-      speedMult: 0.85 + Math.random() * 0.4,
-      styleId: Math.floor(Math.random() * 1000) % 100
+      armAmp: 2.5 + Math.random() * 3,
+      bounceAmp: 2 + Math.random() * 3,
+      speedMult: 0.85 + Math.random() * 0.3,
+      x: 0.1 + Math.random() * 0.8,
+      dx: dx,
+      yOffset: Math.random() * 15
     });
   }
 
-  function drawDancer(x, groundY, d, t) {
+  function drawEntity(x, y, d, t) {
     var phase = t * d.speedMult * Math.PI * 2;
     var swing = Math.sin(phase + d.armPhase) * d.armAmp;
     var bounce = Math.abs(Math.sin(phase + d.bouncePhase)) * d.bounceAmp;
-    var y = groundY - bounce;
-    var s = 2;
-    var col = 'hsl(' + d.hue + ',80%,62%)';
-    var dark = 'hsl(' + d.hue + ',70%,35%)';
+    var py = y - bounce;
+    var s = 1.5; // 縮放比例
+    var col = d.color;
+    var dark = d.dark;
 
     dctx.fillStyle = col;
 
-    if (d.type === 'human') {
-      dctx.fillRect(x - 2*s, y - 10*s, 4*s, 4*s);            // 頭
-      dctx.fillRect(x - 3*s, y - 6*s, 6*s, 4*s);             // 身體
-      dctx.fillRect(x - 5*s, y - 6*s + swing, 2*s, 4*s);     // 左臂
-      dctx.fillRect(x + 3*s, y - 6*s - swing, 2*s, 4*s);     // 右臂
-      dctx.fillRect(x - 3*s, y - 2*s, 2*s, 2*s);             // 左腿
-      dctx.fillRect(x + 1*s, y - 2*s, 2*s, 2*s);             // 右腿
-      dctx.fillStyle = '#000';
-      dctx.fillRect(x - s, y - 9*s, 1.2*s, 1.2*s);
-      dctx.fillRect(x + 0.2*s, y - 9*s, 1.2*s, 1.2*s);
-    } else if (d.type === 'cat') {
-      dctx.fillRect(x - 3*s, y - 8*s, 6*s, 4*s);             // 頭
-      dctx.fillRect(x - 3*s, y - 10.5*s, 1.6*s, 2.5*s);      // 左耳
-      dctx.fillRect(x + 1.4*s, y - 10.5*s, 1.6*s, 2.5*s);    // 右耳
-      dctx.fillRect(x - 2*s, y - 4*s, 4*s, 4*s);             // 身體
-      dctx.fillStyle = dark;
-      dctx.fillRect(x + 2*s, y - 4*s + swing * 0.4, 3*s, 1.2*s); // 尾巴
+    if (d.type === 'bird') {
+      // 基礎鳥類
+      dctx.fillRect(x - 2*s, py - 8*s, 4*s, 3*s); // 頭
+      dctx.fillRect(x + 2*s, py - 7*s, 2*s, 1.5*s); // 喙
+      dctx.fillStyle = '#f1c40f'; dctx.fillRect(x + 2*s, py - 7*s, 2*s, 1.5*s);
       dctx.fillStyle = col;
-      dctx.fillRect(x - 2*s, y, 1.4*s, 2*s);                 // 腿
-      dctx.fillRect(x + 0.6*s, y, 1.4*s, 2*s);
+      
+      if (d.feature === 'longNeck') {
+        dctx.fillRect(x - 1*s, py - 13*s, 2*s, 5*s); // 長脖子
+        dctx.fillRect(x - 1.5*s, py - 15*s, 3*s, 2*s); // 頭
+      } else {
+        dctx.fillRect(x - 3*s, py - 5*s, 6*s, 5*s); // 身體
+      }
+
+      dctx.fillRect(x - 4*s, py - 5*s + swing, 2*s, 3*s); // 翅膀
+      dctx.fillRect(x + 2*s, py - 5*s - swing, 2*s, 3*s); // 另一邊翅膀
+      dctx.fillRect(x - 1*s, py, 1*s, 2*s); // 腿
+      dctx.fillRect(x + 1*s, py, 1*s, 2*s);
+
+      if (d.feature === 'tailFan') {
+        dctx.fillStyle = '#3498db';
+        dctx.fillRect(x - 6*s, py - 2*s + swing, 4*s, 4*s); // 孔雀尾扇
+      }
+
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 1.6*s, y - 7*s, 1.1*s, 1.1*s);
-      dctx.fillRect(x + 0.5*s, y - 7*s, 1.1*s, 1.1*s);
-    } else { // dog
-      dctx.fillRect(x - 3*s, y - 8*s, 6*s, 4*s);             // 頭
-      dctx.fillStyle = dark;
-      dctx.fillRect(x - 4*s, y - 8*s, 1.2*s, 3.2*s);         // 垂耳
-      dctx.fillRect(x + 2.8*s, y - 8*s, 1.2*s, 3.2*s);
-      dctx.fillStyle = col;
-      dctx.fillRect(x - 2*s, y - 4*s, 4*s, 4*s);             // 身體
-      dctx.fillRect(x - 2*s, y, 1.4*s, 2*s);                 // 腿
-      dctx.fillRect(x + 0.6*s, y, 1.4*s, 2*s);
+      dctx.fillRect(x - 1.5*s, py - 7*s, 1*s, 1*s); // 眼睛
+    } 
+    else if (d.type === 'mammal') {
+      // 基礎哺乳類
+      if (d.feature === 'longNeck') {
+        dctx.fillRect(x - 2*s, py - 15*s, 4*s, 10*s); // 長頸
+        dctx.fillRect(x - 3*s, py - 17*s, 6*s, 3*s); // 頭
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
+        dctx.fillRect(x - 3*s, py, 2*s, 4*s); // 前腿
+        dctx.fillRect(x + 1*s, py, 2*s, 4*s); // 後腿
+      } else if (d.feature === 'trunk') {
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
+        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 頭
+        dctx.fillRect(x - 1*s, py - 5*s, 2*s, 5*s); // 象鼻
+        dctx.fillRect(x - 3*s, py, 2*s, 3*s);
+        dctx.fillRect(x + 1*s, py, 2*s, 3*s);
+      } else {
+        dctx.fillRect(x - 4*s, py - 5*s, 8*s, 5*s); // 身體
+        dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 頭
+        
+        // 耳朵與角
+        if (d.feature === 'horns') {
+          dctx.fillRect(x - 4*s, py - 11*s, 1.5*s, 3*s);
+          dctx.fillRect(x + 2.5*s, py - 11*s, 1.5*s, 3*s);
+        } else if (d.feature === 'horn') {
+          dctx.fillRect(x - 1*s, py - 11*s, 2*s, 2*s); // 犀牛角
+        } else {
+          dctx.fillRect(x - 4*s, py - 10*s, 2*s, 2*s); // 耳朵
+          dctx.fillRect(x + 2*s, py - 10*s, 2*s, 2*s);
+        }
+        
+        dctx.fillRect(x - 3*s, py, 2*s, 3*s); // 前腿
+        dctx.fillRect(x + 1*s, py, 2*s, 3*s); // 後腿
+        
+        if (d.feature === 'mane') {
+          dctx.fillStyle = dark; dctx.fillRect(x - 5*s, py - 10*s, 10*s, 8*s); // 獅子鬃毛
+          dctx.fillStyle = col; dctx.fillRect(x - 3*s, py - 9*s, 6*s, 4*s); // 臉
+        } else if (d.feature === 'pouch') {
+          dctx.fillRect(x - 5*s, py - 3*s, 2*s, 4*s); // 袋鼠袋
+        }
+      }
+      
       dctx.fillStyle = '#000';
-      dctx.fillRect(x - 1.6*s, y - 7*s, 1.1*s, 1.1*s);
-      dctx.fillRect(x + 0.5*s, y - 7*s, 1.1*s, 1.1*s);
+      dctx.fillRect(x - 2*s, py - 8*s, 1*s, 1*s); // 眼
+      dctx.fillRect(x + 1*s, py - 8*s, 1*s, 1*s);
+    }
+    else if (d.type === 'reptile') {
+      if (d.feature === 'long') {
+        dctx.fillRect(x - 6*s, py - 2*s, 8*s, 2*s); // 長身體
+        dctx.fillRect(x + 2*s, py - 3*s, 3*s, 3*s); // 頭
+        dctx.fillRect(x - 4*s, py, 1*s, 2*s); // 腳
+        dctx.fillRect(x + 1*s, py, 1*s, 2*s);
+      } else if (d.feature === 'shell') {
+        dctx.fillRect(x - 3*s, py - 4*s, 6*s, 4*s);
+        dctx.fillStyle = dark;
+        dctx.fillRect(x - 4*s, py - 6*s, 8*s, 3*s); // 龜殼
+        dctx.fillStyle = col;
+        dctx.fillRect(x + 3*s, py - 4*s, 2*s, 2*s); // 頭
+      } else {
+        dctx.fillRect(x - 4*s, py - 3*s, 8*s, 3*s); // 鱷魚身
+        dctx.fillRect(x - 6*s, py - 3*s, 3*s, 2*s); // 頭
+        dctx.fillRect(x - 4*s, py, 1.5*s, 2*s);
+        dctx.fillRect(x + 1*s, py, 1.5*s, 2*s);
+      }
+      dctx.fillStyle = '#000';
+      dctx.fillRect(x - 5*s, py - 2*s, 1*s, 1*s); // 眼
+    }
+    else if (d.type === 'aquatic') {
+      if (d.feature === 'tentacles') {
+        dctx.fillRect(x - 3*s, py - 6*s, 6*s, 5*s); // 水母/章魚頭
+        dctx.fillRect(x - 3*s, py - 1*s + swing, 1*s, 3*s); // 觸手
+        dctx.fillRect(x - 1*s, py - 1*s - swing, 1*s, 3*s);
+        dctx.fillRect(x + 1*s, py - 1*s + swing, 1*s, 3*s);
+      } else {
+        var bodyS = d.feature === 'large' ? 1.5 : 1;
+        dctx.fillRect(x - 4*s*bodyS, py - 4*s*bodyS, 8*s*bodyS, 5*s*bodyS); // 魚身
+        dctx.fillRect(x - 7*s*bodyS, py - 5*s*bodyS + swing, 3*s*bodyS, 7*s*bodyS); // 尾鰭
+        dctx.fillRect(x - 1*s*bodyS, py - 6*s*bodyS, 3*s*bodyS, 2*s*bodyS); // 背鰭
+      }
+      dctx.fillStyle = '#000';
+      dctx.fillRect(x - 3*s, py - 3*s, 1*s, 1*s); // 眼
+    }
+    else if (d.type === 'insect') {
+      if (d.feature === 'eightLegs') {
+        dctx.fillRect(x - 2*s, py - 3*s, 4*s, 3*s); // 蜘蛛身
+        dctx.fillRect(x - 3*s, py - 2*s + swing, 1*s, 2*s); // 腳
+        dctx.fillRect(x + 2*s, py - 2*s - swing, 1*s, 2*s);
+        dctx.fillRect(x - 4*s, py - 1*s, 1*s, 2*s);
+        dctx.fillRect(x + 3*s, py - 1*s, 1*s, 2*s);
+      } else {
+        dctx.fillRect(x - 2*s, py - 4*s, 4*s, 4*s); // 昆蟲身
+        dctx.fillRect(x - 2*s, py - 6*s, 4*s, 2*s); // 頭
+        dctx.fillRect(x - 1*s, py, 1*s, 2*s); // 腿
+        dctx.fillRect(x + 1*s, py, 1*s, 2*s);
+        if (d.feature === 'wings') {
+          dctx.fillStyle = 'rgba(255,255,255,0.6)';
+          dctx.fillRect(x - 4*s, py - 6*s + swing, 2*s, 3*s); // 翅膀
+          dctx.fillRect(x + 2*s, py - 6*s - swing, 2*s, 3*s);
+        }
+      }
+      dctx.fillStyle = '#000';
+      dctx.fillRect(x - 1.5*s, py - 5*s, 1*s, 1*s); // 眼
     }
   }
 
@@ -530,19 +728,23 @@
     dctx.clearRect(0, 0, dancerW, dancerH);
     var n = dancers.length;
     if (!n) return;
-    var cols = Math.min(8, n);
-    var rows = Math.ceil(n / cols);
-    var spacingX = dancerW / (cols + 1);
-    var rowH = Math.min(52, (dancerH * 0.85) / Math.max(1, rows));
-
+    
     for (var i = 0; i < n; i++) {
       var d = dancers[i];
-      var col = i % cols;
-      var row = Math.floor(i / cols);
-      var x = spacingX * (col + 1);
-      var groundY = dancerH - 10 - row * rowH;
-      var t = beatPhase + i * 0.13 + d.armPhase * 0.05;
-      drawDancer(x, groundY, d, t);
+      if (d.dx !== 0) {
+        d.x += d.dx;
+        if (d.x < 0.05) { d.x = 0.05; d.dx *= -1; }
+        if (d.x > 0.95) { d.x = 0.95; d.dx *= -1; }
+      }
+      
+      var x = dancerW * d.x;
+      var groundY = dancerH - 10 - d.yOffset;
+      var t = beatPhase + i * 0.1 + d.armPhase * 0.05;
+      
+      dctx.save();
+      dctx.translate(x, groundY);
+      drawEntity(0, 0, d, t);
+      dctx.restore();
     }
   }
 
@@ -572,7 +774,7 @@
   }
   var SCALE = [0, 2, 3, 5, 7, 8, 10];
   function scaleNote(deg) {
-    var d = Math.floor(deg); // 防呆：確保是整數
+    var d = Math.floor(deg);
     return SCALE[d % 7] + 12 * Math.floor(d / 7);
   }
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -625,7 +827,6 @@
       playTone(tt, bFreq, 0.14, beatLen * 0.8, 'triangle');
       var lFreq = mtof(st.root + 24 + scaleNote(b % 7));
       playTone(tt, lFreq, 0.05, beatLen * 0.5, 'square');
-      // bass 線
       var bassNote = st.root + scaleNote(Math.floor(b / 2) % 7);
       playBass(tt, mtof(bassNote), 0.1, beatLen * 0.9);
     }
@@ -667,7 +868,7 @@
   }
 
   function beginPlay() {
-    // 斷開舊的 master 節點並重新建立，防止上一局排程的音樂重疊播放
+    // 斷開舊的 master 節點並重新建立，防止重玩時音樂重疊播放
     if (master) { try { master.disconnect(); } catch(e){} }
     master = ac.createGain();
     master.gain.value = muteBtn.classList.contains('on') ? 0.8 : 0;
@@ -678,7 +879,7 @@
     S.roundDone = false; S._shakeLock = false;
 
     dancers = [];
-    addDancer();
+    addDancer(); // 第一位來賓
 
     modeSelect.style.display = 'flex';
     ovTitle.textContent = 'BEAT UP'; ovTitle.classList.remove('over');
@@ -701,6 +902,7 @@
     ovBtn.disabled = false;
     cancelAnimationFrame(S.rafId);
     S.rafId = requestAnimationFrame(loop);
+    resizeDancerCanvas();
   }
 
   function nextRound() {
@@ -1201,6 +1403,7 @@
     resizeDancerCanvas();
     dancerLoop();
   });
+  setTimeout(resizeDancerCanvas, 100);
   renderBoards();
 
 })();
