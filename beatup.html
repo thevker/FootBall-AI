@@ -548,6 +548,7 @@
   .brow.hl .nm { color:#ffe9a8; }
   .brow.hl .bav { border-color:rgba(255,210,63,.75); box-shadow:0 0 12px rgba(255,210,63,.4); }
   .bempty { font-size:11px; color:rgba(140,200,255,.3); letter-spacing:1px; padding:4px 0; }
+  .bempty.err { color:#ff3860; font-weight:700; }
 
   @media (max-width: 380px) {
     #boards { gap:9px; max-width:100%; }
@@ -671,12 +672,13 @@
   var LB_SIZE   = 8;
   var NAME_MAX  = 12;
 
-  /* TinyWebDB Config */
+  /* =========================================================
+     TINYWEBDB CONFIG
+     ========================================================= */
   var TWDB_API = 'https://tinywebdb.appinventor.space/api';
-  var TWDB_USER = 'share';
-  var TWDB_SECRET = 'everyone';
+  var TWDB_USER = 'beatupup';
+  var TWDB_SECRET = 'beatupup';
 
-  /* 本地個人資訊儲存 Key */
   var LS_NAME   = 'beatup_name_v2';
   var LS_AVATAR = 'beatup_avatar_v1';
 
@@ -1338,7 +1340,7 @@
   /* =========================================================
      CLOUD DATABASE (TinyWebDB)
      ========================================================= */
-  // 從雲端讀取排行榜
+  // 從雲端讀取
   async function loadBoardFromCloud(tag) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1349,17 +1351,19 @@
     try {
       var res = await fetch(TWDB_API, { method: 'POST', body: body });
       var text = await res.text();
-      if (!text) return [];
+      console.log('[Cloud] 讀取', tag, '回應:', text);
+      
+      if (!text || text === 'null') return [];
       
       var arr = JSON.parse(text);
       return Array.isArray(arr) ? arr : [];
     } catch (e) {
-      console.warn('讀取雲端排行榜失敗:', e);
-      return [];
+      console.error('[Cloud] 讀取失敗:', e);
+      throw new Error('讀取失敗');
     }
   }
 
-  // 將排行榜寫入雲端
+  // 寫入雲端
   async function saveBoardToCloud(tag, arr) {
     var body = new URLSearchParams();
     body.append('user', TWDB_USER);
@@ -1369,9 +1373,12 @@
     body.append('value', JSON.stringify(arr));
 
     try {
-      await fetch(TWDB_API, { method: 'POST', body: body });
+      var res = await fetch(TWDB_API, { method: 'POST', body: body });
+      var text = await res.text();
+      console.log('[Cloud] 寫入', tag, '回應:', text);
     } catch (e) {
-      console.warn('寫入雲端排行榜失敗:', e);
+      console.error('[Cloud] 寫入失敗:', e);
+      throw new Error('寫入失敗');
     }
   }
 
@@ -1679,17 +1686,7 @@
     if (S.ptr >= ROUND_NOTES) nextRound();
   }
 
-  function autoUploadScore() {
-    var raw = (S.name || '').trim();
-    var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
-    if (!nm) nm = 'PLAYER';
-    
-    // 異步上傳，不阻塞 GAME OVER 面板顯示
-    saveScore(nm, S.avatar).then(function (ts) {
-      S.lastSaveTs = ts;
-    });
-  }
-
+  // 點擊停止或 Game Over 時觸發
   function gameOver(reason) {
     if (S.phase !== 'playing') return;
     S.phase = 'over';
@@ -1703,9 +1700,34 @@
     failSound();
     fadeMusic();
 
-    autoUploadScore();
+    // 先顯示「上傳中」的面板
+    ovTitle.textContent = 'GAME OVER';
+    ovTitle.classList.add('over');
+    ovDesc.innerHTML = reason + '<br><em style="color:#ffd23f;animation:pulse 1s infinite;">UPLOADING SCORE...</em>';
+    
+    ovStats.innerHTML = ''; ovStats.classList.remove('show');
+    boardsEl.classList.remove('show'); // 先隱藏排行榜
+    profileBox.style.display = 'none';
+    modeSelect.style.display = 'none';
+    
+    ovBtn.disabled = true;
+    ovBtn.textContent = 'WAIT...';
+    
+    overlay.classList.remove('hidden');
+    overlay.scrollTop = 0;
 
-    setTimeout(function () { showGameOverPanel(reason); }, 620);
+    // 執行非同步上傳
+    var raw = (S.name || '').trim();
+    var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
+    if (!nm) nm = 'PLAYER';
+
+    saveScore(nm, S.avatar).then(function (ts) {
+      S.lastSaveTs = ts;
+      setTimeout(function () { showGameOverPanel(reason); }, 300);
+    }).catch(function () {
+      // 如果上傳失敗，依然顯示面板並報錯
+      showGameOverPanel(reason + ' (UPLOAD FAILED)');
+    });
   }
 
   function stopGame() {
@@ -1960,9 +1982,16 @@
   /* =========================================================
      LEADERBOARDS (CLOUD)
      ========================================================= */
-  function fillBoard(el, list, field, hlTs) {
+  function fillBoard(el, list, field, hlTs, isError) {
     el.innerHTML = '';
-    if (!list.length) {
+    if (isError) {
+      var errDiv = document.createElement('div');
+      errDiv.className = 'bempty err';
+      errDiv.textContent = 'LOAD ERROR';
+      el.appendChild(errDiv);
+      return;
+    }
+    if (!list || !list.length) {
       var empty = document.createElement('div');
       empty.className = 'bempty';
       empty.textContent = 'NO RECORDS';
@@ -1994,17 +2023,22 @@
   }
 
   async function renderBoards(hlTs) {
-    // 先顯示載入中
     scoreBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
     bpmBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
 
-    // 抓取並渲染 Score 榜
-    var scoreList = await loadBoardFromCloud('beatup_score_board');
-    fillBoard(scoreBoardEl, scoreList, 'score', hlTs);
+    try {
+      var scoreList = await loadBoardFromCloud('beatup_score_board');
+      fillBoard(scoreBoardEl, scoreList, 'score', hlTs, false);
+    } catch (e) {
+      fillBoard(scoreBoardEl, [], 'score', hlTs, true);
+    }
 
-    // 抓取並渲染 BPM 榜
-    var bpmList = await loadBoardFromCloud('beatup_bpm_board');
-    fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs);
+    try {
+      var bpmList = await loadBoardFromCloud('beatup_bpm_board');
+      fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs, false);
+    } catch (e) {
+      fillBoard(bpmBoardEl, [], 'bpm', hlTs, true);
+    }
   }
 
   async function saveScore(name, avatar) {
@@ -2017,13 +2051,13 @@
       ts: Date.now()
     };
 
-    // --- 更新 SCORE 榜 ---
+    // 更新 SCORE 榜
     var sb = await loadBoardFromCloud('beatup_score_board');
     sb.push(entry);
     sb.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
     await saveBoardToCloud('beatup_score_board', sb.slice(0, LB_SIZE));
 
-    // --- 更新 BPM 榜 ---
+    // 更新 BPM 榜
     var bb = await loadBoardFromCloud('beatup_bpm_board');
     bb.push(entry);
     bb.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
@@ -2053,6 +2087,8 @@
     ovStats.classList.remove('show');
     ovStats.innerHTML = '';
     boardsEl.classList.add('show');
+    
+    // 讀取雲端排行榜
     renderBoards();
 
     profileBox.style.display = 'flex';
@@ -2068,7 +2104,7 @@
     ovTitle.textContent = 'GAME OVER';
     ovTitle.classList.add('over');
 
-    ovDesc.innerHTML = reason + '<br><em>Score uploaded to leaderboard.</em>';
+    ovDesc.innerHTML = reason + '<br><em style="color:#3dffa0">Score uploaded!</em>';
 
     ovStats.innerHTML =
       '<div class="res-row"><span>SCORE</span><b class="gold">' + S.score + '</b></div>' +
