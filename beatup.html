@@ -112,13 +112,17 @@
   .res-row b { font-size:17px; color:#7cf9ff; }
   .res-row b.gold { color:#ffd23f; }
 
-  #boards { display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:440px; margin:15px 0 4px; }
-  .board h4 { font-size:10px; letter-spacing:2.5px; color:rgba(150,210,255,.6); margin-bottom:8px; }
+  #boards { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; width:100%; max-width:540px; margin:15px 0 4px; }
+  @media (max-width: 380px) {
+    #boards { grid-template-columns:1fr 1fr; }
+    .board:nth-child(3) { grid-column: span 2; }
+  }
+  .board h4 { font-size:9px; letter-spacing:1.5px; color:rgba(150,210,255,.6); margin-bottom:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .brows { display:flex; flex-direction:column; gap:4px; }
-  .brow { display:flex; align-items:center; gap:7px; font-size:11px; padding:4px 6px; border-radius:8px; background:rgba(140,200,255,.05); }
-  .brow .rk { color:rgba(150,205,255,.5); width: 14px; text-align: right; } .brow .nm { flex:1; text-align:left; color:#cdeaff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .brow .vl { font-weight:800; color:#7cf9ff; }
+  .brow { display:flex; align-items:center; gap:4px; font-size:10px; padding:4px 4px; border-radius:6px; background:rgba(140,200,255,.05); }
+  .brow .rk { color:rgba(150,205,255,.5); width: 12px; text-align: right; } .brow .nm { flex:1; text-align:left; color:#cdeaff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .brow .vl { font-weight:800; color:#7cf9ff; }
   .brow.hl { background:rgba(255,210,63,.20); } .brow.hl .vl { color:#ffd23f; }
-  .bempty { font-size:11px; color:rgba(140,200,255,.3); }
+  .bempty { font-size:10px; color:rgba(140,200,255,.3); }
 
   #devPanel { display:none; margin-top:10px; flex-direction:column; gap:6px; align-items:center; }
   #devPanel.show { display:flex; }
@@ -135,7 +139,7 @@
   <header id="hud">
     <div class="stat"><span>SCORE</span><b id="score">0</b></div>
     <div class="stat"><span>BPM</span><b id="bpm">100</b></div>
-    <div class="stat"><span>X-PER</span><b id="xper">0</b></div>
+    <div class="stat"><span>COMBO</span><b id="xper">0</b></div>
     <div class="stat"><span>MISS</span><b id="missPips"><i></i><i></i><i></i><i></i><i></i></b></div>
   </header>
 
@@ -194,6 +198,7 @@
       <div id="boards">
         <div class="board"><h4>SCORE RANK</h4><div class="brows" id="scoreBoard"></div></div>
         <div class="board"><h4>BPM RANK</h4><div class="brows" id="bpmBoard"></div></div>
+        <div class="board"><h4>COMBO RANK</h4><div class="brows" id="comboBoard"></div></div>
       </div>
     </div>
   </div>
@@ -223,6 +228,7 @@
   var LS_AVATAR = 'beatup_avatar';
   var LS_BOARD_SCORE = 'beatup_local_score';
   var LS_BOARD_BPM = 'beatup_local_bpm';
+  var LS_BOARD_COMBO = 'beatup_local_combo';
 
   var GRADES = [
     { key:'perfect', label:'PERFECT', base:500, win:0.12 },
@@ -244,8 +250,8 @@
       overlay = $('overlay'), ovTitle = $('ovTitle'), ovDev = $('ovDev'), ovDesc = $('ovDesc'),
       ovStats = $('ovStats'), nameInput = $('nameInput'), avatarInput = $('avatarInput'),
       avatarPick = $('avatarPick'), avatarPreview = $('avatarPreview'), profileBox = $('profileBox'),
-      scoreBoardEl = $('scoreBoard'), bpmBoardEl = $('bpmBoard'), ovBtn = $('ovBtn'),
-      muteBtn = $('muteBtn'), stopBtn = $('stopBtn'), modeSelect = $('modeSelect'),
+      scoreBoardEl = $('scoreBoard'), bpmBoardEl = $('bpmBoard'), comboBoardEl = $('comboBoard'),
+      ovBtn = $('ovBtn'), muteBtn = $('muteBtn'), stopBtn = $('stopBtn'), modeSelect = $('modeSelect'),
       modeBtns = modeSelect.querySelectorAll('.mode-btn'), lvlText = $('lvlText'),
       expText = $('expText'), expFill = $('expFill'), toastEl = $('toast'),
       appEl = $('app'), devPanel = $('devPanel'), devWipeBtn = $('devWipeBtn');
@@ -566,7 +572,7 @@
   }
   var SCALE = [0, 2, 3, 5, 7, 8, 10];
   function scaleNote(deg) {
-    var d = Math.floor(deg); // 防呆：確保是整數，避免陣列越界或 undefined 造成 NaN
+    var d = Math.floor(deg); // 防呆：確保是整數
     return SCALE[d % 7] + 12 * Math.floor(d / 7);
   }
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -620,7 +626,7 @@
       var lFreq = mtof(st.root + 24 + scaleNote(b % 7));
       playTone(tt, lFreq, 0.05, beatLen * 0.5, 'square');
       // bass 線
-      var bassNote = st.root + scaleNote(Math.floor(b / 2) % 7); // 修正：確保使用整數索引
+      var bassNote = st.root + scaleNote(Math.floor(b / 2) % 7);
       playBass(tt, mtof(bassNote), 0.1, beatLen * 0.9);
     }
   }
@@ -661,6 +667,12 @@
   }
 
   function beginPlay() {
+    // 斷開舊的 master 節點並重新建立，防止上一局排程的音樂重疊播放
+    if (master) { try { master.disconnect(); } catch(e){} }
+    master = ac.createGain();
+    master.gain.value = muteBtn.classList.contains('on') ? 0.8 : 0;
+    master.connect(ac.destination);
+
     S.score = 0; S.xper = 0; S.peakXPer = 0; S.missCount = 0; S.ptr = 0; S.bpm = START_BPM;
     S.audioStart = ac.currentTime + 0.35; S.phase = 'playing';
     S.roundDone = false; S._shakeLock = false;
@@ -725,7 +737,7 @@
     ovStats.innerHTML =
       '<div class="res-row"><span>SCORE</span><b class="gold">' + finalScore + '</b></div>' +
       '<div class="res-row"><span>TOP BPM</span><b>' + S.bpm + '</b></div>' +
-      '<div class="res-row"><span>MAX X-PER</span><b>' + S.peakXPer + '</b></div>';
+      '<div class="res-row"><span>MAX COMBO</span><b>' + S.peakXPer + '</b></div>';
     ovStats.classList.add('show');
     profileBox.style.display = 'flex';
     modeSelect.style.display = 'none';
@@ -958,12 +970,16 @@
 
   function loadLocalBoard(tag) {
     try {
-      var raw = localStorage.getItem(tag === 'score' ? LS_BOARD_SCORE : LS_BOARD_BPM);
+      var key = tag === 'score' ? LS_BOARD_SCORE : (tag === 'bpm' ? LS_BOARD_BPM : LS_BOARD_COMBO);
+      var raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : [];
     } catch (e) { return []; }
   }
   function saveLocalBoard(tag, arr) {
-    try { localStorage.setItem(tag === 'score' ? LS_BOARD_SCORE : LS_BOARD_BPM, JSON.stringify(arr)); } catch (e) {}
+    try {
+      var key = tag === 'score' ? LS_BOARD_SCORE : (tag === 'bpm' ? LS_BOARD_BPM : LS_BOARD_COMBO);
+      localStorage.setItem(key, JSON.stringify(arr));
+    } catch (e) {}
   }
 
   function deduplicate(arr, key) {
@@ -988,7 +1004,8 @@
     list.forEach(function (e, i) {
       var row = document.createElement('div');
       row.className = 'brow' + (hlTs && e.ts === hlTs ? ' hl' : '');
-      row.innerHTML = '<span class="rk">' + (i + 1) + '</span><span class="nm">' + e.name + '</span><span class="vl">' + (field === 'score' ? e.score : e.bpm) + '</span>';
+      var val = field === 'score' ? e.score : (field === 'bpm' ? e.bpm : e.xper);
+      row.innerHTML = '<span class="rk">' + (i + 1) + '</span><span class="nm">' + e.name + '</span><span class="vl">' + val + '</span>';
       el.appendChild(row);
     });
   }
@@ -997,15 +1014,21 @@
     var sData = filterDev(deduplicate(loadLocalBoard('score'), 'score'))
       .sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; }).slice(0, LB_SIZE);
     fillBoard(scoreBoardEl, sData, 'score', hlTs);
+    
     var bData = filterDev(deduplicate(loadLocalBoard('bpm'), 'bpm'))
       .sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; }).slice(0, LB_SIZE);
     fillBoard(bpmBoardEl, bData, 'bpm', hlTs);
+
+    var cData = filterDev(deduplicate(loadLocalBoard('combo'), 'xper'))
+      .sort(function (a, b) { return b.xper - a.xper || b.score - a.score; }).slice(0, LB_SIZE);
+    fillBoard(comboBoardEl, cData, 'combo', hlTs);
   }
 
   async function renderBoards(hlTs) {
     if (!hlTs) renderLocalBoards();
     scoreBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
     bpmBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
+    comboBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
 
     try {
       var resS = await loadBoardFromCloud('beatup_score_board');
@@ -1019,6 +1042,13 @@
       var bData = filterDev(deduplicate(resB.data || [], 'bpm'))
         .sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; }).slice(0, LB_SIZE);
       fillBoard(bpmBoardEl, bData, 'bpm', hlTs);
+    } catch (e) {}
+
+    try {
+      var resC = await loadBoardFromCloud('beatup_combo_board');
+      var cData = filterDev(deduplicate(resC.data || [], 'xper'))
+        .sort(function (a, b) { return b.xper - a.xper || b.score - a.score; }).slice(0, LB_SIZE);
+      fillBoard(comboBoardEl, cData, 'combo', hlTs);
     } catch (e) {}
   }
 
@@ -1035,6 +1065,11 @@
     localB.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
     saveLocalBoard('bpm', localB.slice(0, LB_SIZE));
 
+    var localC = deduplicate(loadLocalBoard('combo'), 'xper');
+    localC.push(entry);
+    localC.sort(function (a, b) { return b.xper - a.xper || b.score - a.score; });
+    saveLocalBoard('combo', localC.slice(0, LB_SIZE));
+
     var cloudOk = true;
     try {
       var sb = await loadBoardFromCloud('beatup_score_board');
@@ -1050,6 +1085,14 @@
       bpmArr.push(entry);
       bpmArr.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
       await saveBoardToCloud('beatup_bpm_board', bpmArr.slice(0, LB_SIZE));
+    } catch (e) { cloudOk = false; }
+
+    try {
+      var cb = await loadBoardFromCloud('beatup_combo_board');
+      var comboArr = deduplicate(cb.data || [], 'xper');
+      comboArr.push(entry);
+      comboArr.sort(function (a, b) { return b.xper - a.xper || b.score - a.score; });
+      await saveBoardToCloud('beatup_combo_board', comboArr.slice(0, LB_SIZE));
     } catch (e) { cloudOk = false; }
 
     if (!cloudOk) throw new Error('CLOUD');
@@ -1080,9 +1123,11 @@
     if (!confirm('WIPE ALL LEADERBOARD RECORDS?')) return;
     try { localStorage.removeItem(LS_BOARD_SCORE); } catch (e) {}
     try { localStorage.removeItem(LS_BOARD_BPM); } catch (e) {}
+    try { localStorage.removeItem(LS_BOARD_COMBO); } catch (e) {}
     try {
       await saveBoardToCloud('beatup_score_board', []);
       await saveBoardToCloud('beatup_bpm_board', []);
+      await saveBoardToCloud('beatup_combo_board', []);
     } catch (e) {}
     renderBoards();
     toastEl.textContent = '✔ LEADERBOARDS WIPED';
