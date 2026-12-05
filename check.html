@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>賽前得失反推器 · 10場滾動版</title>
+<title>賽前得失反推器 · 5場滾動版</title>
 <style>
 :root{
   --bg:#1a1a1a; --card:#222222; --card2:#2a2a2a; --line:#3a3a3a;
@@ -73,14 +73,14 @@ label{display:block;font-size:12px;color:var(--muted);margin:8px 0 6px}
 </head>
 <body>
 <div class="wrap">
-  <h1>🔁 賽前得失反推器 <span class="version-tag">10場滾動版</span></h1>
-  <p class="sub">輸入「賽後 10 場平均」與「本場比分」，精準反推被踢走前的「賽前 10 場平均」。</p>
+  <h1>🔁 賽前得失反推器 <span class="version-tag">5場滾動版</span></h1>
+  <p class="sub">輸入「賽後 5 場平均」與「本場比分」，精準反推被踢走前的「賽前 5 場平均」。</p>
 
   <div class="formula-box">
     <b>💡 核心公式</b>
-    賽前 = (10 × 賽後 − 本場) ÷ 9
+    賽前 = (5 × 賽後 − 本場) ÷ 4
     <br><br>
-    <span style="font-size:11px;opacity:0.8;">* 原理：新總和 = (賽前平均 × 9) + 本場數據。假設被剔除的舊場數據約等於賽前平均。</span>
+    <span style="font-size:11px;opacity:0.8;">* 貼心提示：輸入數字後點擊空白處或按 Enter，會自動補齊小數點（例如輸入 040 會變 0.40）。</span>
   </div>
 
   <div class="card">
@@ -148,7 +148,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:8px 0 6px}
 <script>
 const $ = id => document.getElementById(id);
 
-/* 輸入淨化 */
+/* 輸入淨化：只允許數字和小數點 */
 document.querySelectorAll('input').forEach(el => {
   el.addEventListener('input', () => {
     let v = el.value.replace(/[^0-9.]/g, '');
@@ -158,7 +158,55 @@ document.querySelectorAll('input').forEach(el => {
     if (el.value !== v) el.value = v;
     el.classList.remove('invalid');
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter') calc(); });
+});
+
+/* 自動補齊與格式化邏輯 */
+function normalizeInput(el) {
+  let v = el.value.trim();
+  if (v === '') return;
+  
+  // 區分是「比分」還是「場均數據」
+  const isScore = (el.id === 'hGoals' || el.id === 'aGoals');
+
+  if (isScore) {
+    // 比分處理：去除前導零，例如 02 -> 2
+    if (/^0\d+$/.test(v)) v = String(parseInt(v, 10));
+    el.value = v;
+    return;
+  }
+
+  // 場均數據處理
+  if (/^0\d+$/.test(v)) {
+    // 處理 040 -> 0.40
+    v = (parseInt(v, 10) / 100).toFixed(2);
+  } else if (/^\d+$/.test(v)) {
+    // 處理 40 -> 0.40 (因為場均極少大於10，如果大於20則肯定是省略了小數點)
+    // 處理 1 -> 1.00
+    const n = parseInt(v, 10);
+    if (n >= 20 && n < 100) {
+       v = (n / 100).toFixed(2);
+    } else if (n >= 100) {
+       v = (n / 100).toFixed(2);
+    } else {
+       v = n.toFixed(2);
+    }
+  } else if (/^\d*\.\d+$/.test(v) || /^\d+\.$/.test(v)) {
+    // 處理 1.5 -> 1.50, 1. -> 1.00
+    const n = parseFloat(v);
+    if (isFinite(n)) v = n.toFixed(2);
+  }
+  el.value = v;
+}
+
+/* 綁定事件：失焦時自動格式化、按 Enter 格式化並計算 */
+document.querySelectorAll('input').forEach(el => {
+  el.addEventListener('blur', () => normalizeInput(el));
+  el.addEventListener('keydown', e => { 
+    if (e.key === 'Enter') { 
+      normalizeInput(el); 
+      calc(); 
+    } 
+  });
 });
 
 function parseNum(id){
@@ -170,6 +218,11 @@ function parseNum(id){
 const fmt = x => (Math.round(x * 100) / 100).toFixed(2);
 
 function calc(){
+  // 點擊計算前，先對所有欄位強制執行一次格式化
+  ['hGoals', 'aGoals', 'hGFpost', 'hGApost', 'aGFpost', 'aGApost'].forEach(id => {
+    normalizeInput($(id));
+  });
+
   $('err').textContent = '';
   const hG  = parseNum('hGoals');
   const aG  = parseNum('aGoals');
@@ -196,11 +249,11 @@ function calc(){
     return;
   }
 
-  // 公式：賽前 = (10 * 賽後 - 本場) / 9
-  const preHGF = (10 * hGF - hG) / 9;
-  const preHGA = (10 * hGA - aG) / 9;
-  const preAGF = (10 * aGF - aG) / 9;
-  const preAGA = (10 * aGA - hG) / 9;
+  // 公式更新為 5 場滾動：賽前 = (5 * 賽後 - 本場) / 4
+  const preHGF = (5 * hGF - hG) / 4;
+  const preHGA = (5 * hGA - aG) / 4;
+  const preAGF = (5 * aGF - aG) / 4;
+  const preAGA = (5 * aGA - hG) / 4;
 
   $('hGFpre').textContent = fmt(preHGF);
   $('hGApre').textContent = fmt(preHGA);
