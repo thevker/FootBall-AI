@@ -666,15 +666,19 @@
   var MAX_MISS    = 5;
   var MULT_STEP   = 1.05;
 
-  /* Every round uses the next combo out of 100 unique ones */
   var TOTAL_COMBOS = 100;
 
-  var LS_SCORE  = 'beatup_lb_score_v3';
-  var LS_BPM    = 'beatup_lb_bpm_v3';
-  var LS_NAME   = 'beatup_name_v2';
-  var LS_AVATAR = 'beatup_avatar_v1';
   var LB_SIZE   = 8;
   var NAME_MAX  = 12;
+
+  /* TinyWebDB Config */
+  var TWDB_API = 'https://tinywebdb.appinventor.space/api';
+  var TWDB_USER = 'share';
+  var TWDB_SECRET = 'everyone';
+
+  /* 本地個人資訊儲存 Key */
+  var LS_NAME   = 'beatup_name_v2';
+  var LS_AVATAR = 'beatup_avatar_v1';
 
   var GRADES = [
     { key:'perfect', label:'PERFECT', base:500, win:0.12 },
@@ -684,7 +688,6 @@
   ];
   var BAD_WIN = GRADES[GRADES.length - 1].win;
 
-  /* Fixed hit-tone scale: low to high, one per step */
   var HIT_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
 
   var DEFAULT_AVATAR_SVG =
@@ -978,7 +981,6 @@
     return (Math.random() * 0xFFFFFFFF) >>> 0;
   }
 
-  /* Build 100 guaranteed-unique seeds at game start */
   function buildComboSeeds() {
     var seeds = [];
     var seen = {};
@@ -991,7 +993,6 @@
     return seeds;
   }
 
-  /* Each round picks the next combo in order (wraps after 100) */
   function styleFor(index) {
     var seed = S.comboSeeds[index % TOTAL_COMBOS];
     return getStyle(seed);
@@ -1199,7 +1200,6 @@
     }
   }
 
-  /* Hit tones: fixed low-to-high scale, independent of music key */
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
@@ -1317,31 +1317,14 @@
   }
 
   /* =========================================================
-     STORAGE
+     STORAGE (LOCAL)
      ========================================================= */
-  function loadBoard(key) {
-    try {
-      var raw = localStorage.getItem(key);
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      return arr.filter(function (e) {
-        return e && typeof e.name === 'string' && isFinite(e.score) && isFinite(e.bpm);
-      });
-    } catch (e) { return []; }
-  }
-
-  function saveBoard(key, arr) {
-    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
-  }
-
   function loadName() {
     try { return localStorage.getItem(LS_NAME) || ''; } catch (e) { return ''; }
   }
   function saveName(n) {
     try { localStorage.setItem(LS_NAME, n); } catch (e) {}
   }
-
   function loadAvatar() {
     try { return localStorage.getItem(LS_AVATAR) || null; } catch (e) { return null; }
   }
@@ -1350,6 +1333,46 @@
       if (a) localStorage.setItem(LS_AVATAR, a);
       else localStorage.removeItem(LS_AVATAR);
     } catch (e) {}
+  }
+
+  /* =========================================================
+     CLOUD DATABASE (TinyWebDB)
+     ========================================================= */
+  // 從雲端讀取排行榜
+  async function loadBoardFromCloud(tag) {
+    var body = new URLSearchParams();
+    body.append('user', TWDB_USER);
+    body.append('secret', TWDB_SECRET);
+    body.append('action', 'get');
+    body.append('tag', tag);
+
+    try {
+      var res = await fetch(TWDB_API, { method: 'POST', body: body });
+      var text = await res.text();
+      if (!text) return [];
+      
+      var arr = JSON.parse(text);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      console.warn('讀取雲端排行榜失敗:', e);
+      return [];
+    }
+  }
+
+  // 將排行榜寫入雲端
+  async function saveBoardToCloud(tag, arr) {
+    var body = new URLSearchParams();
+    body.append('user', TWDB_USER);
+    body.append('secret', TWDB_SECRET);
+    body.append('action', 'update');
+    body.append('tag', tag);
+    body.append('value', JSON.stringify(arr));
+
+    try {
+      await fetch(TWDB_API, { method: 'POST', body: body });
+    } catch (e) {
+      console.warn('寫入雲端排行榜失敗:', e);
+    }
   }
 
   /* =========================================================
@@ -1603,7 +1626,6 @@
     S.audioStart = ac.currentTime + 0.35;
     S.phase = 'playing';
 
-    /* 100 fresh unique combos for this run */
     _styleCache = {};
     S.comboSeeds = buildComboSeeds();
 
@@ -1661,7 +1683,11 @@
     var raw = (S.name || '').trim();
     var nm = truncateGrapheme(raw, NAME_MAX).toUpperCase();
     if (!nm) nm = 'PLAYER';
-    S.lastSaveTs = saveScore(nm, S.avatar);
+    
+    // 異步上傳，不阻塞 GAME OVER 面板顯示
+    saveScore(nm, S.avatar).then(function (ts) {
+      S.lastSaveTs = ts;
+    });
   }
 
   function gameOver(reason) {
@@ -1932,7 +1958,7 @@
   }
 
   /* =========================================================
-     LEADERBOARDS
+     LEADERBOARDS (CLOUD)
      ========================================================= */
   function fillBoard(el, list, field, hlTs) {
     el.innerHTML = '';
@@ -1967,12 +1993,21 @@
     });
   }
 
-  function renderBoards(hlTs) {
-    fillBoard(scoreBoardEl, loadBoard(LS_SCORE), 'score', hlTs);
-    fillBoard(bpmBoardEl, loadBoard(LS_BPM), 'bpm', hlTs);
+  async function renderBoards(hlTs) {
+    // 先顯示載入中
+    scoreBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
+    bpmBoardEl.innerHTML = '<div class="bempty">LOADING...</div>';
+
+    // 抓取並渲染 Score 榜
+    var scoreList = await loadBoardFromCloud('beatup_score_board');
+    fillBoard(scoreBoardEl, scoreList, 'score', hlTs);
+
+    // 抓取並渲染 BPM 榜
+    var bpmList = await loadBoardFromCloud('beatup_bpm_board');
+    fillBoard(bpmBoardEl, bpmList, 'bpm', hlTs);
   }
 
-  function saveScore(name, avatar) {
+  async function saveScore(name, avatar) {
     var entry = {
       name: name,
       score: S.score,
@@ -1982,15 +2017,17 @@
       ts: Date.now()
     };
 
-    var sb = loadBoard(LS_SCORE);
+    // --- 更新 SCORE 榜 ---
+    var sb = await loadBoardFromCloud('beatup_score_board');
     sb.push(entry);
     sb.sort(function (a, b) { return b.score - a.score || b.bpm - a.bpm; });
-    saveBoard(LS_SCORE, sb.slice(0, LB_SIZE));
+    await saveBoardToCloud('beatup_score_board', sb.slice(0, LB_SIZE));
 
-    var bb = loadBoard(LS_BPM);
+    // --- 更新 BPM 榜 ---
+    var bb = await loadBoardFromCloud('beatup_bpm_board');
     bb.push(entry);
     bb.sort(function (a, b) { return b.bpm - a.bpm || b.score - a.score; });
-    saveBoard(LS_BPM, bb.slice(0, LB_SIZE));
+    await saveBoardToCloud('beatup_bpm_board', bb.slice(0, LB_SIZE));
 
     return entry.ts;
   }
