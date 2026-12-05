@@ -352,14 +352,13 @@
     src.connect(f); f.connect(g); g.connect(master);
     src.start(t); src.stop(t + dur);
   }
-  // 改良按鍵音效：低音 bass + 明亮音頭 + click
   function hitSound(step, grade) {
     if (!ac) return;
     var t = ac.currentTime;
     var freq = HIT_SCALE[step % HIT_SCALE.length];
     var baseVol = grade === 'perfect' ? 0.34 : grade === 'great' ? 0.24 : grade === 'cool' ? 0.17 : 0.11;
 
-    // 低音 bass 層（sub oscillator）
+    // 低音 bass 層
     var o1 = ac.createOscillator(), g1 = ac.createGain();
     o1.type = 'sine';
     var bassF = freq / 4;
@@ -400,6 +399,7 @@
   function playSnare(t, vol) { playNoise(t, vol, 0.12, 'bandpass', 2200); }
   function playHat(t, vol) { playNoise(t, vol, 0.03, 'highpass', 9000); }
   function playBass(t, freq, vol, dur) {
+    if (!freq || isNaN(freq) || !isFinite(freq)) return; // 防呆：避免 non-finite 錯誤
     var o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.value = freq;
     f.type = 'lowpass';
@@ -412,13 +412,13 @@
   }
 
   /* =========================================================
-     GAME OVER BGM (game over 後持續播放，直到按重試)
+     GAME OVER BGM
      ========================================================= */
   var overMusicId = null;
   function startOverMusic() {
     stopOverMusic();
     if (!ac) return;
-    var interval = 60000 / 128 / 2; // 128 BPM 八分音符
+    var interval = 60000 / 128 / 2;
     var step = 0;
     var bassLine = [36, 36, 43, 41, 36, 36, 39, 43];
     overMusicId = setInterval(function () {
@@ -440,8 +440,6 @@
 
   /* =========================================================
      PIXEL DANCERS
-     每個角色隨機組合：類型(人/貓/狗)、顏色、手臂相位、彈跳相位、
-     擺動幅度、速度倍率 → 超過 100 種動作變化
      ========================================================= */
   var dctx = dancerCanvas.getContext('2d');
   var dancers = [];
@@ -537,13 +535,11 @@
       var row = Math.floor(i / cols);
       var x = spacingX * (col + 1);
       var groundY = dancerH - 10 - row * rowH;
-      // 每個人用不同相位，形成不規則群舞
       var t = beatPhase + i * 0.13 + d.armPhase * 0.05;
       drawDancer(x, groundY, d, t);
     }
   }
 
-  // 舞者動畫永遠持續（遊戲結束後也繼續跳）
   function dancerLoop() {
     var beatPhase;
     if (S.phase === 'playing' && S.round && ac) {
@@ -569,7 +565,10 @@
     };
   }
   var SCALE = [0, 2, 3, 5, 7, 8, 10];
-  function scaleNote(deg) { return SCALE[deg % 7] + 12 * Math.floor(deg / 7); }
+  function scaleNote(deg) {
+    var d = Math.floor(deg); // 防呆：確保是整數，避免陣列越界或 undefined 造成 NaN
+    return SCALE[d % 7] + 12 * Math.floor(d / 7);
+  }
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
   var _styleCache = {};
@@ -581,7 +580,6 @@
     return _styleCache[seed];
   }
 
-  // BPM → 反向箭頭數量：150 = 1，200 = 2，250 = 3 … 上限 8
   function reverseCountForBpm(bpm) {
     if (bpm < 150) return 0;
     return Math.min(8, Math.floor((bpm - 150) / 50) + 1);
@@ -622,7 +620,7 @@
       var lFreq = mtof(st.root + 24 + scaleNote(b % 7));
       playTone(tt, lFreq, 0.05, beatLen * 0.5, 'square');
       // bass 線
-      var bassNote = st.root + scaleNote((b / 2) % 7);
+      var bassNote = st.root + scaleNote(Math.floor(b / 2) % 7); // 修正：確保使用整數索引
       playBass(tt, mtof(bassNote), 0.1, beatLen * 0.9);
     }
   }
@@ -668,7 +666,7 @@
     S.roundDone = false; S._shakeLock = false;
 
     dancers = [];
-    addDancer(); // 第一位舞者
+    addDancer();
 
     modeSelect.style.display = 'flex';
     ovTitle.textContent = 'BEAT UP'; ovTitle.classList.remove('over');
@@ -700,7 +698,7 @@
     var nStart = S.round.startRel + ROUND_NOTES * S.round.beatLen;
     S.next = makeRound(S.round.index + 1, nBpm, nStart);
     scheduleRound(S.next);
-    addDancer(); // 每輪新增一位舞者
+    addDancer();
     buildSequence(); buildNextSeq(); updateHUD();
     bpmEl.classList.remove('flash'); void bpmEl.offsetWidth; bpmEl.classList.add('flash');
   }
@@ -715,7 +713,7 @@
     S.phase = 'over';
     cancelAnimationFrame(S.rafId);
     failSound();
-    startOverMusic(); // game over 後音樂繼續
+    startOverMusic();
 
     var finalScore = S.score;
     var gainedExp = Math.floor(finalScore / 10);
@@ -762,7 +760,6 @@
   function resolveHit(g, note) {
     note.judged = true; note.grade = g.key;
 
-    // 反向音符命中後，箭頭轉回正確方向方便辨識
     if (note.isReverse) {
       var idx = S.round.notes.indexOf(note);
       if (idx >= 0) {
@@ -915,7 +912,7 @@
   }
 
   /* =========================================================
-     LEADERBOARD (SIBU hidden)
+     LEADERBOARD
      ========================================================= */
   function loadName() { try { return localStorage.getItem(LS_NAME) || ''; } catch (e) { return ''; } }
   function loadAvatar() { try { return localStorage.getItem(LS_AVATAR) || null; } catch (e) { return null; } }
@@ -979,7 +976,6 @@
     return Object.keys(map).map(function (k) { return map[k]; });
   }
 
-  // 開發者 SIBU 的成績不顯示在排行榜
   function filterDev(list) {
     return list.filter(function (e) {
       return e && e.name && e.name.toUpperCase() !== 'SIBU';
