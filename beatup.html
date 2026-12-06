@@ -212,6 +212,9 @@ var LS_BOARD_SCORE='beatup_local_score';
 var LS_BOARD_BPM='beatup_local_bpm';
 var LS_BOARD_COMBO='beatup_local_combo';
 
+/* 隱藏名單（開發者／測試帳號） */
+var HIDDEN_NAMES=['SIBU','TEST','TESTER','DEV','DEVELOPER','ADMIN','NULL','GUEST','SAMPLE','DEMO'];
+
 var GRADES=[
   {key:'perfect',label:'PERFECT',base:500,win:0.12},
   {key:'great',label:'GREAT',base:250,win:0.25},
@@ -333,8 +336,7 @@ var S={
   phase:'idle',muted:false,name:'',avatar:null,
   bpm:START_BPM,score:0,xper:0,peakXPer:0,hp:CFG.maxHp,
   audioStart:0,round:null,next:null,nextNext:null,ptr:0,rafId:null,roundDone:false,_shakeLock:false,
-  bossState:0,currentBoss:null,bossRound:0,nextBossBpm:150,defeatedBosses:[],
-  pendingHit:null
+  bossState:0,currentBoss:null,bossRound:0,nextBossBpm:150,defeatedBosses:[]
 };
 var bossAlertTimer=null,toastTimer=null;
 
@@ -916,7 +918,6 @@ function drawGiantBoss(beatPhase){
   dctx.restore();
 }
 
-/* 移動速度統一：用 dt（秒）乘以基準 60fps 的比例，任何幀率都同速 */
 function drawStage(beatPhase, dt){
   dctx.clearRect(0,0,dancerW,dancerH);
   if(S.bossState>0){
@@ -931,7 +932,7 @@ function drawStage(beatPhase, dt){
   }else{
     drawScenes(beatPhase);
     var n=dancers.length;
-    var dtScale=dt*60; /* 以 60fps 為基準 */
+    var dtScale=dt*60;
     for(var i=0;i<n;i++){
       var d=dancers[i];
       if(d.dx!==0){
@@ -952,7 +953,7 @@ function dancerLoop(ts){
   if(!lastFrameTs)lastFrameTs=ts;
   var dt=(ts-lastFrameTs)/1000;
   lastFrameTs=ts;
-  if(dt>0.1)dt=0.1; /* 切分頁回來不要跳太遠 */
+  if(dt>0.1)dt=0.1;
   if(dt<0)dt=0;
 
   var beatPhase;
@@ -1127,7 +1128,6 @@ function beginPlay(){
   S.audioStart=ac.currentTime+0.35;S.phase='playing';
   S.roundDone=false;S._shakeLock=false;
   S.bossState=0;S.currentBoss=null;S.bossRound=0;S.nextBossBpm=150;S.defeatedBosses=[];
-  S.pendingHit=null;
   appEl.classList.remove('boss-mode');
   danceStageEl.classList.remove('boss-mode');
   bossHud.classList.remove('active');
@@ -1226,8 +1226,6 @@ function nextRound(){
   updateStageProgression(S.round.index);
   buildSequence();buildNextSeq();updateHUD();
   bpmEl.classList.remove('flash');void bpmEl.offsetWidth;bpmEl.classList.add('flash');
-
-  tryApplyPendingHit();
 }
 function checkRoundEnd(){
   if(!S.round||S.roundDone)return;
@@ -1339,6 +1337,7 @@ function resolveMiss(){
   checkRoundEnd();
 }
 
+/* 空輪按下：只做音效 + 視覺反饋，不再記錄任何預輸入或自動判定 */
 function handleEmptyPress(dir){
   if(ac){
     var t=ac.currentTime;
@@ -1350,32 +1349,6 @@ function handleEmptyPress(dir){
     btn.classList.add('preview-press');
     setTimeout(function(){btn.classList.remove('preview-press')},150);
   }
-  var upcoming=S.next;
-  if(upcoming&&upcoming.notes&&upcoming.notes.length>0){
-    var n0=upcoming.notes[0];
-    if(n0&&!n0.judged){
-      var target=n0.isReverse?REVERSE_MAP[n0.dir]:n0.dir;
-      if(dir===target){
-        S.pendingHit={dir:dir,t:nowRel()};
-      }
-    }
-  }
-}
-function tryApplyPendingHit(){
-  if(!S.pendingHit)return;
-  if(!S.round||S.round.notes.length===0){S.pendingHit=null;return}
-  var n0=S.round.notes[0];
-  if(!n0||n0.judged){S.pendingHit=null;return}
-  var target=n0.isReverse?REVERSE_MAP[n0.dir]:n0.dir;
-  if(S.pendingHit.dir!==target){S.pendingHit=null;return}
-  var beatLen=S.round.beatLen;
-  var earlyBy=n0.time-S.pendingHit.t;
-  if(earlyBy>=-0.4*beatLen&&earlyBy<=1.6*beatLen){
-    S.pendingHit=null;
-    resolveHit(GRADES[0],n0);
-    return;
-  }
-  S.pendingHit=null;
 }
 
 function press(dir){
@@ -1635,9 +1608,15 @@ function deduplicate(arr,key){
   }
   return Object.keys(map).map(function(k){return map[k]});
 }
+/* 過濾開發者／測試帳號（含 TEST、DEV 等） */
+function isHiddenName(name){
+  if(!name)return true;
+  return HIDDEN_NAMES.indexOf(name.toUpperCase())!==-1;
+}
 function filterDev(list){
   return list.filter(function(e){
-    return e&&e.name&&e.name.toUpperCase()!=='SIBU';
+    if(!e||!e.name)return false;
+    return !isHiddenName(e.name);
   });
 }
 function fillBoard(el,list,field,hlTs){
