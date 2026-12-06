@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 · 零封特化版</title>
+<title>專屬預測器 · 零封特化版 (動態置信度)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -116,6 +116,7 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 @keyframes tag-glow-red   { 0%,100%{box-shadow:0 0 2px rgba(255,107,107,.4)} 50%{box-shadow:0 0 12px rgba(255,107,107,.9)} }
 @keyframes tag-glow-blue  { 0%,100%{box-shadow:0 0 2px rgba(77,163,255,.4)} 50%{box-shadow:0 0 12px rgba(77,163,255,.9)} }
 
+/* ===== 零封信心卡 ===== */
 .confidence-card {
   display: flex; align-items: center; gap: 14px;
   background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
@@ -323,8 +324,8 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">零封特化版</span></h1>
-  <p class="sub">專為「零封局」集中度優化。評級只看<b>零封比分前二</b>合計：≥30% 為 S、≥26% A、≥22% B、≥18% C、≥15% D、&lt;15% E。並自動區分「大比分零封」與「小比分零封」傾向與零封方向。</p>
+  <h1>專屬預測器 <span class="version-tag">零封特化版 (動態置信度)</span></h1>
+  <p class="sub">不再受限於前二比分。以<b>「最強單邊零封概率」</b>為核心，無論大比分或小比分零封，只要零封方向純正且概率高，即可獲得 S 級。</p>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -396,12 +397,12 @@ svg { width: 140px; height: 140px; }
       <div id="modeStatus"></div>
       <div id="confBox"></div>
       <div class="grade-legend" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;margin-bottom:14px;padding-top:10px;border-top:1px dashed var(--line);">
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;white-space:nowrap;">S≥30%</span>
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;white-space:nowrap;">A≥26%</span>
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;white-space:nowrap;">B≥22%</span>
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;white-space:nowrap;">C≥18%</span>
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;white-space:nowrap;">D≥15%</span>
-        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;white-space:nowrap;">E&lt;15%</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#FFD700;white-space:nowrap;">S≥30分</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4da3ff;white-space:nowrap;">A≥22分</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#4ade80;white-space:nowrap;">B≥16分</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ffb347;white-space:nowrap;">C≥10分</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#9ca3af;white-space:nowrap;">D≥5分</span>
+        <span style="flex:1;text-align:center;font-size:10px;font-weight:800;padding:3px 2px;border-radius:5px;background:#1a1a1a;border:1px solid var(--line);color:#ff4d4d;white-space:nowrap;">E&lt;5分</span>
       </div>
 
       <div class="scores" id="scores"></div>
@@ -570,7 +571,7 @@ const OU_OPTS_TEAM  = { minBig: 1.5, maxBig: 3.5, minSmall: 0.5, maxSmall: 2.5 }
 const OU_OPTS_TOTAL = { minBig: 1.5, maxBig: 4.5, minSmall: 0.5, maxSmall: 3.5 };
 
 /* ============================================================
- *  Engine（完全不變）
+ *  Engine（不變）
  * ============================================================ */
 const Engine = {
   compute(p) {
@@ -698,17 +699,8 @@ const Engine = {
 };
 
 /* ============================================================
- *  ★ 零封特化評分
+ *  ★ 全新零封置信度評分 (完全廢棄前二比分 P12)
  * ============================================================ */
-function gradeFromP12CS(p12) {
-  if (p12 >= 0.30)  return 0; // S
-  if (p12 >= 0.26)  return 1; // A
-  if (p12 >= 0.22)  return 2; // B
-  if (p12 >= 0.18)  return 3; // C
-  if (p12 >= 0.15)  return 4; // D
-  return 5;                   // E
-}
-
 function calcScores(R) {
   let p00 = 0, pSmall = 0, pMid = 0, pBig = 0;
   let pCleanH = 0, pCleanA = 0;
@@ -734,11 +726,31 @@ function calcScores(R) {
 
   const pCS = p00 + pSmall + pMid + pBig;
 
+  // 🎯 核心指標：找出最大的單邊零封概率
+  const maxCS = Math.max(pCleanH, pCleanA, p00);
+  let mainDir = '無明顯方向';
+  let mainDirColor = '#888';
+  if (maxCS === pCleanH && pCleanH > 0.001) { mainDir = '主隊零封客隊'; mainDirColor = '#ffb347'; }
+  else if (maxCS === pCleanA && pCleanA > 0.001) { mainDir = '客隊零封主隊'; mainDirColor = '#4da3ff'; }
+  else if (maxCS === p00 && p00 > 0.001) { mainDir = '雙零封 0-0'; mainDirColor = '#a78bfa'; }
+
+  // 方向純正度 (最強方向佔總零封的比例)
+  const dirRatio = pCS > 0 ? (maxCS / pCS) : 0;
+  
+  // 最終評分：結合「零封概率」與「方向純正度」
+  const confidenceScore = (maxCS * 100) * dirRatio;
+
+  // 動態給級（根據綜合置信度得分）
+  let gradeIdx = 5; // E
+  if (confidenceScore >= 30) gradeIdx = 0;
+  else if (confidenceScore >= 22) gradeIdx = 1;
+  else if (confidenceScore >= 16) gradeIdx = 2;
+  else if (confidenceScore >= 10) gradeIdx = 3;
+  else if (confidenceScore >= 5)  gradeIdx = 4;
+
+  // 排序出零封下的前二比分（僅用於展示單個比分）
   csList.sort((a, b) => b.p - a.p || (b.h + b.a) - (a.h + a.a));
   const csTop2 = csList.slice(0, 2);
-  const p12 = csTop2.reduce((sum, x) => sum + x.p, 0);
-
-  const gradeIdx = gradeFromP12CS(p12);
 
   const bigRatio = pCS > 0 ? pBig / pCS : 0;
   const smallRatio = pCS > 0 ? (pSmall + p00) / pCS : 0;
@@ -748,51 +760,41 @@ function calcScores(R) {
   else if (smallRatio >= 0.45) { structure = '小比分零封傾向'; structureColor = '#4da3ff'; }
   else                         { structure = '均衡零封結構';   structureColor = '#3ddc97'; }
 
-  let csDir, csDirColor;
-  const maxDir = Math.max(pCleanH, pCleanA, p00);
-  if (maxDir < 1e-6)            { csDir = '無明顯零封方向';   csDirColor = '#888'; }
-  else if (maxDir === p00)      { csDir = '雙零封傾向 (0-0)'; csDirColor = '#a78bfa'; }
-  else if (maxDir === pCleanH)  { csDir = '主隊零封客隊';     csDirColor = '#ffb347'; }
-  else                          { csDir = '客隊零封主隊';     csDirColor = '#4da3ff'; }
-
   return {
     gradeIdx, grade: GRADES[gradeIdx], gradeColor: GRADE_COLORS[gradeIdx],
     gradeLabel: GRADE_LABELS[gradeIdx], action: GRADE_ACTIONS[gradeIdx],
-    pCS, p12, p00, pSmall, pMid, pBig, pCleanH, pCleanA,
+    pCS, p00, pSmall, pMid, pBig, pCleanH, pCleanA,
     bigRatio, smallRatio, structure, structureColor,
-    csDir, csDirColor,
+    maxCS, mainDir, mainDirColor, dirRatio, confidenceScore,
     csTop2,
-    P1: csTop2[0] ? csTop2[0].p : 0,
-    P2: csTop2[1] ? csTop2[1].p : 0,
-    P12: p12,
     sumLambda: R.lH + R.lA
   };
 }
 
 /* ============================================================
- *  渲染：零封信心卡
+ *  渲染：零封信心卡 (大字顯示最強單邊零封率)
  * ============================================================ */
 function renderConfidence(R, CF) {
-  const p12Str = (CF.P12 * 100).toFixed(1);
+  const maxCsStr = (CF.maxCS * 100).toFixed(1);
   const pcsStr = (CF.pCS * 100).toFixed(1);
+  const ratioStr = (CF.dirRatio * 100).toFixed(1);
 
   $('confBox').innerHTML = `
     <div class="confidence-card" style="border-color:${CF.gradeColor}; box-shadow:0 0 20px -8px ${CF.gradeColor};">
       <div class="conf-grade" style="color:${CF.gradeColor}; text-shadow:0 0 16px ${CF.gradeColor}88;">${CF.grade}</div>
       <div class="conf-body">
-        <div class="conf-score">${p12Str}<small> %</small></div>
-        <div class="conf-label">零封前二集中度</div>
+        <div class="conf-score">${maxCsStr}<small> %</small></div>
+        <div class="conf-label">最強單邊零封概率</div>
       </div>
       <div class="conf-mid">
         <div class="conf-metrics">
           <span>零封覆蓋 <b>${pcsStr}%</b></span>
+          <span>方向純正度 <b>${ratioStr}%</b></span>
           <span>小比分 <b>${(CF.pSmall * 100).toFixed(1)}%</b></span>
           <span>大比分 <b>${(CF.pBig * 100).toFixed(1)}%</b></span>
-          <span>0-0 <b>${(CF.p00 * 100).toFixed(1)}%</b></span>
         </div>
         <div class="conf-action" style="color:${CF.gradeColor}; border-color:${CF.gradeColor}; background:${CF.gradeColor}1f; text-shadow:0 0 8px ${CF.gradeColor}55;">${CF.action}</div>
-        <div style="font-size:11px;font-weight:700;color:${CF.structureColor};margin-top:2px;">${CF.structure}</div>
-        <div style="font-size:11px;font-weight:700;color:${CF.csDirColor};margin-top:1px;">${CF.csDir}</div>
+        <div style="font-size:11px;font-weight:700;color:${CF.mainDirColor};margin-top:2px;">${CF.mainDir} (置信度 ${CF.confidenceScore.toFixed(1)}分)</div>
       </div>
     </div>
   `;
@@ -869,7 +871,6 @@ $('clear').addEventListener('click', () => {
   });
   $('result').classList.remove('show');
 });
-
 $('go').addEventListener('click', () => predict(false));
 
 /* ============================================================
@@ -1121,11 +1122,11 @@ function predict(skipScroll) {
     return '';
   };
 
-  /* 零封首選 / 次選 */
+  /* 零封首選 / 次選（展示具體比分） */
   $('scores').innerHTML = CF.csTop2.map((s, idx) => `
     <div class="score ${idx === 0 ? 'one' : ''}">
       ${getStar(s)}
-      <div class="tag">${idx === 0 ? '零封首選' : '零封次選'}</div>
+      <div class="tag">${idx === 0 ? '零封首選比分' : '零封次選比分'}</div>
       <div class="big">${s.h} - ${s.a}</div>
       <div class="pct">機率 <b>${pct(s.p)}</b></div>
     </div>
