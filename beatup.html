@@ -77,8 +77,6 @@ input{-webkit-user-select:text;user-select:text}
 #danceStage.boss-mode{border-color:#ff3860;background:radial-gradient(circle at 50% 50%,rgba(255,0,0,.2),transparent),#110000;box-shadow:inset 0 0 50px rgba(255,0,0,.5)}
 #dancers{width:100%;height:100%;display:block}
 #pad{position:relative;z-index:1;flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:8px;padding:4px 12px 8px}
-#pad.four{grid-template-rows:repeat(2,1fr)}
-#pad.four .dir-btn[data-dir="left"],#pad.four .dir-btn[data-dir="right"]{display:none}
 .dir-btn{border:2px solid rgba(0,245,255,.22);background:rgba(0,245,255,.045);border-radius:18px;display:grid;place-items:center;color:rgba(120,235,255,.72);font-family:inherit;touch-action:manipulation;transition:transform .05s,background .08s,border-color .08s,color .08s,box-shadow .08s}
 .dir-btn svg{width:clamp(30px,50%,64px);aspect-ratio:1;height:auto;fill:currentColor;display:block}
 .dir-btn.active{background:rgba(0,245,255,.3);border-color:#00f5ff;color:#fff;transform:scale(.95)}
@@ -109,9 +107,6 @@ input{-webkit-user-select:text;user-select:text}
 .lvl-info{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#7cf9ff}
 .exp-track{width:100%;height:6px;background:rgba(0,245,255,.15);border-radius:3px;overflow:hidden}
 .exp-fill{height:100%;background:linear-gradient(90deg,#00f5ff,#4dffd2);width:0%;transition:width .3s}
-#modeSelect{display:flex;gap:8px;margin:2px 0;flex-wrap:wrap;justify-content:center}
-.mode-btn{padding:9px 13px;border-radius:11px;border:1px solid rgba(0,245,255,.28);background:rgba(0,245,255,.055);color:rgba(175,220,255,.7);font-size:11px;font-weight:800;cursor:pointer}
-.mode-btn.active{background:linear-gradient(135deg,rgba(0,245,255,.30),rgba(77,255,210,.18));border-color:#00f5ff;color:#fff}
 #ovBtn{margin-top:8px;padding:14px 52px;font-size:17px;font-weight:800;letter-spacing:5px;color:#04121a;border:none;border-radius:40px;background:linear-gradient(135deg,#00f5ff,#4dffd2);box-shadow:0 0 34px rgba(0,245,255,.55);cursor:pointer}
 #ovBtn:disabled{opacity:.35;box-shadow:none;cursor:not-allowed}
 #ovStats{display:none;flex-direction:column;gap:5px;width:100%;max-width:300px;margin-bottom:10px}
@@ -181,10 +176,6 @@ input{-webkit-user-select:text;user-select:text}
         <div class="exp-track"><div id="expFill" class="exp-fill"></div></div>
       </div>
       <div id="ovDesc">Press arrows. <span style="color:#ff3860">RED</span> means OPPOSITE.<br>Boss appears every 50 BPM starting at 150.<br><span style="color:#ffd23f">DLC:</span> BOSS DEFEAT +50000 • 10 BOSSES</div>
-      <div id="modeSelect">
-        <button class="mode-btn active" data-mode="six" type="button">6-DIR</button>
-        <button class="mode-btn" data-mode="four" type="button">4-DIR</button>
-      </div>
       <div id="ovStats"></div>
       <button id="ovBtn" disabled>START</button>
       <div id="devPanel"><button id="devWipeBtn" type="button">🗑 WIPE ALL LEADERBOARDS</button></div>
@@ -202,7 +193,6 @@ input{-webkit-user-select:text;user-select:text}
 'use strict';
 
 var DIRS_SIX=['ul','ur','left','right','dl','dr'];
-var DIRS_FOUR=['ul','ur','dl','dr'];
 var REVERSE_MAP={ul:'dr',ur:'dl',left:'right',right:'left',dl:'ur',dr:'ul'};
 var PRE_BEATS=4,ROUND_NOTES=8,START_BPM=100,BPM_STEP=5;
 var LB_SIZE=20,NAME_MAX=12;
@@ -330,8 +320,8 @@ var scoreEl=$('score'),bpmEl=$('bpm'),xperEl=$('xper'),hpBar=$('hpBar'),
   ovStats=$('ovStats'),nameInput=$('nameInput'),avatarInput=$('avatarInput'),
   avatarPick=$('avatarPick'),avatarPreview=$('avatarPreview'),profileBox=$('profileBox'),
   scoreBoardEl=$('scoreBoard'),bpmBoardEl=$('bpmBoard'),comboBoardEl=$('comboBoard'),
-  ovBtn=$('ovBtn'),muteBtn=$('muteBtn'),stopBtn=$('stopBtn'),modeSelect=$('modeSelect'),
-  modeBtns=modeSelect.querySelectorAll('.mode-btn'),lvlText=$('lvlText'),
+  ovBtn=$('ovBtn'),muteBtn=$('muteBtn'),stopBtn=$('stopBtn'),
+  lvlText=$('lvlText'),
   expText=$('expText'),expFill=$('expFill'),toastEl=$('toast'),
   appEl=$('app'),devPanel=$('devPanel'),devWipeBtn=$('devWipeBtn'),
   bossHud=$('bossHud'),bossName=$('bossName'),bossHpFill=$('bossHpFill'),
@@ -339,10 +329,11 @@ var scoreEl=$('score'),bpmEl=$('bpm'),xperEl=$('xper'),hpBar=$('hpBar'),
 
 var P={level:1,exp:0};
 var S={
-  phase:'idle',muted:false,mode:'six',name:'',avatar:null,
+  phase:'idle',muted:false,name:'',avatar:null,
   bpm:START_BPM,score:0,xper:0,peakXPer:0,hp:CFG.maxHp,
   audioStart:0,round:null,next:null,nextNext:null,ptr:0,rafId:null,roundDone:false,_shakeLock:false,
-  bossState:0,currentBoss:null,bossRound:0,nextBossBpm:150,defeatedBosses:[]
+  bossState:0,currentBoss:null,bossRound:0,nextBossBpm:150,defeatedBosses:[],
+  pendingHit:null
 };
 var bossAlertTimer=null,toastTimer=null;
 
@@ -480,11 +471,9 @@ function playBass(t,freq,vol,dur){
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
 }
-/* 空輪倒數：嚴格只有 4 聲（b=4,5,6,7 → 3、2、1、GO）
-   b=0,1,2,3 完全不播放任何聲音，避免被聽成額外倒數聲 */
 function scheduleCountdownBeats(abs,beatLen,type){
   if(!ac)return;
-  var strongFrom=ROUND_NOTES-4; /* 4 */
+  var strongFrom=ROUND_NOTES-4;
   for(var b=strongFrom;b<ROUND_NOTES;b++){
     var tt=abs+b*beatLen;
     var isGo=(b===ROUND_NOTES-1);
@@ -555,18 +544,21 @@ function addHero(){
   });
 }
 function addDancer(customBoss){
-  if(dancers.length>=MAX_DANCERS&&!customBoss)return;
   if(customBoss){
-    dancers.push({
+    /* 擊敗後的魔王加入舞台：unshift 放最底層，不擋小生物 */
+    /* 造型/大小跟 boss 戰鬥時一樣：baseScale = 3 */
+    dancers.unshift({
       name:customBoss.name,type:'boss',bossId:customBoss.id,
       color:customBoss.color,accent:customBoss.accent,
       armPhase:0,bouncePhase:Math.random()*Math.PI*2,
+      armAmp:0,bounceAmp:2+Math.random()*2,
       speedMult:0.8+Math.random()*0.4,
       x:0.1+Math.random()*0.8,dx:(Math.random()-0.5)*0.02,
-      yOffset:Math.random()*20,animStyle:0,baseScale:0.55
+      yOffset:Math.random()*20,animStyle:0,baseScale:3
     });
     return;
   }
+  if(dancers.length>=MAX_DANCERS)return;
   var a=ANIMALS[(Math.random()*ANIMALS.length)|0];
   var isMoving=Math.random()>0.5;
   var dx=isMoving?(Math.random()*0.015+0.005)*(Math.random()>0.5?1:-1):0;
@@ -593,6 +585,10 @@ function getDancerScale(){
   if(dancers.length>35)base=0.6;
   return base;
 }
+function getBossById(id){
+  for(var i=0;i<BOSSES.length;i++){if(BOSSES[i].id===id)return BOSSES[i]}
+  return null;
+}
 function updateStageProgression(roundIndex){
   if(S.bossState===0){
     for(var i=0;i<dancers.length;i++){
@@ -601,6 +597,73 @@ function updateStageProgression(roundIndex){
     if(roundIndex>0)addDancer();
   }
 }
+
+/* 繪製 Boss 造型（本地座標系，中心為 0,0，範圍約 -16~+16） */
+function drawBossBody(b){
+  dctx.fillStyle=b.color;
+  if(b.id==='reaper'){
+    dctx.beginPath();dctx.moveTo(0,-15);dctx.lineTo(10,10);dctx.lineTo(-10,10);dctx.fill();
+    dctx.fillStyle=b.accent;dctx.fillRect(-4,-5,3,3);dctx.fillRect(2,-5,3,3);
+    dctx.fillStyle='#000';dctx.fillRect(-1.5,-6,1.5,1.5);dctx.fillRect(1,-6,1.5,1.5);
+  }else if(b.id==='dragon'){
+    dctx.fillRect(-8,-8,16,16);
+    dctx.fillStyle=b.accent;dctx.fillRect(-4,-4,8,8);
+    dctx.fillStyle='#000';dctx.fillRect(-5,-6,3,3);dctx.fillRect(2,-6,3,3);
+    dctx.fillStyle=b.color;dctx.fillRect(-12,-2,4,10);dctx.fillRect(8,-2,4,10);
+  }else if(b.id==='mecha'){
+    dctx.fillRect(-10,-10,20,20);
+    dctx.fillStyle=b.accent;dctx.fillRect(-6,-6,12,12);
+    dctx.fillStyle='#000';dctx.fillRect(-8,-8,3,3);dctx.fillRect(5,-8,3,3);
+    dctx.fillStyle=b.accent;dctx.fillRect(-12,0,4,12);dctx.fillRect(8,0,4,12);
+  }else if(b.id==='eye'){
+    dctx.beginPath();dctx.ellipse(0,0,14,8,0,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle=b.accent;dctx.beginPath();dctx.arc(0,0,6,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle='#000';dctx.beginPath();dctx.arc(0,0,3,0,Math.PI*2);dctx.fill();
+  }else if(b.id==='titan'){
+    dctx.fillRect(-12,-12,24,24);
+    dctx.fillStyle=b.accent;dctx.fillRect(-8,-2,16,4);
+    dctx.fillStyle='#000';dctx.fillRect(-6,-8,4,4);dctx.fillRect(2,-8,4,4);
+  }else if(b.id==='queen'){
+    dctx.beginPath();dctx.moveTo(0,-15);dctx.lineTo(10,10);dctx.lineTo(-10,10);dctx.fill();
+    dctx.fillStyle=b.accent;
+    dctx.fillRect(-8,-13,16,2);
+    dctx.beginPath();
+    dctx.moveTo(-8,-13);dctx.lineTo(-6,-17);dctx.lineTo(-4,-13);
+    dctx.lineTo(-2,-17);dctx.lineTo(0,-13);dctx.lineTo(2,-17);
+    dctx.lineTo(4,-13);dctx.lineTo(6,-17);dctx.lineTo(8,-13);
+    dctx.fill();
+  }else if(b.id==='omega'){
+    dctx.fillRect(-12,-12,24,24);
+    dctx.fillStyle=b.accent;dctx.fillRect(-7,-7,14,14);
+    dctx.beginPath();dctx.arc(0,0,4,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle='#000';
+    dctx.fillRect(-8,-8,3,3);dctx.fillRect(5,-8,3,3);
+    dctx.fillStyle=b.accent;
+    dctx.fillRect(-14,-2,2,14);dctx.fillRect(12,-2,2,14);
+  }else if(b.id==='abyss'){
+    dctx.beginPath();dctx.ellipse(0,0,16,10,0,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle=b.accent;dctx.beginPath();dctx.arc(0,0,5,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle='#000';dctx.beginPath();dctx.arc(0,0,2,0,Math.PI*2);dctx.fill();
+    dctx.fillStyle=b.accent;
+    for(var i=0;i<6;i++){
+      var a=i*Math.PI/3;
+      dctx.fillRect(Math.cos(a)*16-1,Math.sin(a)*10-1,2,2);
+    }
+  }else if(b.id==='fang'){
+    dctx.fillRect(-9,-8,18,16);
+    dctx.fillStyle=b.accent;dctx.fillRect(-6,-5,12,4);
+    dctx.fillStyle='#000';dctx.fillRect(-5,-6,3,3);dctx.fillRect(2,-6,3,3);
+    dctx.fillStyle='#fff';dctx.fillRect(-4,6,2,4);dctx.fillRect(-1,6,2,4);dctx.fillRect(2,6,2,4);
+  }else if(b.id==='glacier'){
+    dctx.beginPath();
+    dctx.moveTo(0,-16);dctx.lineTo(12,0);dctx.lineTo(6,12);
+    dctx.lineTo(-6,12);dctx.lineTo(-12,0);dctx.closePath();
+    dctx.fill();
+    dctx.fillStyle=b.accent;dctx.fillRect(-6,-6,12,4);
+    dctx.fillStyle='#000';dctx.fillRect(-5,-4,3,3);dctx.fillRect(2,-4,3,3);
+  }
+}
+
 function drawEntity(x,y,d,t){
   var phase=t*d.speedMult*Math.PI*2;
   var swing=Math.sin(phase+d.armPhase)*(d.armAmp||3);
@@ -614,12 +677,21 @@ function drawEntity(x,y,d,t){
   dctx.save();
   dctx.translate(x+offsetX,y+offsetY);
   dctx.rotate(rot);
-  var globalScale=(d.type==='hero')?1.0:getDancerScale();
+  var globalScale=(d.type==='hero'||d.type==='boss')?1.0:getDancerScale();
   dctx.scale(sX*d.baseScale*globalScale,sY*d.baseScale*globalScale);
 
   var py=0,s=1.5,col=d.color,dark=d.dark||d.color;
 
-  if(d.type==='hero'){
+  if(d.type==='boss'){
+    var bossRef=getBossById(d.bossId);
+    if(bossRef){
+      dctx.shadowColor=bossRef.accent;
+      dctx.shadowBlur=20;
+      drawBossBody(bossRef);
+      dctx.shadowBlur=0;
+    }
+  }
+  else if(d.type==='hero'){
     dctx.fillStyle='#5d4037';
     dctx.fillRect(-2.8*s,py-0.8*s,2.2*s,0.9*s);
     dctx.fillRect(0.6*s,py-0.8*s,2.2*s,0.9*s);
@@ -691,13 +763,6 @@ function drawEntity(x,y,d,t){
     dctx.fillStyle='#ffd23f';
     dctx.fillText(lvText,0,lvCY);
     dctx.textBaseline='alphabetic';dctx.textAlign='left';
-  }
-  else if(d.type==='boss'){
-    dctx.fillStyle=col;
-    dctx.beginPath();dctx.arc(0,-10,8,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle=d.accent;
-    dctx.fillRect(-4,-12,8,4);
-    dctx.fillRect(-6,-6,12,6);
   }
   else if(d.type==='dino'){
     dctx.fillStyle=col;
@@ -777,6 +842,7 @@ function drawEntity(x,y,d,t){
   }
   dctx.restore();
 }
+
 function drawScenes(beatPhase){
   var pulse=Math.pow(1-beatPhase,3);
   if(unlockedScenes>=1){
@@ -832,6 +898,7 @@ function drawScenes(beatPhase){
     dctx.globalAlpha=1;
   }
 }
+
 function drawGiantBoss(beatPhase){
   if(!S.currentBoss)return;
   var b=S.currentBoss;
@@ -844,71 +911,10 @@ function drawGiantBoss(beatPhase){
   dctx.scale(scale,scale);
   dctx.shadowColor=b.accent;
   dctx.shadowBlur=20+Math.sin(beatPhase*Math.PI*2)*10;
-  dctx.fillStyle=b.color;
-
-  if(b.id==='reaper'){
-    dctx.beginPath();dctx.moveTo(0,-15);dctx.lineTo(10,10);dctx.lineTo(-10,10);dctx.fill();
-    dctx.fillStyle=b.accent;dctx.fillRect(-4,-5,3,3);dctx.fillRect(2,-5,3,3);
-    dctx.fillStyle='#000';dctx.fillRect(-1.5,-6,1.5,1.5);dctx.fillRect(1,-6,1.5,1.5);
-  }else if(b.id==='dragon'){
-    dctx.fillRect(-8,-8,16,16);
-    dctx.fillStyle=b.accent;dctx.fillRect(-4,-4,8,8);
-    dctx.fillStyle='#000';dctx.fillRect(-5,-6,3,3);dctx.fillRect(2,-6,3,3);
-    dctx.fillStyle=b.color;dctx.fillRect(-12,-2,4,10);dctx.fillRect(8,-2,4,10);
-  }else if(b.id==='mecha'){
-    dctx.fillRect(-10,-10,20,20);
-    dctx.fillStyle=b.accent;dctx.fillRect(-6,-6,12,12);
-    dctx.fillStyle='#000';dctx.fillRect(-8,-8,3,3);dctx.fillRect(5,-8,3,3);
-    dctx.fillStyle=b.accent;dctx.fillRect(-12,0,4,12);dctx.fillRect(8,0,4,12);
-  }else if(b.id==='eye'){
-    dctx.beginPath();dctx.ellipse(0,0,14,8,0,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle=b.accent;dctx.beginPath();dctx.arc(0,0,6,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle='#000';dctx.beginPath();dctx.arc(0,0,3,0,Math.PI*2);dctx.fill();
-  }else if(b.id==='titan'){
-    dctx.fillRect(-12,-12,24,24);
-    dctx.fillStyle=b.accent;dctx.fillRect(-8,-2,16,4);
-    dctx.fillStyle='#000';dctx.fillRect(-6,-8,4,4);dctx.fillRect(2,-8,4,4);
-  }else if(b.id==='queen'){
-    dctx.beginPath();dctx.moveTo(0,-15);dctx.lineTo(10,10);dctx.lineTo(-10,10);dctx.fill();
-    dctx.fillStyle=b.accent;
-    dctx.fillRect(-8,-13,16,2);
-    dctx.beginPath();
-    dctx.moveTo(-8,-13);dctx.lineTo(-6,-17);dctx.lineTo(-4,-13);
-    dctx.lineTo(-2,-17);dctx.lineTo(0,-13);dctx.lineTo(2,-17);
-    dctx.lineTo(4,-13);dctx.lineTo(6,-17);dctx.lineTo(8,-13);
-    dctx.fill();
-  }else if(b.id==='omega'){
-    dctx.fillRect(-12,-12,24,24);
-    dctx.fillStyle=b.accent;dctx.fillRect(-7,-7,14,14);
-    dctx.beginPath();dctx.arc(0,0,4,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle='#000';
-    dctx.fillRect(-8,-8,3,3);dctx.fillRect(5,-8,3,3);
-    dctx.fillStyle=b.accent;
-    dctx.fillRect(-14,-2,2,14);dctx.fillRect(12,-2,2,14);
-  }else if(b.id==='abyss'){
-    dctx.beginPath();dctx.ellipse(0,0,16,10,0,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle=b.accent;dctx.beginPath();dctx.arc(0,0,5,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle='#000';dctx.beginPath();dctx.arc(0,0,2,0,Math.PI*2);dctx.fill();
-    dctx.fillStyle=b.accent;
-    for(var i=0;i<6;i++){
-      var a=i*Math.PI/3;
-      dctx.fillRect(Math.cos(a)*16-1,Math.sin(a)*10-1,2,2);
-    }
-  }else if(b.id==='fang'){
-    dctx.fillRect(-9,-8,18,16);
-    dctx.fillStyle=b.accent;dctx.fillRect(-6,-5,12,4);
-    dctx.fillStyle='#000';dctx.fillRect(-5,-6,3,3);dctx.fillRect(2,-6,3,3);
-    dctx.fillStyle='#fff';dctx.fillRect(-4,6,2,4);dctx.fillRect(-1,6,2,4);dctx.fillRect(2,6,2,4);
-  }else if(b.id==='glacier'){
-    dctx.beginPath();
-    dctx.moveTo(0,-16);dctx.lineTo(12,0);dctx.lineTo(6,12);
-    dctx.lineTo(-6,12);dctx.lineTo(-12,0);dctx.closePath();
-    dctx.fill();
-    dctx.fillStyle=b.accent;dctx.fillRect(-6,-6,12,4);
-    dctx.fillStyle='#000';dctx.fillRect(-5,-4,3,3);dctx.fillRect(2,-4,3,3);
-  }
+  drawBossBody(b);
   dctx.restore();
 }
+
 function drawStage(beatPhase){
   dctx.clearRect(0,0,dancerW,dancerH);
   if(S.bossState>0){
@@ -979,7 +985,7 @@ function makeRound(index,bpm,startRel,type,boss,bossRoundNum){
   var notes=[];
   type=(type===undefined)?RT_NORMAL:type;
   if(type===RT_NORMAL||type===RT_BOSS_FIGHT){
-    var dirs=S.mode==='four'?DIRS_FOUR:DIRS_SIX;
+    var dirs=DIRS_SIX;
     for(var i=0;i<ROUND_NOTES;i++){
       notes.push({
         dir:dirs[(Math.random()*dirs.length)|0],
@@ -1035,9 +1041,7 @@ function scheduleRound(r){
   var st=r.style;
   styleText.textContent=st.name;
   var abs=S.audioStart+r.startRel;
-  var roundDur=ROUND_NOTES*r.beatLen;
   if(r.notes.length===0){
-    /* 空輪：只有純 4 聲倒數，沒有 drone、沒有額外 beep */
     if(r.type===RT_BOSS_INTRO){
       scheduleCountdownBeats(abs,r.beatLen,RT_BOSS_INTRO);
     }else if(r.type===RT_BOSS_REST){
@@ -1112,6 +1116,7 @@ function beginPlay(){
   S.audioStart=ac.currentTime+0.35;S.phase='playing';
   S.roundDone=false;S._shakeLock=false;
   S.bossState=0;S.currentBoss=null;S.bossRound=0;S.nextBossBpm=150;S.defeatedBosses=[];
+  S.pendingHit=null;
   appEl.classList.remove('boss-mode');
   danceStageEl.classList.remove('boss-mode');
   bossHud.classList.remove('active');
@@ -1121,7 +1126,6 @@ function beginPlay(){
   unlockedScenes=0;
   addHero();
 
-  modeSelect.style.display='flex';
   ovTitle.textContent='BEAT UP';ovTitle.classList.remove('over');
   ovDesc.innerHTML='Press arrows. <span style="color:#ff3860">RED</span> means OPPOSITE.<br>Boss appears every 50 BPM starting at 150.<br><span style="color:#ffd23f">DLC:</span> BOSS DEFEAT +50000 • 10 BOSSES';
   ovStats.classList.remove('show');
@@ -1133,7 +1137,6 @@ function beginPlay(){
   S.next=planNextRound(S.round);
   S.nextNext=planNextRound(S.next);
 
-  /* 開場倒數：嚴格 4 聲（3、2、1、GO），第 4 聲用 click + tone 加重，不用 kick 避免低頻被聽成額外一聲 */
   var countdownBeatLen=60/START_BPM;
   for(var i=0;i<PRE_BEATS;i++){
     var tt=S.audioStart+i*countdownBeatLen;
@@ -1188,7 +1191,7 @@ function nextRound(){
     S.score+=BOSS_DEFEAT_SCORE;
     showToast('★ BOSS DEFEATED! +'+BOSS_DEFEAT_SCORE,2600);
     if(prevBoss){
-      addDancer(prevBoss);
+      addDancer(prevBoss); /* 魔王加入舞台（最底層、造型/大小跟戰鬥時一樣） */
       S.defeatedBosses.push(prevBoss);
     }
     if(unlockedScenes<6)unlockedScenes++;
@@ -1212,6 +1215,8 @@ function nextRound(){
   updateStageProgression(S.round.index);
   buildSequence();buildNextSeq();updateHUD();
   bpmEl.classList.remove('flash');void bpmEl.offsetWidth;bpmEl.classList.add('flash');
+
+  tryApplyPendingHit();
 }
 function checkRoundEnd(){
   if(!S.round||S.roundDone)return;
@@ -1260,7 +1265,6 @@ function gameOver(reason,skipSave){
     '<div class="res-row"><span>BOSSES SLAIN</span><b>'+S.defeatedBosses.length+'</b></div>';
   ovStats.classList.add('show');
   profileBox.style.display='flex';
-  modeSelect.style.display='none';
   ovBtn.textContent='RETRY';
 
   if(skipSave){
@@ -1293,7 +1297,6 @@ function resolveHit(g,note){
       if(el)el.innerHTML=arrowSVG(REVERSE_MAP[note.dir]);
     }
   }
-  /* 分數固定：P500 / G250 / C125 / B25；魔王戰期間 0 分；無任何加成或減免 */
   var scoreVal=g.base;
   if(S.round.type===RT_BOSS_FIGHT)scoreVal=0;
   S.score+=scoreVal;
@@ -1325,7 +1328,6 @@ function resolveMiss(){
   checkRoundEnd();
 }
 
-/* Boss 前後空輪：正選位預覽按下反饋（音效+金光，不計分） */
 function handleEmptyPress(dir){
   if(ac){
     var t=ac.currentTime;
@@ -1337,6 +1339,32 @@ function handleEmptyPress(dir){
     btn.classList.add('preview-press');
     setTimeout(function(){btn.classList.remove('preview-press')},150);
   }
+  var upcoming=S.next;
+  if(upcoming&&upcoming.notes&&upcoming.notes.length>0){
+    var n0=upcoming.notes[0];
+    if(n0&&!n0.judged){
+      var target=n0.isReverse?REVERSE_MAP[n0.dir]:n0.dir;
+      if(dir===target){
+        S.pendingHit={dir:dir,t:nowRel()};
+      }
+    }
+  }
+}
+function tryApplyPendingHit(){
+  if(!S.pendingHit)return;
+  if(!S.round||S.round.notes.length===0){S.pendingHit=null;return}
+  var n0=S.round.notes[0];
+  if(!n0||n0.judged){S.pendingHit=null;return}
+  var target=n0.isReverse?REVERSE_MAP[n0.dir]:n0.dir;
+  if(S.pendingHit.dir!==target){S.pendingHit=null;return}
+  var beatLen=S.round.beatLen;
+  var earlyBy=n0.time-S.pendingHit.t;
+  if(earlyBy>=-0.4*beatLen&&earlyBy<=1.6*beatLen){
+    S.pendingHit=null;
+    resolveHit(GRADES[0],n0);
+    return;
+  }
+  S.pendingHit=null;
 }
 
 function press(dir){
@@ -1389,7 +1417,6 @@ function checkTimeout(t){
   }
 }
 
-/* 主序列：空輪時把下一輪方向直接放到「正選位」 */
 function buildSequence(){
   seqEl.innerHTML='';
   if(!S.round)return;
@@ -1419,7 +1446,6 @@ function buildSequence(){
   }
 }
 
-/* NEXT：空輪時顯示「再下一輪」；正常輪顯示下一輪 */
 function buildNextSeq(){
   nextSeqEl.innerHTML='';
   if(!S.next)return;
@@ -1740,14 +1766,6 @@ nameInput.oninput=function(){
   this.classList.remove('err');
   try{localStorage.setItem(LS_NAME,this.value)}catch(e){}
 };
-
-modeBtns.forEach(function(btn){
-  btn.onclick=function(){
-    S.mode=this.dataset.mode;
-    modeBtns.forEach(function(b){b.classList.toggle('active',b===btn)});
-    padEl.classList.toggle('four',S.mode==='four');
-  };
-});
 
 ovBtn.onclick=startGame;
 stopBtn.onclick=function(){if(S.phase==='playing')gameOver('STOPPED',true)};
