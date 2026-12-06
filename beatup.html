@@ -338,7 +338,6 @@ var S={
 };
 var bossAlertTimer=null,toastTimer=null;
 
-/* ============= PLAYER ============= */
 function getExpNeeded(lvl){return Math.floor(100*Math.pow(lvl,1.2))}
 function savePlayer(){try{localStorage.setItem(LS_PLAYER,JSON.stringify(P))}catch(e){}}
 function loadPlayer(){
@@ -370,7 +369,6 @@ function showToast(txt,ms){
   toastTimer=setTimeout(function(){toastEl.classList.remove('show')},ms||1800);
 }
 
-/* ============= ARROW ============= */
 var P_LEFT='M2 12 L11 3 L11 9 L22 9 L22 15 L11 15 L11 21 Z';
 var P_RIGHT='M22 12 L13 21 L13 15 L2 15 L2 9 L13 9 L13 3 Z';
 function arrowSVG(dir){
@@ -391,7 +389,6 @@ DIRS_SIX.forEach(function(dir){
   padEl.appendChild(btn);
 });
 
-/* ============= AUDIO ============= */
 var ac,master,noiseBuf;
 function initAudio(){
   if(ac)return;
@@ -486,7 +483,6 @@ function scheduleCountdownBeats(abs,beatLen,type){
   }
 }
 
-/* ============= GAME OVER BGM ============= */
 var overMusicId=null;
 function startOverMusic(){
   stopOverMusic();
@@ -509,7 +505,6 @@ function startOverMusic(){
 }
 function stopOverMusic(){if(overMusicId){clearInterval(overMusicId);overMusicId=null}}
 
-/* ============= DANCERS ============= */
 var dctx=dancerCanvas.getContext('2d');
 var dancers=[];
 var dancerW=400,dancerH=120;
@@ -966,7 +961,6 @@ function dancerLoop(ts){
   requestAnimationFrame(dancerLoop);
 }
 
-/* ============= MUSIC ============= */
 function mulberry32(a){
   return function(){
     a|=0;a=a+0x6D2B79F5|0;
@@ -1091,7 +1085,6 @@ function scheduleRound(r){
   }
 }
 
-/* ============= GAME FLOW ============= */
 function startGame(){
   if(S.phase==='playing'||S.phase==='starting')return;
   S.name=nameInput.value;
@@ -1294,7 +1287,6 @@ function gameOver(reason,skipSave){
   });
 }
 
-/* ============= JUDGE / INPUT ============= */
 function resolveHit(g,note){
   note.judged=true;note.grade=g.key;
   if(note.isReverse){
@@ -1335,24 +1327,12 @@ function resolveMiss(){
   checkRoundEnd();
 }
 
-/* 空輪按下：只有極輕微音效 + 短暫低調的青色按下反饋（不判定、不影響下一輪） */
-function handleEmptyPress(dir){
-  if(ac){
-    playClick(ac.currentTime, 0.15);
-  }
-  var btn=padEl.querySelector('[data-dir="'+dir+'"]');
-  if(btn){
-    btn.classList.add('active');
-    setTimeout(function(){btn.classList.remove('active')},100);
-  }
-}
-
+/* 空輪期間：按下完全沒有任何反應（無音效、無視覺、無判定） */
 function press(dir){
   if(S.phase!=='playing'||!S.round)return;
   if(ac&&ac.state!=='running')ac.resume();
 
   if(S.round.notes.length===0){
-    handleEmptyPress(dir);
     return;
   }
 
@@ -1372,7 +1352,6 @@ function press(dir){
   resolveHit(g,note);
 }
 
-/* ============= LOOP / RENDER ============= */
 function nowRel(){return ac?(ac.currentTime-S.audioStart):0}
 function loop(){
   if(S.phase!=='playing')return;
@@ -1542,7 +1521,6 @@ function showJudge(label,key){
   judgeEl.textContent=label;judgeEl.className='show '+key;
 }
 
-/* ============= LEADERBOARD ============= */
 function loadName(){try{return localStorage.getItem(LS_NAME)||''}catch(e){return''}}
 function loadAvatar(){try{return localStorage.getItem(LS_AVATAR)||null}catch(e){return null}}
 function setAvatarPreview(d){avatarPreview.innerHTML=d?'<img src="'+d+'">':DEFAULT_AVATAR_SVG}
@@ -1700,7 +1678,6 @@ async function saveScore(name,finalScore){
   return entry.ts;
 }
 
-/* ============= DEV MODE ============= */
 var devClicks=0,devTimer=null;
 ovDev.addEventListener('click',function(){
   devClicks++;
@@ -1729,7 +1706,6 @@ devWipeBtn.onclick=async function(){
   showToast('✔ LEADERBOARDS WIPED',1800);
 };
 
-/* ============= INIT ============= */
 loadPlayer();
 
 avatarInput.onchange=function(e){
