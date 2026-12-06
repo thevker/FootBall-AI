@@ -81,7 +81,6 @@ input{-webkit-user-select:text;user-select:text}
 .dir-btn svg{width:clamp(30px,50%,64px);aspect-ratio:1;height:auto;fill:currentColor;display:block}
 .dir-btn .key-hint{position:absolute;bottom:4px;right:6px;font-size:9px;font-weight:900;letter-spacing:.5px;color:rgba(140,200,255,.55);pointer-events:none}
 .dir-btn.active{background:rgba(0,245,255,.3);border-color:#00f5ff;color:#fff;transform:scale(.95)}
-.dir-btn.preview-press{background:rgba(255,210,63,.32);border-color:#ffd23f;color:#fff;transform:scale(.96);box-shadow:0 0 18px rgba(255,210,63,.65)}
 #footer{position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));border-top:1px solid rgba(0,245,255,.1);background:rgba(0,0,0,.35)}
 .ctrl-btn{width:32px;height:32px;flex-shrink:0;border-radius:10px;border:1px solid rgba(0,245,255,.25);background:rgba(0,245,255,.07);color:#7cf9ff;font-size:15px;font-weight:700;display:grid;place-items:center;transition:.15s;cursor:pointer}
 .ctrl-btn.on{background:rgba(0,245,255,.3);border-color:#00f5ff}
@@ -212,7 +211,6 @@ var LS_BOARD_SCORE='beatup_local_score';
 var LS_BOARD_BPM='beatup_local_bpm';
 var LS_BOARD_COMBO='beatup_local_combo';
 
-/* 隱藏名單（開發者／測試帳號） */
 var HIDDEN_NAMES=['SIBU','TEST','TESTER','DEV','DEVELOPER','ADMIN','NULL','GUEST','SAMPLE','DEMO'];
 
 var GRADES=[
@@ -1337,17 +1335,15 @@ function resolveMiss(){
   checkRoundEnd();
 }
 
-/* 空輪按下：只做音效 + 視覺反饋，不再記錄任何預輸入或自動判定 */
+/* 空輪按下：只有極輕微音效 + 短暫低調的青色按下反饋（不判定、不影響下一輪） */
 function handleEmptyPress(dir){
   if(ac){
-    var t=ac.currentTime;
-    playClick(t,0.42);
-    playTone(t,660,0.12,0.08,'square');
+    playClick(ac.currentTime, 0.15);
   }
   var btn=padEl.querySelector('[data-dir="'+dir+'"]');
   if(btn){
-    btn.classList.add('preview-press');
-    setTimeout(function(){btn.classList.remove('preview-press')},150);
+    btn.classList.add('active');
+    setTimeout(function(){btn.classList.remove('active')},100);
   }
 }
 
@@ -1608,7 +1604,6 @@ function deduplicate(arr,key){
   }
   return Object.keys(map).map(function(k){return map[k]});
 }
-/* 過濾開發者／測試帳號（含 TEST、DEV 等） */
 function isHiddenName(name){
   if(!name)return true;
   return HIDDEN_NAMES.indexOf(name.toUpperCase())!==-1;
