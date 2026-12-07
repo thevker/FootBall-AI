@@ -496,6 +496,7 @@ const $ = id => document.getElementById(id);
 const MAXG = 15;
 const BTTS_HIGH    = 0.70;
 const BTTS_LOW     = 0.30;
+const OU_THRESHOLD = 0.70;  // 大細盤顯示門檻
 const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
@@ -506,7 +507,7 @@ const GRADE_LABELS = ['頂級集中', '高集中', '中等集中', '偏低集中
 const GRADE_ACTIONS = ['重注首選', '積極投注', '正常投注', '小注觀望', '謹慎迴避', '絕對不投'];
 
 let currentMode = 'standard';
-const AMP_MODE = 'draw'; // 固定以和賠為放大基準
+const AMP_MODE = 'draw';
 
 /* ============================================================
  *  工具
@@ -536,15 +537,18 @@ function normalizeTo100(a, b, c) {
   return { h: x, d: y, a: z, hStr: x.toFixed(1), dStr: y.toFixed(1), aStr: z.toFixed(1) };
 }
 
-/* 固定讓球線：直接比較大 / 細機率，取較大者 */
+/* 固定讓球線：比較大 / 細機率，取較大者；若較大者 < 70% 則顯示模糊 */
 function fixedOU(probs, line) {
   const need = Math.ceil(line); // 1.5 → 2 ; 2.5 → 3
   let pBig = 0;
   for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
   const pSmall = 1 - pBig;
-  return pBig >= pSmall
-    ? { line, dir: '大', prob: pBig }
-    : { line, dir: '細', prob: pSmall };
+  const isBig = pBig >= pSmall;
+  const bestProb = isBig ? pBig : pSmall;
+  if (bestProb < OU_THRESHOLD) {
+    return { line, dir: isBig ? '大' : '細', prob: bestProb, fuzzy: true };
+  }
+  return { line, dir: isBig ? '大' : '細', prob: bestProb, fuzzy: false };
 }
 
 /* ============================================================
@@ -580,7 +584,7 @@ const Engine = {
     let hLambdaRatio = 1, aLambdaRatio = 1;
 
     if (hasOdds) {
-      const base = oddD; // 固定和賠基準
+      const base = oddD;
       const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
       const ratioA = Math.sqrt(base / Math.max(oddA, 1.01));
       lH = clamp(baseLH * ratioH, 0.05, 6);
@@ -1025,7 +1029,6 @@ function predict(skipScroll) {
   const R = Engine.compute(input);
   const CF = calcScores(R);
 
-  /* 賠率模式提示（不再顯示大細 / BTTS 標籤） */
   if (R.hasOdds) {
     $('modeStatus').innerHTML = `<span class="mode-badge">✅ 賠率校準模式（和賠基準）<br>主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)}</span>`;
   } else if (R.partialOdds) {
@@ -1078,12 +1081,21 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 固定線顯示：主 1.5 / 客 1.5 / 總 2.5 */
-  const renderOU = ou => ({
-    text: `${ou.line.toFixed(1)} ${ou.dir}`,
-    cls: ou.dir === '大' ? 'over' : 'under',
-    sub: `P = ${pctNum(ou.prob)}%`
-  });
+  /* 大細盤渲染：若未達 70% 顯示「模糊」 */
+  const renderOU = ou => {
+    if (ou.fuzzy) {
+      return {
+        text: '模糊',
+        cls: 'fuzzy',
+        sub: `最高 P = ${pctNum(ou.prob)}%`
+      };
+    }
+    return {
+      text: `${ou.line.toFixed(1)} ${ou.dir}`,
+      cls: ou.dir === '大' ? 'over' : 'under',
+      sub: `P = ${pctNum(ou.prob)}%`
+    };
+  };
   const hD = renderOU(R.hOU), aD = renderOU(R.aOU), tD = renderOU(R.tOU);
 
   let bttsVal, bttsCls;
@@ -1116,7 +1128,7 @@ function predict(skipScroll) {
 
   const hAmp = R.hasOdds ? ` (x${R.hLambdaRatio.toFixed(2)})` : '';
   const aAmp = R.hasOdds ? ` (x${R.aLambdaRatio.toFixed(2)})` : '';
-  /* 期望總入球 = 主 + 客 */
+  /* 期望總入球 = 主 + 客（不顯示差值） */
   const totalExpGoals = R.final_lH + R.final_lA;
   $('lam').innerHTML = `
     <div>主隊期望入球 <b>${R.final_lH.toFixed(2)}</b>${hAmp}</div>
