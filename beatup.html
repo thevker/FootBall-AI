@@ -333,7 +333,7 @@ var P={level:1,exp:0};
 var S={
   phase:'idle',muted:false,name:'',avatar:null,
   bpm:START_BPM,score:0,xper:0,peakXPer:0,hp:CFG.maxHp,
-  audioStart:0,round:null,next:null,nextNext:null,ptr:0,rafId:null,roundDone:false,_shakeLock:false,
+  audioStart:0,round:null,next:null,nextNext:null,uiRound:null,rafId:null,roundDone:false,_shakeLock:false,
   bossState:0,currentBoss:null,bossRound:0,nextBossBpm:150,defeatedBosses:[]
 };
 var bossAlertTimer=null,toastTimer=null;
@@ -1008,7 +1008,7 @@ function makeRound(index,bpm,startRel,type,boss,bossRoundNum){
   }
   return {
     index:index,bpm:bpm,startRel:startRel,beatLen:beatLen,
-    notes:notes,type:type,
+    notes:notes,type:type,ptr:0,
     boss:boss||null,bossRoundNum:bossRoundNum||0,
     style:getStyle(index)
   };
@@ -1115,10 +1115,11 @@ function beginPlay(){
   master.gain.value=muteBtn.classList.contains('on')?0.8:0;
   master.connect(ac.destination);
 
-  S.score=0;S.xper=0;S.peakXPer=0;S.hp=CFG.maxHp;S.ptr=0;S.bpm=START_BPM;
+  S.score=0;S.xper=0;S.peakXPer=0;S.hp=CFG.maxHp;S.bpm=START_BPM;
   S.audioStart=ac.currentTime+0.35;S.phase='playing';
   S.roundDone=false;S._shakeLock=false;
   S.bossState=0;S.currentBoss=null;S.bossRound=0;S.nextBossBpm=150;S.defeatedBosses=[];
+  S.uiRound=null;
   appEl.classList.remove('boss-mode');
   danceStageEl.classList.remove('boss-mode');
   bossHud.classList.remove('active');
@@ -1207,7 +1208,7 @@ function nextRound(){
   }
 
   S.round=newRound;
-  S.ptr=0;S.roundDone=false;S.bpm=S.round.bpm;
+  S.roundDone=false;S.bpm=S.round.bpm;
   if(S.hp<CFG.maxHp)S.hp++;
 
   S.next=planNextRound(S.round);
@@ -1221,7 +1222,7 @@ function nextRound(){
 function checkRoundEnd(){
   if(!S.round||S.roundDone)return;
   if(S.round.notes.length===0)return;
-  if(S.ptr>=S.round.notes.length){S.roundDone=true;nextRound()}
+  if(S.round.ptr>=S.round.notes.length){S.roundDone=true;nextRound()}
 }
 function checkEmptyRound(t){
   if(!S.round||S.roundDone)return;
@@ -1287,23 +1288,34 @@ function gameOver(reason,skipSave){
   });
 }
 
-function resolveHit(g,note){
+/* 取得目前可操作的輪（若目前是空輪，回傳下一輪） */
+function getActiveRound(){
+  if(!S.round)return null;
+  if(S.round.notes.length===0){
+    if(S.next&&S.next.notes.length>0)return S.next;
+    return null;
+  }
+  return S.round;
+}
+
+function resolveHit(g,note,r){
+  r=r||S.round;
   note.judged=true;note.grade=g.key;
-  if(note.isReverse){
-    var idx=S.round.notes.indexOf(note);
+  if(note.isReverse&&r===S.uiRound){
+    var idx=r.notes.indexOf(note);
     if(idx>=0){
       var el=seqEl.children[idx];
       if(el)el.innerHTML=arrowSVG(REVERSE_MAP[note.dir]);
     }
   }
   var scoreVal=g.base;
-  if(S.round.type===RT_BOSS_FIGHT)scoreVal=0;
+  if(r.type===RT_BOSS_FIGHT)scoreVal=0;
   S.score+=scoreVal;
   S.xper++;
   if(S.xper>S.peakXPer)S.peakXPer=S.xper;
 
   hitSound(note.index,g.key);showJudge(g.label,g.key);
-  S.ptr++;updateHUD();
+  r.ptr++;updateHUD();
 
   if(!S._shakeLock){
     S._shakeLock=true;
@@ -1312,44 +1324,43 @@ function resolveHit(g,note){
   }
   checkRoundEnd();
 }
-function resolveMiss(){
-  if(!S.round)return;
-  if(S.ptr>=S.round.notes.length)return;
-  var note=S.round.notes[S.ptr];
+function resolveMiss(r){
+  r=r||getActiveRound();
+  if(!r)return;
+  if(r.ptr>=r.notes.length)return;
+  var note=r.notes[r.ptr];
   if(!note||note.judged)return;
   note.judged=true;note.grade='miss';
   S.xper=0;
   S.hp--;
   if(S.hp<0)S.hp=0;
   missSound();showJudge('MISS','miss');
-  S.ptr++;updateHUD();
+  r.ptr++;updateHUD();
   if(S.hp<=0){gameOver('HP DEPLETED');return}
   checkRoundEnd();
 }
 
-/* 空輪期間：按下完全沒有任何反應（無音效、無視覺、無判定） */
 function press(dir){
   if(S.phase!=='playing'||!S.round)return;
   if(ac&&ac.state!=='running')ac.resume();
 
-  if(S.round.notes.length===0){
-    return;
-  }
+  var r=getActiveRound();
+  if(!r)return;
 
-  var note=S.round.notes[S.ptr];
+  var note=r.notes[r.ptr];
   if(!note||note.judged)return;
   var targetDir=note.isReverse?REVERSE_MAP[note.dir]:note.dir;
-  var dtBeats=(nowRel()-note.time)/S.round.beatLen;
+  var dtBeats=(nowRel()-note.time)/r.beatLen;
   if(dtBeats<-CFG.bWin)return;
-  if(dir!==targetDir){resolveMiss();return}
-  if(dtBeats>CFG.bWin){resolveMiss();return}
+  if(dir!==targetDir){resolveMiss(r);return}
+  if(dtBeats>CFG.bWin){resolveMiss(r);return}
   var absT=Math.abs(dtBeats);
   var g=null;
   for(var i=0;i<GRADES.length;i++){
     if(absT<=GRADES[i].win){g=GRADES[i];break}
   }
-  if(!g){resolveMiss();return}
-  resolveHit(g,note);
+  if(!g){resolveMiss(r);return}
+  resolveHit(g,note,r);
 }
 
 function nowRel(){return ac?(ac.currentTime-S.audioStart):0}
@@ -1363,16 +1374,22 @@ function loop(){
       checkEmptyRound(t);
     }
     if(S.phase!=='playing')return;
+    if(S.round&&S.round.notes.length>0&&S.round.ptr>=S.round.notes.length&&!S.roundDone){
+      S.roundDone=true;nextRound();
+    }
+    if(S.phase!=='playing')return;
     render(t);
   }catch(e){console.error('Loop error',e)}
   S.rafId=requestAnimationFrame(loop);
 }
 function checkTimeout(t){
   var guard=0;
-  while(S.phase==='playing'&&S.round&&guard++<16){
-    var note=S.round.notes[S.ptr];
+  while(S.phase==='playing'&&guard++<16){
+    var r=getActiveRound();
+    if(!r)break;
+    var note=r.notes[r.ptr];
     if(!note||note.judged)break;
-    if((t-note.time)/S.round.beatLen>CFG.bWin)resolveMiss();else break;
+    if((t-note.time)/r.beatLen>CFG.bWin)resolveMiss(r);else break;
   }
 }
 
@@ -1384,6 +1401,7 @@ function buildSequence(){
   if(S.round.notes.length===0&&S.next&&S.next.notes.length>0){
     displayRound=S.next;
   }
+  S.uiRound=displayRound;
 
   if(displayRound.notes.length===0){
     seqEl.classList.remove('hidden');
@@ -1399,25 +1417,26 @@ function buildSequence(){
   for(var i=0;i<displayRound.notes.length;i++){
     var note=displayRound.notes[i];
     var el=document.createElement('div');
-    el.className='seq-arrow'+(note.isReverse?' reverse':'');
-    el.innerHTML=arrowSVG(note.dir);
+    el.className='seq-arrow'+((note.isReverse&&!note.judged)?' reverse':'');
+    if(note.judged){
+      el.className+=(note.grade==='miss')?' miss':(' hit hit-'+note.grade);
+    }
+    var dir=(note.isReverse&&note.judged)?REVERSE_MAP[note.dir]:note.dir;
+    el.innerHTML=arrowSVG(dir);
     seqEl.appendChild(el);
   }
 }
 
 function buildNextSeq(){
   nextSeqEl.innerHTML='';
-  if(!S.next)return;
+  if(!S.next){nextWrapEl.classList.add('hidden');return}
 
   var displayRound=S.next;
   if(S.round&&S.round.notes.length===0){
     displayRound=S.nextNext;
   }
 
-  if(!displayRound){
-    nextWrapEl.classList.add('hidden');
-    return;
-  }
+  if(!displayRound){nextWrapEl.classList.add('hidden');return}
 
   if(displayRound.notes.length===0){
     nextWrapEl.classList.remove('hidden');
@@ -1472,24 +1491,27 @@ function render(t){
   }else countEl.classList.remove('show');
 
   if(!S.round)return;
-  if(S.round.notes.length===0)return;
+  var r=S.uiRound;
+  if(!r||r.notes.length===0)return;
 
   var els=seqEl.children;
-  for(var i=0;i<S.round.notes.length;i++){
+  for(var i=0;i<r.notes.length;i++){
     var el=els[i];if(!el)continue;
-    var n=S.round.notes[i];
+    var n=r.notes[i];
     var cls='seq-arrow'+((n.isReverse&&!n.judged)?' reverse':'');
     if(n.judged)cls+=(n.grade==='miss')?' miss':(' hit hit-'+n.grade);
-    else if(i===S.ptr&&S.phase==='playing')cls+=' current';
+    else if(i===r.ptr&&S.phase==='playing')cls+=' current';
     if(el.className!==cls)el.className=cls;
   }
 }
 function updateBossHp(){
-  if(S.bossState!==2||!S.round)return;
-  if(S.round.type!==RT_BOSS_FIGHT)return;
+  var r=null;
+  if(S.round&&S.round.type===RT_BOSS_FIGHT)r=S.round;
+  else if(S.round&&S.round.notes.length===0&&S.next&&S.next.type===RT_BOSS_FIGHT)r=S.next;
+  if(!r)return;
   var total=8;
-  var roundNum=S.round.bossRoundNum||1;
-  var notes=S.round.notes;
+  var roundNum=r.bossRoundNum||1;
+  var notes=r.notes;
   var totalNotes=notes.length||ROUND_NOTES;
   var judged=0,perfectBonus=0;
   for(var i=0;i<notes.length;i++){
