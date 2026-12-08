@@ -500,6 +500,11 @@ const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
 
+// 候選線：主/客隊（單隊進球範圍）
+const TEAM_OU_LINES   = [0.5, 1.5, 2.5, 3.5, 4.5];
+// 候選線：總入球
+const TOTAL_OU_LINES  = [1.5, 2.5, 3.5, 4.5, 5.5, 6.5];
+
 const GRADES = ['S', 'A', 'B', 'C', 'D', 'E'];
 const GRADE_COLORS = ['#FFD700', '#4da3ff', '#4ade80', '#ffb347', '#9ca3af', '#ff4d4d'];
 const GRADE_LABELS = ['頂級集中', '高集中', '中等集中', '偏低集中', '低集中', '極度發散'];
@@ -536,18 +541,33 @@ function normalizeTo100(a, b, c) {
   return { h: x, d: y, a: z, hStr: x.toFixed(1), dStr: y.toFixed(1), aStr: z.toFixed(1) };
 }
 
-/* 固定讓球線：比較大 / 細機率，取較大者；若較大者 < 70% 則顯示模糊 */
-function fixedOU(probs, line) {
-  const need = Math.ceil(line);
-  let pBig = 0;
-  for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
-  const pSmall = 1 - pBig;
-  const isBig = pBig >= pSmall;
-  const bestProb = isBig ? pBig : pSmall;
-  if (bestProb < OU_THRESHOLD) {
-    return { line, dir: isBig ? '大' : '細', prob: bestProb, fuzzy: true };
+/* 動態選線：在候選線中選出 |P(大) - 50%| 最小者（最接近分水嶺）
+ * probs：進球數機率陣列（index = 進球數）
+ * lines：候選線（.5 結尾）
+ * 若最終方向機率 < OU_THRESHOLD(70%) → fuzzy = true
+ */
+function dynamicOU(probs, lines) {
+  let best = null;
+  for (const line of lines) {
+    const need = Math.ceil(line);
+    let pBig = 0;
+    for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
+    const pSmall = 1 - pBig;
+    const diff = Math.abs(pBig - 0.5);
+    if (!best || diff < best.diff) {
+      best = { line, pBig, pSmall, diff };
+    }
   }
-  return { line, dir: isBig ? '大' : '細', prob: bestProb, fuzzy: false };
+  const isBig = best.pBig >= best.pSmall;
+  const bestProb = isBig ? best.pBig : best.pSmall;
+  return {
+    line: best.line,
+    dir: isBig ? '大' : '細',
+    prob: bestProb,
+    bigProb: best.pBig,
+    smallProb: best.pSmall,
+    fuzzy: bestProb < OU_THRESHOLD
+  };
 }
 
 /* ============================================================
@@ -644,9 +664,9 @@ const Engine = {
     });
 
     const topScores = list.slice(0, 2);
-    const hOU = fixedOU(hGoalProbs, 1.5);
-    const aOU = fixedOU(aGoalProbs, 1.5);
-    const tOU = fixedOU(totalGoalProbs, 2.5);
+    const hOU = dynamicOU(hGoalProbs, TEAM_OU_LINES);
+    const aOU = dynamicOU(aGoalProbs, TEAM_OU_LINES);
+    const tOU = dynamicOU(totalGoalProbs, TOTAL_OU_LINES);
 
     const hOddsPct = hasOdds ? clamp((1 / oddH) * 100, 0, 100) : 0;
     const aOddsPct = hasOdds ? clamp((1 / oddA) * 100, 0, 100) : 0;
@@ -1033,7 +1053,7 @@ function predict(skipScroll) {
   const top2H = getTop2(R.hGoalProbs);
   const top2A = getTop2(R.aGoalProbs);
 
-  /* 預計總入球範圍：min(主首選,主次選)+min(客首選,客次選) ~ max+max */
+  /* 預計總入球範圍 */
   const hVals = [top2H[0].val, top2H[1].val];
   const aVals = [top2A[0].val, top2A[1].val];
   const minGoals = Math.min(...hVals) + Math.min(...aVals);
@@ -1082,13 +1102,13 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* 大細盤渲染：若未達 70% 顯示「模糊」 */
+  /* 動態大細盤：若未達 70% 顯示「模糊」 */
   const renderOU = ou => {
     if (ou.fuzzy) {
       return {
         text: '模糊',
         cls: 'fuzzy',
-        sub: `最高 P = ${pctNum(ou.prob)}%`
+        sub: `${ou.line.toFixed(1)} 線最高 P = ${pctNum(ou.prob)}%`
       };
     }
     return {
@@ -1129,7 +1149,6 @@ function predict(skipScroll) {
 
   const hAmp = R.hasOdds ? ` (x${R.hLambdaRatio.toFixed(2)})` : '';
   const aAmp = R.hasOdds ? ` (x${R.aLambdaRatio.toFixed(2)})` : '';
-  /* 期望總入球 = 主 + 客（不顯示差值） */
   const totalExpGoals = R.final_lH + R.final_lA;
   $('lam').innerHTML = `
     <div>主隊期望入球 <b>${R.final_lH.toFixed(2)}</b>${hAmp}</div>
