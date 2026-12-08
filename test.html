@@ -92,11 +92,10 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 
 .mode-badge {
   display: inline-block; background: rgba(77,163,255,.15); color: var(--accent2);
-  padding: 8px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 12px;
+  padding: 8px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 12px;
   font-weight: 700; line-height: 1.7;
 }
-.mode-badge.pure { background: rgba(143,163,196,.15); color: var(--muted); }
-.mode-badge.pure.warn { background: rgba(255,179,71,.15); color: var(--warn); }
+.mode-badge b { color: var(--accent); font-size: 15px; }
 
 /* ===== 信心評分卡 ===== */
 .confidence-card {
@@ -496,7 +495,7 @@ const $ = id => document.getElementById(id);
 const MAXG = 15;
 const BTTS_HIGH    = 0.70;
 const BTTS_LOW     = 0.30;
-const OU_THRESHOLD = 0.70;  // 大細盤顯示門檻
+const OU_THRESHOLD = 0.70;
 const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
@@ -539,7 +538,7 @@ function normalizeTo100(a, b, c) {
 
 /* 固定讓球線：比較大 / 細機率，取較大者；若較大者 < 70% 則顯示模糊 */
 function fixedOU(probs, line) {
-  const need = Math.ceil(line); // 1.5 → 2 ; 2.5 → 3
+  const need = Math.ceil(line);
   let pBig = 0;
   for (let g = need; g < probs.length; g++) pBig += (probs[g] || 0);
   const pSmall = 1 - pBig;
@@ -1029,13 +1028,19 @@ function predict(skipScroll) {
   const R = Engine.compute(input);
   const CF = calcScores(R);
 
-  if (R.hasOdds) {
-    $('modeStatus').innerHTML = `<span class="mode-badge">✅ 賠率校準模式（和賠基準）<br>主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)}</span>`;
-  } else if (R.partialOdds) {
-    $('modeStatus').innerHTML = `<span class="mode-badge pure warn">⚠️ 賠率未填完整，已使用純數據模式<br>主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)}</span>`;
-  } else {
-    $('modeStatus').innerHTML = `<span class="mode-badge pure">ℹ️ 純數據模式 (主 λ: ${R.lH.toFixed(2)} / 客 λ: ${R.lA.toFixed(2)})</span>`;
-  }
+  /* 先計算 top2 進球數，用於預計總入球與球隊入球卡 */
+  const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
+  const top2H = getTop2(R.hGoalProbs);
+  const top2A = getTop2(R.aGoalProbs);
+
+  /* 預計總入球範圍：min(主首選,主次選)+min(客首選,客次選) ~ max+max */
+  const hVals = [top2H[0].val, top2H[1].val];
+  const aVals = [top2A[0].val, top2A[1].val];
+  const minGoals = Math.min(...hVals) + Math.min(...aVals);
+  const maxGoals = Math.max(...hVals) + Math.max(...aVals);
+  const goalsRange = minGoals === maxGoals ? `${minGoals}球` : `${minGoals}~${maxGoals}球`;
+
+  $('modeStatus').innerHTML = `<span class="mode-badge">🎯 預計總入球：<b>${goalsRange}</b></span>`;
 
   renderConfidence(R, CF);
 
@@ -1061,10 +1066,6 @@ function predict(skipScroll) {
       <div class="pct">機率 <b>${pct(s.p)}</b></div>
     </div>
   `).join('');
-
-  const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
-  const top2H = getTop2(R.hGoalProbs);
-  const top2A = getTop2(R.aGoalProbs);
 
   $('teamGoals').innerHTML = `
     <div class="tg-card ${top2H[0].val >= top2H[1].val ? 'one' : ''}">
