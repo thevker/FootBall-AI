@@ -560,7 +560,7 @@ function findOU(probs, lines) {
 }
 
 /* ============================================================
- *  λ 校準模組：原模式與方案二
+ *  λ 校準模組：原模式與純賠率直覺方案二
  * ============================================================ */
 function calc1X2(lH, lA, maxG) {
   const pH = poissonRow(lH, maxG);
@@ -576,57 +576,6 @@ function calc1X2(lH, lA, maxG) {
   }
   const t = h + d + a;
   return { h: h / t, d: d / t, a: a / t };
-}
-
-function devig(oddH, oddD, oddA) {
-  const invH = 1 / oddH, invD = 1 / oddD, invA = 1 / oddA;
-  const S = invH + invD + invA;
-  return { h: invH / S, d: invD / S, a: invA / S, overround: S - 1 };
-}
-
-function probsFromSR(s, r, maxG) {
-  const lH = s * r / (1 + r);
-  const lA = s     / (1 + r);
-  return calc1X2(lH, lA, maxG);
-}
-
-function solveMarketLambda(P_mkt, maxG) {
-  const targetRatio = P_mkt.h / Math.max(P_mkt.h + P_mkt.a, 1e-12);
-  const MG = Math.max(maxG, 25);
-
-  function solveR(s) {
-    let lo = 1e-3, hi = 1e3;
-    for (let k = 0; k < 60; k++) {
-      const mid = Math.sqrt(lo * hi);
-      const p = probsFromSR(s, mid, MG);
-      const ratio = p.h / Math.max(p.h + p.a, 1e-12);
-      if (ratio < targetRatio) lo = mid;
-      else hi = mid;
-    }
-    return Math.sqrt(lo * hi);
-  }
-
-  let lo = 0.1, hi = 50;
-  for (let k = 0; k < 60; k++) {
-    const mid = Math.sqrt(lo * hi);
-    const r = solveR(mid);
-    const p = probsFromSR(mid, r, MG);
-    if (p.d > P_mkt.d) lo = mid;
-    else hi = mid;
-  }
-  const s = Math.sqrt(lo * hi);
-  const r = solveR(s);
-  const lH = s * r / (1 + r);
-  const lA = s     / (1 + r);
-
-  const check = probsFromSR(s, r, MG);
-  const err = Math.max(
-    Math.abs(check.h - P_mkt.h),
-    Math.abs(check.d - P_mkt.d),
-    Math.abs(check.a - P_mkt.a)
-  );
-
-  return { lH, lA, s, r, err, P_model: check };
 }
 
 function getTotalGoalsDist(lH, lA, maxG) {
@@ -688,34 +637,43 @@ const Engine = {
     let calib = null;
 
     if (hasOdds) {
-      const mkt = devig(oddH, oddD, oddA);
-      const solved = solveMarketLambda(mkt, MAXG);
+      const invH = 1 / oddH, invD = 1 / oddD, invA = 1 / oddA;
+      const S = invH + invD + invA;
+      const mkt = { h: invH / S, d: invD / S, a: invA / S, overround: S - 1 };
+
+      // 原公式的直覺：用和賠與主客賠的比值來決定放大係數
+      const ratioH = Math.sqrt(oddD / Math.max(oddH, 1.01));
+      const ratioA = Math.sqrt(oddD / Math.max(oddA, 1.01));
+      const lH_orig = baseLH * ratioH;
+      const lA_orig = baseA * ratioA;
+      
+      const s_orig = lH_orig + lA_orig;
+      const r_orig = lH_orig / Math.max(lA_orig, 1e-9);
 
       if (LAMBDA_MODE === 'original') {
-        const ratioH = Math.sqrt(oddD / Math.max(oddH, 1.01));
-        const ratioA = Math.sqrt(oddD / Math.max(oddA, 1.01));
-        lH = clamp(baseLH * ratioH, 0.05, 6);
-        lA = clamp(baseLA * ratioA, 0.05, 6);
-        calib = { mode: 'original', mkt, solved };
+        lH = clamp(lH_orig, 0.05, 6);
+        lA = clamp(lA_orig, 0.05, 6);
+        calib = { mode: 'original', mkt };
       } else {
         const s_base = baseLH + baseLA;
         const r_base = baseLH / Math.max(baseLA, 1e-9);
-        const s_mkt  = solved.s;
-        const r_mkt  = solved.r;
 
+        // 用總進球分佈的 TV 距離決定 s 的混合比例
         const baseGoalDist = getTotalGoalsDist(baseLH, baseLA, MAXG);
-        const mktGoalDist  = getTotalGoalsDist(solved.lH, solved.lA, MAXG);
+        const mktGoalDist  = getTotalGoalsDist(lH_orig, lA_orig, MAXG);
         const alpha_s = tvDist(baseGoalDist, mktGoalDist);
 
+        // 用 1X2 分佈的 TV 距離決定 r 的混合比例
         const P_base = calc1X2(baseLH, baseLA, MAXG);
         const alpha_r = tvDist1X2(P_base, mkt);
 
-        const s_final = s_base * Math.pow(s_mkt / s_base, alpha_s);
-        const r_final = r_base * Math.pow(r_mkt / r_base, alpha_r);
+        // 幾何混合
+        const s_final = s_base * Math.pow(s_orig / s_base, alpha_s);
+        const r_final = r_base * Math.pow(r_orig / r_base, alpha_r);
 
         lH = clamp(s_final * r_final / (1 + r_final), 0.05, 6);
         lA = clamp(s_final / (1 + r_final), 0.05, 6);
-        calib = { mode: 'hybrid2', mkt, solved, alpha_s, alpha_r, P_base };
+        calib = { mode: 'hybrid2', mkt, alpha_s, alpha_r, P_base };
       }
 
       hLambdaRatio = lH / baseLH;
@@ -1263,13 +1221,12 @@ function predict(skipScroll) {
   `;
   if (R.calib) {
     const ov = (R.calib.mkt.overround * 100).toFixed(2);
-    const err = (R.calib.solved.err * 100).toFixed(2);
     let info = '';
     if (R.calib.mode === 'original') {
       info = `模式：原公式 ｜ 水位 ${ov}%`;
     } else {
       const as = R.calib.alpha_s, ar = R.calib.alpha_r;
-      info = `模式：方案二 ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}% ｜ 誤差 ${err}%`;
+      info = `模式：方案二 (純賠率) ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}%`;
     }
     lamHTML += `
       <div style="flex-basis:100%;text-align:center;color:#888;font-size:11px;margin-top:4px;">${info}</div>
