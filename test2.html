@@ -345,10 +345,9 @@ svg { width: 140px; height: 140px; }
 
   <div class="mode-switch">
     <span class="label">λ 校準</span>
-    <div class="seg" style="max-width:520px;">
+    <div class="seg" style="max-width:320px;">
       <button type="button" id="lambdaOriginal" onclick="setLambdaMode('original')">原模式</button>
       <button type="button" class="active" id="lambdaHybrid2" onclick="setLambdaMode('hybrid2')">方案二</button>
-      <button type="button" id="lambdaMarket" onclick="setLambdaMode('market')">市場反解</button>
     </div>
   </div>
 
@@ -513,31 +512,20 @@ const GRADE_LABELS = ['頂級集中', '高集中', '中等集中', '偏低集中
 const GRADE_ACTIONS = ['重注首選', '積極投注', '正常投注', '小注觀望', '謹慎迴避', '絕對不投'];
 
 let currentMode = 'standard';
-let LAMBDA_MODE = 'hybrid2';   // 'original' | 'hybrid2' | 'market'
+let LAMBDA_MODE = 'hybrid2';   // 'original' | 'hybrid2'
 
 /* ============================================================
- *  工具：負二項分佈（肥尾引擎）取代泊松
+ *  工具（純泊松）
  * ============================================================ */
 const clamp = (v, min, max) => Math.max(Math.min(v, max), min);
 const clampNum = (v, min, max) => isFinite(v) ? clamp(v, min, max) : NaN;
 const pct = p => (p * 100).toFixed(1) + '%';
 const pctNum = p => (p * 100).toFixed(1);
 
-// 🌟 核心替換：負二項分佈（Negative Binomial）
-// 利用與期望值掛鉤的動態離散係數，產生「肥尾」，容納 5-1、6-1 等極端比分
-function negBinomRow(l, maxG) {
+function poissonRow(l, maxG) {
   const arr = new Array(maxG + 1);
-  
-  // 動態離散係數：根據 λ 的大小自適應，不需要人為寫死固定數值
-  // 均值越大，方差越大（足球的真實特性）
-  const r = Math.max(l * 2.5, 6); 
-  
-  const p = r / (r + l);
-  arr[0] = Math.pow(p, r);
-  
-  for (let k = 1; k <= maxG; k++) {
-    arr[k] = arr[k - 1] * ((k - 1 + r) / k) * (1 - p);
-  }
+  arr[0] = Math.exp(-l);
+  for (let k = 1; k <= maxG; k++) arr[k] = arr[k - 1] * l / k;
   return arr;
 }
 
@@ -572,11 +560,11 @@ function findOU(probs, lines) {
 }
 
 /* ============================================================
- *  λ 校準與反解核心
+ *  λ 校準模組：原模式與方案二
  * ============================================================ */
 function calc1X2(lH, lA, maxG) {
-  const pH = negBinomRow(lH, maxG);
-  const pA = negBinomRow(lA, maxG);
+  const pH = poissonRow(lH, maxG);
+  const pA = poissonRow(lA, maxG);
   let h = 0, d = 0, a = 0;
   for (let i = 0; i <= maxG; i++) {
     for (let j = 0; j <= maxG; j++) {
@@ -642,8 +630,8 @@ function solveMarketLambda(P_mkt, maxG) {
 }
 
 function getTotalGoalsDist(lH, lA, maxG) {
-  const pH = negBinomRow(lH, maxG);
-  const pA = negBinomRow(lA, maxG);
+  const pH = poissonRow(lH, maxG);
+  const pA = poissonRow(lA, maxG);
   const dist = new Array(2 * maxG + 1).fill(0);
   for (let i = 0; i <= maxG; i++) {
     for (let j = 0; j <= maxG; j++) {
@@ -709,12 +697,6 @@ const Engine = {
         lH = clamp(baseLH * ratioH, 0.05, 6);
         lA = clamp(baseLA * ratioA, 0.05, 6);
         calib = { mode: 'original', mkt, solved };
-
-      } else if (LAMBDA_MODE === 'market') {
-        lH = clamp(solved.lH, 0.05, 6);
-        lA = clamp(solved.lA, 0.05, 6);
-        calib = { mode: 'market', mkt, solved };
-
       } else {
         const s_base = baseLH + baseLA;
         const r_base = baseLH / Math.max(baseLA, 1e-9);
@@ -740,8 +722,8 @@ const Engine = {
       aLambdaRatio = lA / baseLA;
     }
 
-    const pH = negBinomRow(lH, MAXG);
-    const pA = negBinomRow(lA, MAXG);
+    const pH = poissonRow(lH, MAXG);
+    const pA = poissonRow(lA, MAXG);
 
     const m = [];
     let finalTotal = 0;
@@ -900,7 +882,6 @@ function setLambdaMode(mode) {
   LAMBDA_MODE = mode;
   $('lambdaOriginal').classList.toggle('active', mode === 'original');
   $('lambdaHybrid2').classList.toggle('active', mode === 'hybrid2');
-  $('lambdaMarket').classList.toggle('active', mode === 'market');
   if ($('result').classList.contains('show')) predict(true);
 }
 
@@ -1286,11 +1267,9 @@ function predict(skipScroll) {
     let info = '';
     if (R.calib.mode === 'original') {
       info = `模式：原公式 ｜ 水位 ${ov}%`;
-    } else if (R.calib.mode === 'market') {
-      info = `模式：市場反解 (肥尾) ｜ 水位 ${ov}% ｜ 模型誤差 ${err}%`;
     } else {
       const as = R.calib.alpha_s, ar = R.calib.alpha_r;
-      info = `模式：方案二 (肥尾) ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}% ｜ 誤差 ${err}%`;
+      info = `模式：方案二 ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}% ｜ 誤差 ${err}%`;
     }
     lamHTML += `
       <div style="flex-basis:100%;text-align:center;color:#888;font-size:11px;margin-top:4px;">${info}</div>
