@@ -514,20 +514,30 @@ const GRADE_ACTIONS = ['重注首選', '積極投注', '正常投注', '小注�
 
 let currentMode = 'standard';
 let LAMBDA_MODE = 'hybrid2';   // 'original' | 'hybrid2' | 'market'
-const AMP_MODE = 'draw';
 
 /* ============================================================
- *  工具
+ *  工具：負二項分佈（肥尾引擎）取代泊松
  * ============================================================ */
 const clamp = (v, min, max) => Math.max(Math.min(v, max), min);
 const clampNum = (v, min, max) => isFinite(v) ? clamp(v, min, max) : NaN;
 const pct = p => (p * 100).toFixed(1) + '%';
 const pctNum = p => (p * 100).toFixed(1);
 
-function poissonRow(l, maxG) {
+// 🌟 核心替換：負二項分佈（Negative Binomial）
+// 利用與期望值掛鉤的動態離散係數，產生「肥尾」，容納 5-1、6-1 等極端比分
+function negBinomRow(l, maxG) {
   const arr = new Array(maxG + 1);
-  arr[0] = Math.exp(-l);
-  for (let k = 1; k <= maxG; k++) arr[k] = arr[k - 1] * l / k;
+  
+  // 動態離散係數：根據 λ 的大小自適應，不需要人為寫死固定數值
+  // 均值越大，方差越大（足球的真實特性）
+  const r = Math.max(l * 2.5, 6); 
+  
+  const p = r / (r + l);
+  arr[0] = Math.pow(p, r);
+  
+  for (let k = 1; k <= maxG; k++) {
+    arr[k] = arr[k - 1] * ((k - 1 + r) / k) * (1 - p);
+  }
   return arr;
 }
 
@@ -562,13 +572,11 @@ function findOU(probs, lines) {
 }
 
 /* ============================================================
- *  λ 校準模組：三模式共用底層
+ *  λ 校準與反解核心
  * ============================================================ */
-
-// 泊松 1X2 機率
 function calc1X2(lH, lA, maxG) {
-  const pH = poissonRow(lH, maxG);
-  const pA = poissonRow(lA, maxG);
+  const pH = negBinomRow(lH, maxG);
+  const pA = negBinomRow(lA, maxG);
   let h = 0, d = 0, a = 0;
   for (let i = 0; i <= maxG; i++) {
     for (let j = 0; j <= maxG; j++) {
@@ -582,21 +590,18 @@ function calc1X2(lH, lA, maxG) {
   return { h: h / t, d: d / t, a: a / t };
 }
 
-// 去水：回傳市場隱含機率與水位
 function devig(oddH, oddD, oddA) {
   const invH = 1 / oddH, invD = 1 / oddD, invA = 1 / oddA;
   const S = invH + invD + invA;
   return { h: invH / S, d: invD / S, a: invA / S, overround: S - 1 };
 }
 
-// (s = λH + λA, r = λH / λA) 參數化
 function probsFromSR(s, r, maxG) {
   const lH = s * r / (1 + r);
   const lA = s     / (1 + r);
   return calc1X2(lH, lA, maxG);
 }
 
-// 數值反解：給定市場機率，找出能重現的 (λH, λA)
 function solveMarketLambda(P_mkt, maxG) {
   const targetRatio = P_mkt.h / Math.max(P_mkt.h + P_mkt.a, 1e-12);
   const MG = Math.max(maxG, 25);
@@ -636,10 +641,9 @@ function solveMarketLambda(P_mkt, maxG) {
   return { lH, lA, s, r, err, P_model: check };
 }
 
-// 總進球分佈（給方案二用）
 function getTotalGoalsDist(lH, lA, maxG) {
-  const pH = poissonRow(lH, maxG);
-  const pA = poissonRow(lA, maxG);
+  const pH = negBinomRow(lH, maxG);
+  const pA = negBinomRow(lA, maxG);
   const dist = new Array(2 * maxG + 1).fill(0);
   for (let i = 0; i <= maxG; i++) {
     for (let j = 0; j <= maxG; j++) {
@@ -649,7 +653,6 @@ function getTotalGoalsDist(lH, lA, maxG) {
   return dist;
 }
 
-// 分佈 TV 距離（給 α_s 用）
 function tvDist(d1, d2) {
   const n = Math.max(d1.length, d2.length);
   let s = 0;
@@ -659,7 +662,6 @@ function tvDist(d1, d2) {
   return 0.5 * s;
 }
 
-// 1X2 TV 距離（給 α_r 用）
 function tvDist1X2(P1, P2) {
   return 0.5 * (Math.abs(P1.h - P2.h) + Math.abs(P1.d - P2.d) + Math.abs(P1.a - P2.a));
 }
@@ -702,7 +704,6 @@ const Engine = {
       const solved = solveMarketLambda(mkt, MAXG);
 
       if (LAMBDA_MODE === 'original') {
-        // ── 原模式：獨立啟發式縮放 ──
         const ratioH = Math.sqrt(oddD / Math.max(oddH, 1.01));
         const ratioA = Math.sqrt(oddD / Math.max(oddA, 1.01));
         lH = clamp(baseLH * ratioH, 0.05, 6);
@@ -710,28 +711,23 @@ const Engine = {
         calib = { mode: 'original', mkt, solved };
 
       } else if (LAMBDA_MODE === 'market') {
-        // ── 市場反解：完全採用反解 λ ──
         lH = clamp(solved.lH, 0.05, 6);
         lA = clamp(solved.lA, 0.05, 6);
         calib = { mode: 'market', mkt, solved };
 
       } else {
-        // ── 方案二：s / r 分開混合 ──
         const s_base = baseLH + baseLA;
         const r_base = baseLH / Math.max(baseLA, 1e-9);
         const s_mkt  = solved.s;
         const r_mkt  = solved.r;
 
-        // α_s：總進球分佈的 TV 距離（對大比分敏感）
         const baseGoalDist = getTotalGoalsDist(baseLH, baseLA, MAXG);
         const mktGoalDist  = getTotalGoalsDist(solved.lH, solved.lA, MAXG);
         const alpha_s = tvDist(baseGoalDist, mktGoalDist);
 
-        // α_r：1X2 分佈的 TV 距離（對強弱敏感）
         const P_base = calc1X2(baseLH, baseLA, MAXG);
         const alpha_r = tvDist1X2(P_base, mkt);
 
-        // 幾何混合
         const s_final = s_base * Math.pow(s_mkt / s_base, alpha_s);
         const r_final = r_base * Math.pow(r_mkt / r_base, alpha_r);
 
@@ -742,14 +738,10 @@ const Engine = {
 
       hLambdaRatio = lH / baseLH;
       aLambdaRatio = lA / baseLA;
-
-      if (solved.err > 0.02) {
-        console.warn('[λ 反解] 市場機率與泊松模型偏差:', (solved.err * 100).toFixed(2) + '%');
-      }
     }
 
-    const pH = poissonRow(lH, MAXG);
-    const pA = poissonRow(lA, MAXG);
+    const pH = negBinomRow(lH, MAXG);
+    const pA = negBinomRow(lA, MAXG);
 
     const m = [];
     let finalTotal = 0;
@@ -1186,7 +1178,6 @@ function predict(skipScroll) {
     oddH: parseFloat($('oddH').value),
     oddD: parseFloat($('oddD').value),
     oddA: parseFloat($('oddA').value),
-    ampMode: AMP_MODE,
     isSimple
   };
 
@@ -1296,10 +1287,10 @@ function predict(skipScroll) {
     if (R.calib.mode === 'original') {
       info = `模式：原公式 ｜ 水位 ${ov}%`;
     } else if (R.calib.mode === 'market') {
-      info = `模式：市場反解 ｜ 水位 ${ov}% ｜ 模型誤差 ${err}%`;
+      info = `模式：市場反解 (肥尾) ｜ 水位 ${ov}% ｜ 模型誤差 ${err}%`;
     } else {
       const as = R.calib.alpha_s, ar = R.calib.alpha_r;
-      info = `模式：方案二 ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}% ｜ 誤差 ${err}%`;
+      info = `模式：方案二 (肥尾) ｜ α_s=${as.toFixed(3)} α_r=${ar.toFixed(3)} ｜ 水位 ${ov}% ｜ 誤差 ${err}%`;
     }
     lamHTML += `
       <div style="flex-basis:100%;text-align:center;color:#888;font-size:11px;margin-top:4px;">${info}</div>
