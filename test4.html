@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 v1.0.0 · 雙選特化版</title>
+<title>專屬預測器 v1.0.1 · 雙選特化版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -51,8 +51,6 @@ h1{font-size:22px;margin:0 0 18px;letter-spacing:.5px;display:flex;align-items:c
 .toggle input:checked + .slider{background:linear-gradient(135deg,#3ddc97,#4da3ff);}
 .toggle input:checked + .slider:before{transform:translateX(20px);}
 .toggle-label{font-size:12px;color:var(--muted);min-width:auto;}
-
-.hidden{display:none !important;}
 
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
@@ -324,7 +322,7 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">v1.0.0 · 雙選特化版</span></h1>
+  <h1>專屬預測器 <span class="version-tag">v1.0.1 · 雙選特化版</span></h1>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -334,10 +332,10 @@ svg { width: 140px; height: 140px; }
     </div>
     <span class="label" style="min-width:auto;margin-left:auto;">評分系統</span>
     <label class="toggle">
-      <input type="checkbox" id="confToggle">
+      <input type="checkbox" id="confToggle" checked>
       <span class="slider"></span>
     </label>
-    <span class="toggle-label" id="confToggleLabel">關閉</span>
+    <span class="toggle-label" id="confToggleLabel">開啟</span>
   </div>
 
   <div class="grid">
@@ -477,7 +475,7 @@ svg { width: 140px; height: 140px; }
 <script>
 /* ============================================================
  *  ⚠️⚠️⚠️  版本更新規則  ⚠️⚠️⚠️
- *  當前版本：v1.0.0
+ *  當前版本：v1.0.1
  *  每次修改此檔案 → 版本號 +0.0.1
  *  （v1.0.0 → v1.0.1 → v1.0.2 ...）
  *  同步更新 <h1> 內的 version-tag 與 <title>
@@ -495,7 +493,7 @@ const GRADE_LABELS = ['頂級集中', '高集中', '中等集中', '偏低集中
 const GRADE_ACTIONS = ['重注首選', '積極投注', '正常投注', '小注觀望', '謹慎迴避', '絕對不投'];
 
 let currentMode = 'standard';
-let confEnabled = false;   // 評分系統開關（預設關閉）
+let confEnabled = true;   // 評分系統開關（預設開啟）
 const AMP_MODE = 'draw';
 
 /* ============================================================
@@ -678,19 +676,21 @@ function calcScores(R) {
 }
 
 /* ============================================================
- *  評分系統開關
+ *  評分系統開關（用 style.display 控制，避免 class 衝突）
  * ============================================================ */
 function setConfEnabled(on) {
-  confEnabled = on;
+  confEnabled = !!on;
   const toggle = $('confToggle');
-  if (toggle) toggle.checked = on;
+  if (toggle) toggle.checked = confEnabled;
   const label = $('confToggleLabel');
   if (label) {
-    label.innerText = on ? '開啟' : '關閉';
-    label.style.color = on ? 'var(--accent)' : 'var(--muted)';
+    label.innerText = confEnabled ? '開啟' : '關閉';
+    label.style.color = confEnabled ? 'var(--accent)' : 'var(--muted)';
   }
-  $('confBox').classList.toggle('hidden', !on);
-  $('confLegend').classList.toggle('hidden', !on);
+  const box = $('confBox');
+  if (box) box.style.display = confEnabled ? '' : 'none';
+  const legend = $('confLegend');
+  if (legend) legend.style.display = confEnabled ? 'flex' : 'none';
 }
 
 /* ============================================================
@@ -715,7 +715,8 @@ function renderConfidence(R, CF) {
       </div>
     </div>
   `;
-  $('confBox').classList.toggle('hidden', !confEnabled);
+  // 依目前開關狀態決定顯示 / 隱藏
+  $('confBox').style.display = confEnabled ? '' : 'none';
 }
 
 /* ============================================================
@@ -1181,8 +1182,8 @@ function predict(skipScroll) {
   if (!skipScroll) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* 初始化：評分系統預設關閉 */
-setConfEnabled(false);
+/* 初始化：評分系統預設開啟 */
+setConfEnabled(true);
 </script>
 </body>
 </html>
