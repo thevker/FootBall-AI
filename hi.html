@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨咒影語 - 痕 | 全中文完整演示</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background: #000;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden;
+            font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 1000px; height: 600px;
+            position: relative;
+            box-shadow: 0 0 80px rgba(0,0,0,1);
+            overflow: hidden; background: #000;
+            border: 1px solid #222;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* ====== UI 層 ====== */
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 10;
+        }
+
+        .spotlight-header {
+            position: absolute; top: 30px; left: 30px;
+            opacity: 0; transform: translateY(-20px);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .spotlight-header.active { opacity: 1; transform: translateY(0); }
+
+        .champion-name {
+            font-size: 14px; letter-spacing: 4px; color: #aaa;
+            margin-bottom: 5px;
+        }
+        .champion-title {
+            font-size: 32px; font-weight: bold; color: #fff;
+            text-shadow: 0 0 20px rgba(0, 229, 255, 0.5);
+            margin-bottom: 15px; line-height: 1.1;
+        }
+
+        .skill-badge {
+            display: inline-flex; align-items: center; gap: 12px;
+            background: rgba(10, 15, 20, 0.8); border: 1px solid #333;
+            padding: 10px 20px; border-radius: 4px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            transition: all 0.3s;
+        }
+        .skill-badge.combo-mode { border-color: #ff3366; box-shadow: 0 0 15px rgba(255,51,102,0.3); }
+        .skill-badge .key {
+            width: 40px; height: 40px; border-radius: 50%;
+            border: 2px solid #00e5ff; display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 18px; color: #00e5ff;
+        }
+        .skill-badge.combo-mode .key { border-color: #ff3366; color: #ff3366; }
+        .skill-badge .name { font-size: 20px; font-weight: bold; color: #fff; }
+
+        .skill-desc-panel {
+            position: absolute; bottom: 80px; right: 30px;
+            width: 380px; background: rgba(10, 15, 20, 0.85);
+            border-right: 3px solid #00e5ff; padding: 20px;
+            border-radius: 4px; backdrop-filter: blur(10px);
+            opacity: 0; transform: translateX(20px);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        .skill-desc-panel.combo-mode { border-right-color: #ff3366; }
+        .skill-desc-panel.active { opacity: 1; transform: translateX(0); }
+        .skill-desc-panel p { font-size: 14px; line-height: 1.7; color: #ccc; margin: 0 0 15px 0; }
+
+        .combo-keys {
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            margin-top: 15px; padding-top: 15px; border-top: 1px solid #333;
+        }
+        .combo-key {
+            width: 35px; height: 35px; border-radius: 6px;
+            border: 1px solid #555; display: flex; justify-content: center; align-items: center;
+            font-size: 14px; font-weight: bold; color: #aaa; background: #111;
+            transition: all 0.2s;
+        }
+        .combo-key.active {
+            border-color: #00e5ff; color: #000; background: #00e5ff;
+            box-shadow: 0 0 15px #00e5ff; transform: scale(1.2);
+        }
+        .combo-arrow { color: #555; font-size: 12px; }
+
+        .subtitle {
+            position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);
+            font-size: 20px; color: rgba(255,255,255,0.9);
+            text-shadow: 1px 1px 3px #000; letter-spacing: 1px;
+            opacity: 0; transition: opacity 0.3s;
+            background: rgba(0,0,0,0.6); padding: 8px 20px; border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .subtitle.show { opacity: 1; }
+
+        .controls {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 40px;
+            background: rgba(0,0,0,0.9); border-top: 1px solid #222;
+            display: flex; align-items: center; padding: 0 20px; gap: 15px;
+            pointer-events: auto; z-index: 20;
+        }
+        .play-btn {
+            background: none; border: none; color: #fff; font-size: 18px; cursor: pointer;
+            width: 30px;
+        }
+        .play-btn:hover { color: #00e5ff; }
+        .progress-container {
+            flex: 1; height: 4px; background: #333; border-radius: 2px; cursor: pointer;
+        }
+        .progress-bar {
+            height: 100%; background: #00e5ff; width: 0%; border-radius: 2px;
+            box-shadow: 0 0 8px #00e5ff;
+        }
+        .time-display {
+            font-family: monospace; font-size: 12px; color: #666; width: 80px; text-align: right;
+        }
+
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 100;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.8s;
+        }
+        #start-screen h1 {
+            font-size: 60px; color: #fff; letter-spacing: 8px; margin-bottom: 10px;
+            text-shadow: 0 0 40px rgba(0, 229, 255, 0.5); font-weight: 300;
+        }
+        #start-screen .tagline {
+            color: #888; font-size: 14px; letter-spacing: 6px; margin-bottom: 50px;
+        }
+        #start-btn {
+            padding: 16px 50px; font-size: 16px; font-weight: bold; cursor: pointer;
+            background: transparent; color: #fff; border: 1px solid #00e5ff;
+            letter-spacing: 3px; transition: all 0.3s; font-family: inherit;
+        }
+        #start-btn:hover {
+            background: #00e5ff; color: #000; box-shadow: 0 0 30px rgba(0,229,255,0.5);
+        }
+
+        .damage-text {
+            position: absolute; font-weight: bold; font-size: 24px;
+            pointer-events: none; text-shadow: 2px 2px 4px #000;
+            animation: floatUp 1s ease-out forwards; z-index: 50;
+            font-style: italic;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(0.6); }
+            15% { transform: translateY(-15px) scale(1.3); }
+            100% { opacity: 0; transform: translateY(-60px) scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+    <div class="ui-layer">
+        <div class="spotlight-header" id="spotlight-header">
+            <div class="champion-name">英雄聚光燈 / 連招演示</div>
+            <div class="champion-title" id="champion-title">墨咒影語</div>
+            <div class="skill-badge" id="skill-badge">
+                <div class="key" id="skill-key">被</div>
+                <div>
+                    <div class="name" id="skill-name">三重咒印</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="skill-desc-panel" id="skill-desc-panel">
+            <p id="skill-desc-text">技能描述</p>
+            <div class="combo-keys" id="combo-keys-container" style="display:none;"></div>
+        </div>
+
+        <div class="subtitle" id="subtitle"></div>
+    </div>
+
+    <div class="controls">
+        <button class="play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+        <div class="progress-container" id="progress-container" onclick="seek(event)">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="time-display" id="time-display">0:00 / 2:30</div>
+    </div>
+
+    <div id="start-screen">
+        <h1>墨咒影語</h1>
+        <div class="tagline">技能與連招展示</div>
+        <button id="start-btn">▶ 播放展示</button>
+    </div>
+</div>
+
+<script>
+// ==========================================
+// 1. 音效系統
+// ==========================================
+let audioCtx;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+}
+
+function playSound(type) {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const master = audioCtx.createGain();
+    master.connect(audioCtx.destination);
+    master.gain.value = 0.15;
+
+    if (type === 'windup') {
+        const osc = audioCtx.createOscillator(); osc.type = 'triangle';
+        osc.frequency.setValueAtTime(200, t); osc.frequency.linearRampToValueAtTime(400, t + 0.1);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.3, t); g.gain.linearRampToValueAtTime(0, t + 0.1);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 0.1);
+    }
+    else if (type === 'slash') {
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2000;
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.08);
+        src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    }
+    else if (type === 'hit') {
+        const osc = audioCtx.createOscillator(); osc.type = 'square';
+        osc.frequency.setValueAtTime(400, t); osc.frequency.exponentialRampToValueAtTime(100, t + 0.08);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.08);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 0.08);
+    }
+    else if (type === 'explode') {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(120, t); osc.frequency.exponentialRampToValueAtTime(30, t + 0.2);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 0.3);
+    }
+    else if (type === 'dash') {
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.15, audioCtx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.15); f.Q.value = 2;
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.8, t); g.gain.linearRampToValueAtTime(0, t + 0.15);
+        src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    }
+    else if (type === 'stealth') {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, t); osc.frequency.linearRampToValueAtTime(100, t + 0.3);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.linearRampToValueAtTime(0, t + 0.3);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 0.3);
+    }
+    else if (type === 'ultimate') {
+        const osc = audioCtx.createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(70, t); osc.frequency.linearRampToValueAtTime(25, t + 0.5);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(1.2, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.8);
+        osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + 0.8);
+        setTimeout(() => playSound('explode'), 100);
+    }
+}
+
+// ==========================================
+// 2. 遊戲狀態與渲染
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let state = {
+    hero: { 
+        x: 250, y: 300, 
+        state: 'idle', 
+        facing: 1, 
+        stealth: false,
+        empowered: false
+    },
+    dummy: { x: 750, y: 300, hp: 2000, maxHp: 2000, armor: 80, mr: 80, marks: { shun: 0, mo: 0, shi: 0, zhong: 0 } },
+    effects: [], projectiles: [], shake: 0, flash: 0,
+    isPlaying: false, currentTime: 0, totalDuration: 150, lastFrameTime: 0, currentScene: ''
+};
+
+// 實驗室背景繪製
+function drawLab() {
+    ctx.fillStyle = '#15181c'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    const gridSize = 50;
+    for(let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for(let y = 0; y < canvas.height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#0a0c0e';
+    ctx.fillRect(0, 0, canvas.width, 40); 
+    ctx.fillRect(0, canvas.height - 40, canvas.width, 40); 
+    ctx.fillRect(0, 0, 40, canvas.height); 
+    ctx.fillRect(canvas.width - 40, 0, 40, canvas.height); 
+
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 45); ctx.lineTo(canvas.width, 45); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, canvas.height - 45); ctx.lineTo(canvas.width, canvas.height - 45); ctx.stroke();
+}
+
+function drawHero() {
+    const h = state.hero;
+    ctx.save(); ctx.translate(h.x, h.y);
+    
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.ellipse(0, 25, 20, 8, 0, 0, Math.PI*2); ctx.fill();
+
+    if (h.state === 'windup') {
+        ctx.shadowBlur = 40; ctx.shadowColor = '#00e5ff';
+        ctx.scale(1.1, 1.1);
+    } else if (h.state === 'active') {
+        ctx.shadowBlur = 50; ctx.shadowColor = '#ff3366';
+        ctx.translate(15 * h.facing, -10);
+    } else {
+        ctx.shadowBlur = 15; ctx.shadowColor = '#00e5ff';
+    }
+
+    if (h.stealth) ctx.globalAlpha = 0.25;
+
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#1a1a24';
+    ctx.beginPath(); ctx.moveTo(-15, -10); ctx.quadraticCurveTo(-30 * h.facing, 10, -15, 25);
+    ctx.lineTo(15, 25); ctx.lineTo(15, -10); ctx.fill();
+
+    ctx.fillStyle = '#2a2a35'; ctx.beginPath(); ctx.arc(0, -15, 13, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#ff3366'; ctx.shadowBlur = 12; ctx.shadowColor = '#ff3366';
+    ctx.fillRect(-5, -17, 4, 2); ctx.fillRect(2, -17, 4, 2);
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = '#ccc'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(8 * h.facing, 0); ctx.lineTo(25 * h.facing, -12); ctx.stroke();
+
+    if (h.state === 'active') {
+        ctx.strokeStyle = '#ff3366';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(15 * h.facing, 0, 35, -Math.PI/2, Math.PI/2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+function drawDummy() {
+    const d = state.dummy;
+    ctx.save(); ctx.translate(d.x, d.y);
+    
+    // 陰影
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.ellipse(0, 25, 30, 12, 0, 0, Math.PI*2); ctx.fill();
+
+    // 科技木樁外觀
+    ctx.fillStyle = '#4a5568'; ctx.fillRect(-18, -18, 36, 45);
+    ctx.fillStyle = '#718096'; ctx.beginPath(); ctx.arc(0, -32, 18, 0, Math.PI * 2); ctx.fill();
+    
+    // 胸口紅色靶心
+    ctx.fillStyle = '#ff3366'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI*2); ctx.fill();
+
+    // 標記 (顏色更新)
+    const markY = -65; let ox = -20;
+    const drawMark = (x, color, text) => {
+        ctx.fillStyle = color; ctx.shadowBlur = 15; ctx.shadowColor = color;
+        ctx.beginPath(); ctx.arc(x, markY, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.fillStyle = '#000'; ctx.font = 'bold 11px Arial';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, markY);
+    };
+    if (d.marks.shun > 0) { drawMark(ox, '#ffff00', '瞬'); ox += 22; } // 黃
+    if (d.marks.mo > 0) { drawMark(ox, '#008b8b', '墨'); ox += 22; } // 深藍綠
+    if (d.marks.shi > 0) { drawMark(ox, '#ff0000', '弒'); ox += 22; } // 紅
+    if (d.marks.zhong > 0) { drawMark(ox, '#800080', '終'); ox += 22; } // 紫
+
+    // 血條與防禦數值
+    const hpPercent = d.hp / d.maxHp;
+    ctx.fillStyle = '#000'; ctx.fillRect(-35, -100, 70, 8); // 血條底
+    ctx.fillStyle = '#00ff88'; ctx.fillRect(-35, -100, 70 * hpPercent, 8); // 血條
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(-35, -100, 70, 8);
+
+    // 顯示血量與防禦
+    ctx.fillStyle = '#fff'; ctx.font = '10px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(`${Math.floor(d.hp)} / ${d.maxHp}`, 0, -104);
+    ctx.fillStyle = '#aaa'; ctx.fillText(`物防: ${d.armor} | 魔防: ${d.mr}`, 0, -114);
+    
+    ctx.restore();
+}
+
+function updateEffects(dt) {
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+        const e = state.effects[i]; e.life -= dt;
+        if (e.life <= 0) { state.effects.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.max(0, e.life / e.maxLife);
+        
+        if (e.type === 'slash') {
+            ctx.strokeStyle = '#ff3366'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(e.x, e.y, 45, e.angle, e.angle + Math.PI / 1.5); ctx.stroke();
+        } else if (e.type === 'explode') {
+            const r = (1 - e.life / e.maxLife) * e.radius;
+            const grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r);
+            grad.addColorStop(0, 'rgba(255,255,255,0.9)'); grad.addColorStop(0.3, e.color); grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill();
+        } else if (e.type === 'dash_attack') {
+            const progress = 1 - (e.life / e.maxLife);
+            ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 12 * (1 - progress);
+            ctx.beginPath(); ctx.moveTo(e.startX, e.startY); ctx.lineTo(e.endX, e.endY); ctx.stroke();
+            for(let j=0; j<3; j++) {
+                const p = Math.max(0, progress - j*0.1);
+                ctx.fillStyle = `rgba(0, 229, 255, ${0.6 - j*0.2})`;
+                ctx.beginPath(); ctx.ellipse(e.startX + (e.endX - e.startX) * p, e.startY + (e.endY - e.startY) * p, 15, 25, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            if (progress > 0.5) {
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.arc(e.endX, e.endY, 50, 0, Math.PI*2); ctx.stroke();
+            }
+        } else if (e.type === 'shockwave') {
+            const r = (1 - e.life / e.maxLife) * e.radius;
+            ctx.strokeStyle = e.color; ctx.lineWidth = 8 * (1 - e.life/e.maxLife);
+            ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(e.x, e.y, r*0.7, 0, Math.PI*2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+function updateProjectiles(dt) {
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.4)';
+        for(let j=1; j<=3; j++) {
+            ctx.beginPath(); ctx.arc(-15*j, 0, 6-j, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.fillStyle = '#00e5ff'; ctx.shadowBlur = 15; ctx.shadowColor = '#00e5ff';
+        ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -4); ctx.lineTo(-4, 0); ctx.lineTo(-8, 4); ctx.fill();
+        ctx.restore();
+        
+        const dist = Math.hypot(p.x - state.dummy.x, p.y - state.dummy.y);
+        if (dist < 35 && !p.hit) {
+            p.hit = true; state.projectiles.splice(i, 1); 
+            playSound('hit'); playSound('explode');
+            state.dummy.marks.shun = 3000; state.dummy.marks.mo = 3000;
+            // 魔法傷害 (藍色)
+            const dmg = 150;
+            state.dummy.hp -= dmg; 
+            addDamage(state.dummy.x, state.dummy.y - 45, `-${dmg}`, '#00bfff'); 
+            state.effects.push({ type: 'explode', x: state.dummy.x, y: state.dummy.y, radius: 40, life: 300, maxLife: 300, color: 'rgba(0,229,255,0.8)' });
+        }
+    }
+}
+
+function addDamage(x, y, text, color) {
+    const el = document.createElement('div'); el.className = 'damage-text';
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.color = color;
+    el.innerText = text; document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+}
+
+// ==========================================
+// 3. Token 異步動作控制
+// ==========================================
+const delay = ms => new Promise(res => setTimeout(res, ms));
+let currentToken = 0; 
+
+async function moveTo(h, targetX, targetY, token, speed = 12) { 
+    h.state = 'moving';
+    while (true) {
+        if (token !== currentToken) return; 
+        const dx = targetX - h.x;
+        const dy = targetY - h.y;
+        const dist = Math.hypot(dx, dy);
+        
+        if (dist <= speed) {
+            h.x = targetX; 
+            h.y = targetY;
+            break; 
+        }
+        
+        h.x += (dx / dist) * speed;
+        h.y += (dy / dist) * speed;
+        await delay(16);
+    }
+}
+
+async function performAction(action, token) {
+    if (token !== currentToken) return;
+
+    const h = state.hero;
+    const d = state.dummy;
+
+    try {
+        if (action === 'AA') {
+            const dist = Math.hypot(d.x - h.x, d.y - h.y);
+            if (dist > 65) {
+                const angle = Math.atan2(d.y - h.y, d.x - h.x);
+                const targetX = d.x - Math.cos(angle) * 55;
+                const targetY = d.y - Math.sin(angle) * 55;
+                await moveTo(h, targetX, targetY, token);
+                if (token !== currentToken) return;
+            }
+
+            h.facing = d.x > h.x ? 1 : -1;
+
+            h.state = 'windup';
+            playSound('windup');
+            await delay(150); 
+            if (token !== currentToken) return;
+
+            h.state = 'active';
+            playSound('slash'); playSound('hit');
+
+            if (h.stealth) {
+                h.stealth = false;
+                state.effects.push({ type: 'explode', x: h.x, y: h.y, radius: 60, life: 200, maxLife: 200, color: 'rgba(255,255,255,0.9)' });
+            }
+
+            // 18級英雄普攻假設
+            let baseAD = 110; 
+            let extraAD = 150;
+            let totalAD = baseAD + extraAD; // 260
+
+            if (h.empowered) {
+                h.empowered = false;
+                
+                // 1. 先引爆目标身上所有旧印記
+                if (d.marks.shun > 0 && d.marks.mo > 0 && d.marks.shi > 0) {
+                    d.marks.shun = 0; d.marks.mo = 0; d.marks.shi = 0;
+                    let trueDmg = 150 + (d.maxHp - d.hp) * 0.16;
+                    d.hp -= trueDmg; addDamage(d.x, d.y - 60, `-${Math.floor(trueDmg)} 真實斬殺!`, '#a9a9a9');
+                    state.shake = 15; playSound('explode');
+                    state.effects.push({ type: 'explode', x: d.x, y: d.y, radius: 100, life: 500, maxLife: 500, color: 'rgba(169,169,169,0.9)' });
+                } else {
+                    if (d.marks.shun > 0) {
+                        d.marks.shun = 0;
+                        let magicDmg = 40 + extraAD * 0.15;
+                        d.hp -= magicDmg; addDamage(d.x, d.y - 40, `-${Math.floor(magicDmg)}`, '#00bfff');
+                    }
+                    if (d.marks.mo > 0) {
+                        d.marks.mo = 0;
+                        let physDmg = 65 + extraAD * 0.25;
+                        d.hp -= physDmg; addDamage(d.x + 20, d.y - 30, `-${Math.floor(physDmg)}`, '#ff8c00');
+                    }
+                    if (d.marks.shi > 0) {
+                        d.marks.shi = 0;
+                        let shiDmg = (d.maxHp - d.hp) * 0.09;
+                        d.hp -= shiDmg; addDamage(d.x - 20, d.y - 20, `-${Math.floor(shiDmg)}`, '#ff0000');
+                    }
+                }
+
+                // 2. 造成咒刃刺击的物理伤害
+                let physDmg = 200 + extraAD * 0.4; 
+                d.hp -= physDmg; addDamage(d.x, d.y - 40, `-${Math.floor(physDmg)}`, '#ff8c00');
+                
+                // 3. 最后附加新的印記 (确保不会被同一次普攻引爆)
+                d.marks.shi = 3000; 
+                d.marks.shun = 3000;
+                
+                state.effects.push({ type: 'explode', x: d.x, y: d.y, radius: 60, life: 300, maxLife: 300, color: 'rgba(255,51,102,0.9)' });
+                state.shake = 10;
+            } else {
+                let physDmg = 80 + totalAD * 0.1; 
+                d.hp -= physDmg; addDamage(d.x, d.y - 20, `-${Math.floor(physDmg)}`, '#ff8c00');
+                state.effects.push({ type: 'slash', x: d.x - 10, y: d.y, angle: Math.PI, life: 200, maxLife: 200 });
+
+                // 普通普攻引爆判定
+                if (d.marks.shun > 0 && d.marks.mo > 0 && d.marks.shi > 0) {
+                    d.marks.shun = 0; d.marks.mo = 0; d.marks.shi = 0;
+                    let trueDmg = 150 + (d.maxHp - d.hp) * 0.16;
+                    d.hp -= trueDmg; addDamage(d.x, d.y - 60, `-${Math.floor(trueDmg)} 真實斬殺!`, '#a9a9a9');
+                    state.shake = 15; playSound('explode');
+                    state.effects.push({ type: 'explode', x: d.x, y: d.y, radius: 100, life: 500, maxLife: 500, color: 'rgba(169,169,169,0.9)' });
+                } else {
+                    if (d.marks.shun > 0) {
+                        d.marks.shun = 0;
+                        let magicDmg = 40 + extraAD * 0.15;
+                        d.hp -= magicDmg; addDamage(d.x, d.y - 40, `-${Math.floor(magicDmg)}`, '#00bfff');
+                    }
+                    if (d.marks.mo > 0) {
+                        d.marks.mo = 0;
+                        let physDmg = 65 + extraAD * 0.25;
+                        d.hp -= physDmg; addDamage(d.x + 20, d.y - 30, `-${Math.floor(physDmg)}`, '#ff8c00');
+                    }
+                    if (d.marks.shi > 0) {
+                        d.marks.shi = 0;
+                        let shiDmg = (d.maxHp - d.hp) * 0.09;
+                        d.hp -= shiDmg; addDamage(d.x - 20, d.y - 20, `-${Math.floor(shiDmg)}`, '#ff0000');
+                    }
+                }
+            }
+
+            h.state = 'recovery';
+            await delay(200); 
+            
+        } 
+        else if (action === 'Q') {
+            h.facing = d.x > h.x ? 1 : -1;
+            h.state = 'windup';
+            playSound('windup');
+            await delay(100);
+            if (token !== currentToken) return;
+
+            h.state = 'active';
+            playSound('slash');
+            const dx = d.x - h.x, dy = d.y - h.y, dist = Math.hypot(dx, dy);
+            state.projectiles.push({ x: h.x, y: h.y, vx: dx / dist * 2.5, vy: dy / dist * 2.5, life: 1000, hit: false });
+            
+            await delay(150);
+            if (token !== currentToken) return;
+            h.state = 'recovery';
+            await delay(150);
+        }
+        else if (action === 'W') {
+            h.facing = d.x > h.x ? 1 : -1;
+            h.state = 'windup';
+            playSound('windup');
+            await delay(100);
+            if (token !== currentToken) return;
+
+            h.state = 'stealth'; 
+            h.stealth = true;
+            h.empowered = true; 
+            playSound('stealth');
+            state.effects.push({ type: 'explode', x: h.x, y: h.y, radius: 50, life: 400, maxLife: 400, color: 'rgba(0,0,0,0.8)' });
+            
+            return; 
+        }
+        else if (action === 'E') {
+            h.facing = d.x > h.x ? 1 : -1;
+            h.state = 'windup';
+            playSound('windup');
+            await delay(100);
+            if (token !== currentToken) return;
+
+            h.state = 'active';
+            const angle = Math.atan2(d.y - h.y, d.x - h.x);
+            const targetX = d.x + Math.cos(angle) * 60;
+            const targetY = d.y + Math.sin(angle) * 60;
+            
+            state.effects.push({ type: 'dash_attack', startX: h.x, startY: h.y, endX: targetX, endY: targetY, life: 300, maxLife: 300 });
+            playSound('dash'); playSound('hit');
+            h.x = targetX; h.y = targetY;
+            h.facing = d.x > h.x ? 1 : -1; 
+            
+            state.shake = 8;
+            let physDmg = 200 + 150 * 0.7; 
+            d.hp -= physDmg; addDamage(d.x, d.y - 30, `-${Math.floor(physDmg)}`, '#ff8c00');
+            d.marks.shun = 0; d.marks.shi = 3000; d.marks.mo = 3000;
+            state.effects.push({ type: 'explode', x: d.x, y: d.y, radius: 40, life: 200, maxLife: 200, color: 'rgba(0,229,255,0.8)' });
+
+            h.state = 'recovery';
+            await delay(150);
+        }
+        else if (action === 'R') {
+            h.facing = d.x > h.x ? 1 : -1;
+            h.state = 'windup';
+            playSound('windup');
+            await delay(400); 
+            if (token !== currentToken) return;
+
+            h.state = 'active';
+            playSound('ultimate');
+            state.flash = 0.4; state.shake = 25;
+            
+            h.x = d.x - 80;
+            h.facing = 1;
+            
+            let physDmg = 350 + 150 * 1.1; 
+            d.hp -= physDmg; addDamage(d.x, d.y - 50, `-${Math.floor(physDmg)}`, '#ff8c00');
+            d.marks.zhong = 3000;
+            state.effects.push({ type: 'explode', x: d.x, y: d.y, radius: 120, life: 600, maxLife: 600, color: 'rgba(128,0,128,0.9)' });
+            state.effects.push({ type: 'shockwave', x: d.x, y: d.y, radius: 200, color: 'rgba(128,0,128,0.8)', life: 500, maxLife: 500 });
+
+            h.state = 'recovery';
+            await delay(200);
+        }
+    } finally {
+        if (token === currentToken && h.state !== 'stealth') {
+            h.state = 'idle';
+        }
+    }
+}
+
+async function playComboSequence(keys, token) {
+    for (let i = 0; i < keys.length; i++) {
+        if (token !== currentToken) return;
+        
+        document.querySelectorAll('.combo-key').forEach(el => el.classList.remove('active'));
+        const keyEl = document.getElementById('ck-' + i);
+        if (keyEl) keyEl.classList.add('active');
+
+        if (keys[i] === 'A') await performAction('AA', token);
+        else if (keys[i] === 'Q') await performAction('Q', token);
+        else if (keys[i] === 'E') await performAction('E', token);
+        else if (keys[i] === 'W') await performAction('W', token);
+        else if (keys[i] === 'R') await performAction('R', token);
+        
+        if (token !== currentToken) return;
+        await delay(150); 
+    }
+}
+
+// ==========================================
+// 4. 時間軸與播放控制 (全中文說明)
+// ==========================================
+const timeline = [
+    { 
+        start: 0, end: 4, scene: 'INTRO', title: '墨咒影語', sub: '— 痕 —', key: '—', name: '英雄聚光燈', 
+        desc: '能量型刺客 / 印記斬殺。<br>演示數值：18 級英雄，假人血量 2000 / 雙防 80。' 
+    },
+    { 
+        start: 4, end: 14, scene: 'PASSIVE', title: '被動：三重咒印', sub: '引爆機制', key: '被', name: '三重咒印', 
+        desc: '普攻命中帶有印記的敵人時引爆印記。<br>' +
+              '• <span style="color:#ffff00">瞬印</span>：造成 <span style="color:#00bfff">62 魔法傷害</span> 並獲得跑速。<br>' +
+              '• <span style="color:#008b8b">墨印</span>：造成 <span style="color:#ff8c00">102 物理傷害</span> 並回復 15 能量。<br>' +
+              '• <span style="color:#ff0000">弒印</span>：造成 <span style="color:#ff8c00">目標已損生命 9% 物理傷害</span>。<br>' +
+              '• <span style="color:#a9a9a9">三印齊爆【斬殺】</span>：追加 <span style="color:#a9a9a9">目標已損生命 16% 真實傷害</span>，並無視 30% 物理防禦。' 
+    },
+    { 
+        start: 14, end: 22, scene: 'Q', title: 'Q：咒刃擲射', sub: '消耗：45能量 | 冷卻：5秒 | 距離：550', key: 'Q', name: '咒刃擲射', 
+        desc: '投擲咒刃，對首個命中敵人造成 <span style="color:#ff8c00">230 (+0.8額外AD) 物理傷害</span>，附加 <span style="color:#ffff00">瞬印</span> 與 <span style="color:#008b8b">墨印</span>。<br>最多 2 次充能。' 
+    },
+    { 
+        start: 22, end: 32, scene: 'W', title: 'W：潛影咒備', sub: '消耗：55能量 | 冷卻：14秒', key: 'W', name: '潛影咒備', 
+        desc: '進入潛隱 1.25 秒。結束後獲得 50% 跑速與 80% 攻速。<br><br>' +
+              '下一次普攻變為 <span style="color:#ff8c00">咒刃刺擊</span>：造成 <span style="color:#ff8c00">160 (+0.4額外AD) 物理傷害</span>，<br>' +
+              '<strong>先引爆目標身上所有印記</strong>，隨後附加 <span style="color:#ff0000">弒印</span> 與 <span style="color:#ffff00">瞬印</span>。' 
+    },
+    { 
+        start: 32, end: 39, scene: 'E', title: 'E：瞬步襲殺', sub: '消耗：35能量 | 冷卻：10秒 | 距離：475', key: 'E', name: '瞬步襲殺', 
+        desc: '向前衝刺，造成 <span style="color:#ff8c00">200 (+0.7額外AD) 物理傷害</span>。<br><br>' +
+              '若命中帶有 <span style="color:#ffff00">瞬印</span> 的敵人，消耗該印記並<strong>立即刷新此技能冷卻</strong>，回復 25 能量。<br>' +
+              '刷新狀態下命中，會附加 <span style="color:#ff0000">弒印</span> 與 <span style="color:#008b8b">墨印</span>。' 
+    },
+    { 
+        start: 39, end: 46, scene: 'R', title: 'R：墨咒終印', sub: '冷卻：70秒 | 距離：400', key: 'R', name: '墨咒終印', 
+        desc: '<strong>被動：</strong>引爆印記時，減少其他基礎技能 0.75 秒冷卻。<br><br>' +
+              '<strong>主動：</strong>吟唱 0.5 秒(無法指定)，瞬移造成 <span style="color:#ff8c00">350 (+1.1額外AD) 物理傷害</span>，附加 <span style="color:#800080">終印</span>。<br>' +
+              '進入超煥型態 6 秒：擊殺/助攻重置基礎技能，Q 充能提高至 3 次。' 
+    },
+    ...generateComboTimeline(46)
+];
+
+function generateComboTimeline(startTime) {
+    const combos = [
+        { name: '連技一：標準三印斬殺', keys: ['Q','E','W','A','Q','A'], desc: '對線期標準換血，靈活度最高。' },
+        { name: '連技二：最速三印', keys: ['Q','W','A','Q','A'], desc: '不需 E 刷新，省下 E 作為備用位移。' },
+        { name: '連技三：W 起手刺殺', keys: ['W','A','Q','A'], desc: '草叢蹲點或繞後伏擊。最節能路徑。' },
+        { name: '連技四：雙 E 追擊', keys: ['Q','E','E','W','A','Q','A'], desc: '對手有位移時的極限追殺。消耗極高。' },
+        { name: '連技五：墨痕預鋪', keys: ['Q','W','A','Q','A'], desc: '故意 Q 地板留墨痕，逼對方走位或直接觸發。' },
+        { name: '連技六：殘血反殺', keys: ['W','Q','E','Q','A'], desc: '被追擊時反打。W 只用潛隱不用刺擊。' },
+        { name: '連技七：兩印先耗再三印', keys: ['Q','E','A','W','A','Q','A'], desc: '先用兩印壓血線並觸發回能，再以三印斬殺。' },
+        { name: '連技八：E 起手反打', keys: ['E','Q','W','A','Q','A'], desc: '被突進英雄貼臉時拉開距離再反打。' },
+        { name: '連技九：重置普攻雙引爆', keys: ['Q','A','W','A','Q','A'], desc: '利用 W 重置普攻打出兩輪雙印引爆。' },
+        { name: '連技十：普攻 W 普攻快速三印', keys: ['Q','E','A','W','A','Q','A'], desc: '節奏型打法，在湊齊三印前先壓低血量。' },
+        { name: '連技十一：三印斬殺後重置追擊', keys: ['Q','E','Q','A','W','A'], desc: '斬殺後目標殘血未死，用 W 重置普攻無縫追擊。' },
+        { name: '連技十二：E 起手雙 E 變體', keys: ['E','W','A','Q','E','Q','A'], desc: '利用第一輪三印中的瞬印觸發 E 刷新。' },
+        { name: '連技十三：R 進場標準斬殺', keys: ['R','Q','E','W','A','Q','A'], desc: 'R 範圍傷害先壓血線，提高斬殺成功率。' },
+        { name: '連技十四：R 進場最速斬殺', keys: ['R','W','A','Q','A'], desc: 'R 期間最快斬殺路徑。' },
+        { name: '連技十五：R 規避反打', keys: ['R','Q','E','W','A','Q','A'], desc: 'R 規避致命技能後反手斬殺。' },
+        { name: '連技十六：R 終印先手爆發', keys: ['R','A','Q','E','W','A','Q','A'], desc: 'R 期間單體最高爆發。對高血量坦克最有效。' },
+        { name: '連技十七：R 雙 E 追擊斬殺', keys: ['R','Q','E','E','W','A','Q','A'], desc: 'R 提供第一段貼身，雙 E 補足後續追擊。' },
+        { name: '連技十八：W 潛隱 R 進場', keys: ['W','R','A','Q','A'], desc: '潛隱掩蓋 R 的進場動作，對方反應時間極短。' },
+        { name: '連技十九：R 多人混戰', keys: ['R','W','A','Q','A','Q','E','W','A'], desc: 'R 範圍傷害為後續收割鋪路，Q 3 次充能轉火。' },
+        { name: '連技二十：R 終印轉火', keys: ['R','A','Q','E','Q','E','W','A','Q','A'], desc: '先幫隊友壓低前排，再轉火後排收割。' },
+        { name: '連技二十一：R 極限規避接斬殺', keys: ['R','Q','E','W','A','Q','A'], desc: '預判對方大招，R 閃避後貼臉斬殺。' },
+        { name: '連技二十二：R 重置普攻終印多段爆發', keys: ['R','A','Q','E','A','W','A','Q','A'], desc: '利用終印和 W 重置普攻，多次觸發終印。' },
+        { name: '連技二十三：R 瞬爆三印接重置追擊', keys: ['R','Q','E','Q','A','W','A'], desc: '斬殺後目標殘血未死，用 W 無縫追擊補刀。' },
+        { name: '連技二十四：R 脫離反打', keys: ['R','Q','E','W','A','Q','A'], desc: 'R 向後瞬移拉開距離並造成傷害，回頭反打。' },
+        { name: '連技二十五：R 火影五段瞬移', keys: ['R','Q','E','A','W','A','E','A','Q','E','A','Q','E','A'], desc: '純機動型連技，犧牲斬殺換取無人可甩開的追擊距離。' }
+    ];
+
+    let currentTime = startTime;
+    return combos.map((combo, index) => {
+        const duration = combo.keys.length * 0.9 + 0.5; 
+        const sceneData = {
+            start: currentTime, end: currentTime + duration, scene: 'COMBO_' + index,
+            title: combo.name, sub: `連技演示 #${index + 1}`, key: '連', name: combo.name,
+            desc: combo.desc + '<br><br><span style="color:#888">（實戰中請根據能量與冷卻靈活調整）</span>', 
+            keys: combo.keys, duration: duration
+        };
+        currentTime += duration;
+        return sceneData;
+    });
+}
+
+state.totalDuration = timeline[timeline.length - 1].end;
+
+const progressBar = document.getElementById('progress-bar');
+const timeDisplay = document.getElementById('time-display');
+const playBtn = document.getElementById('play-btn');
+const header = document.getElementById('spotlight-header');
+const titleEl = document.getElementById('champion-title');
+const skillKey = document.getElementById('skill-key');
+const skillName = document.getElementById('skill-name');
+const descPanel = document.getElementById('skill-desc-panel');
+const descText = document.getElementById('skill-desc-text');
+const subtitleEl = document.getElementById('subtitle');
+const skillBadge = document.getElementById('skill-badge');
+const comboKeysContainer = document.getElementById('combo-keys-container');
+
+function resetState() {
+    state.hero = { 
+        x: 250, y: 300, 
+        state: 'idle', facing: 1, stealth: false, empowered: false 
+    };
+    state.dummy = { x: 750, y: 300, hp: 2000, maxHp: 2000, armor: 80, mr: 80, marks: { shun: 0, mo: 0, shi: 0, zhong: 0 } };
+    state.effects = []; state.projectiles = []; state.shake = 0; state.flash = 0;
+}
+
+function togglePlay() {
+    if (!state.isPlaying) {
+        initAudio();
+        if (state.currentTime >= state.totalDuration) state.currentTime = 0;
+        state.isPlaying = true;
+        playBtn.innerText = '❚❚';
+        state.lastFrameTime = performance.now();
+        requestAnimationFrame(videoLoop);
+    } else {
+        state.isPlaying = false;
+        playBtn.innerText = '▶';
+        currentToken++; 
+    }
+}
+
+function seek(event) {
+    const rect = document.getElementById('progress-container').getBoundingClientRect();
+    const percent = (event.clientX - rect.left) / rect.width;
+    state.currentTime = percent * state.totalDuration;
+    currentToken++;
+    resetState(); updateVideoUI();
+}
+
+function videoLoop(time) {
+    if (!state.isPlaying) return;
+    const dt = time - state.lastFrameTime;
+    state.lastFrameTime = time;
+    state.currentTime += dt / 1000;
+
+    if (state.currentTime >= state.totalDuration) {
+        state.currentTime = state.totalDuration;
+        state.isPlaying = false;
+        playBtn.innerText = '▶';
+        updateVideoUI(); return;
+    }
+
+    updateVideoUI();
+    executeSceneLogic(dt);
+    requestAnimationFrame(videoLoop);
+}
+
+function updateVideoUI() {
+    progressBar.style.width = (state.currentTime / state.totalDuration * 100) + '%';
+    const formatTime = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+    timeDisplay.innerText = `${formatTime(state.currentTime)} / ${formatTime(state.totalDuration)}`;
+
+    const current = timeline.find(t => state.currentTime >= t.start && state.currentTime < t.end) || timeline[timeline.length - 1];
+
+    if (state.currentScene !== current.scene) {
+        currentToken++; 
+        state.currentScene = current.scene;
+        resetState();
+
+        const localToken = currentToken; 
+
+        titleEl.innerText = current.title;
+        skillKey.innerText = current.key;
+        skillName.innerText = current.name;
+        descText.innerHTML = current.desc;
+
+        const isCombo = current.scene.startsWith('COMBO');
+        if (isCombo) {
+            skillBadge.classList.add('combo-mode');
+            descPanel.classList.add('combo-mode');
+            comboKeysContainer.style.display = 'flex';
+            comboKeysContainer.innerHTML = current.keys.map((k, i) => {
+                const displayKey = k === 'A' ? '普攻' : k;
+                return `<div class="combo-key" id="ck-${i}">${displayKey}</div>` + (i < current.keys.length - 1 ? '<div class="combo-arrow">›</div>' : '');
+            }).join('');
+            
+            playComboSequence(current.keys, localToken);
+        } else {
+            skillBadge.classList.remove('combo-mode');
+            descPanel.classList.remove('combo-mode');
+            comboKeysContainer.style.display = 'none';
+            comboKeysContainer.innerHTML = '';
+            
+            if (current.scene === 'PASSIVE') {
+                setTimeout(async () => {
+                    if (localToken !== currentToken) return;
+                    state.dummy.marks.shun = 3000; state.dummy.marks.mo = 3000; state.dummy.marks.shi = 3000;
+                    await delay(1000);
+                    if (localToken !== currentToken) return;
+                    await performAction('AA', localToken);
+                }, 500);
+            }
+            else if (current.scene === 'Q') {
+                setTimeout(() => performAction('Q', localToken), 1000);
+            }
+            else if (current.scene === 'W') {
+                setTimeout(async () => {
+                    await performAction('W', localToken);
+                    await delay(1500);
+                    if (localToken !== currentToken) return;
+                    await performAction('AA', localToken);
+                }, 500);
+            }
+            else if (current.scene === 'E') {
+                setTimeout(() => performAction('E', localToken), 1000);
+            }
+            else if (current.scene === 'R') {
+                setTimeout(() => performAction('R', localToken), 1000);
+            }
+        }
+
+        header.classList.add('active');
+        descPanel.classList.add('active');
+        subtitleEl.innerText = current.sub;
+        subtitleEl.classList.add('show');
+        renderCanvas();
+    }
+}
+
+function executeSceneLogic(dt) {
+    const d = state.dummy;
+    ['shun','mo','shi','zhong'].forEach(m => {
+        if (d.marks[m] > 0) d.marks[m] -= dt;
+    });
+}
+
+function renderCanvas() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    if (state.shake > 0) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+        state.shake *= 0.9; if (state.shake < 0.5) state.shake = 0;
+    }
+    
+    drawLab();
+    updateEffects(16); updateProjectiles(16);
+    drawDummy(); drawHero();
+    
+    if (state.flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${state.flash})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        state.flash *= 0.85; if (state.flash < 0.01) state.flash = 0;
+    }
+    ctx.restore();
+}
+
+function renderLoop() {
+    renderCanvas();
+    requestAnimationFrame(renderLoop);
+}
+
+document.getElementById('start-btn').onclick = () => {
+    initAudio();
+    document.getElementById('start-screen').style.opacity = '0';
+    setTimeout(() => document.getElementById('start-screen').style.display = 'none', 600);
+    togglePlay();
+};
+
+requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>
