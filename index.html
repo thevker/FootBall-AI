@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 v1.0.5 · 四選特化版</title>
+<title>專屬預測器 v1.0.6 · 四選特化版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -280,7 +280,7 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">v1.0.5 · 四選特化版</span></h1>
+  <h1>專屬預測器 <span class="version-tag">v1.0.6 · 四選特化版</span></h1>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -417,9 +417,9 @@ svg { width: 140px; height: 140px; }
 <script>
 /* ============================================================
  *  ⚠️⚠️⚠️  版本更新規則  ⚠️⚠️⚠️
- *  當前版本：v1.0.5
+ *  當前版本：v1.0.6
  *  每次修改此檔案 → 版本號 +0.0.1
- *  （v1.0.4 → v1.0.5 → v1.0.6 ...）
+ *  （v1.0.5 → v1.0.6 → v1.0.7 ...）
  *  同步更新 <h1> 內的 version-tag 與 <title>
  * ============================================================ */
 
@@ -693,11 +693,11 @@ function backToInput() {
  *  雷達與戰力
  * ============================================================ */
 function getGradeByPercent(p) {
-  if (p < 25) return { grade: 'E', color: '#ff4d4d' };
-  if (p < 50) return { grade: 'D', color: '#cd7f32' };
-  if (p < 70) return { grade: 'C', color: '#c0c0c0' };
-  if (p < 85) return { grade: 'B', color: '#4ade80' };
-  if (p < 95) return { grade: 'A', color: '#4da6ff' };
+  if (p < 16.6) return { grade: 'E', color: '#ff4d4d' };
+  if (p < 33.3) return { grade: 'D', color: '#cd7f32' };
+  if (p < 50.0) return { grade: 'C', color: '#c0c0c0' };
+  if (p < 66.6) return { grade: 'B', color: '#4ade80' };
+  if (p < 83.3) return { grade: 'A', color: '#4da6ff' };
   return { grade: 'S', color: '#FFD700' };
 }
 
@@ -757,11 +757,11 @@ function drawRadar(svgId, data, labels, color, fillColor) {
   svg.appendChild(poly);
 }
 
-function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRank, hasOdds) {
+function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRank, hasOdds, overallPct, oppOverallPct) {
   const attPct = clamp((gf / 3) * 100, 0, 100);
   const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
   const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 50;
-  const rankPctEff = hasRank ? rankPct : 50;
+  const rankPctEff = hasRank ? rankPct : 0;
 
   $(prefix + 'AttBar').style.width  = Math.max(attPct, 1) + '%';
   $(prefix + 'DefBar').style.width  = Math.max(defPct, 1) + '%';
@@ -782,21 +782,31 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
   $(prefix + 'OddsDisplay').innerText = hasOdds ? `${oddsData.grade} (${oddsPct.toFixed(1)})` : '--';
   $(prefix + 'OddsDisplay').style.color = hasOdds ? oddsData.color : '#666';
 
-  $(prefix + 'RankRow').style.display = 'flex';
-  $(prefix + 'RankBar').style.width = Math.max(rankPctEff, 1) + '%';
-  const rankData = getGradeByPercent(rankPctEff);
-  $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPctEff.toFixed(1)})`;
-  $(prefix + 'RankDisplay').style.color = rankData.color;
+  if (hasRank) {
+    $(prefix + 'RankRow').style.display = 'flex';
+    $(prefix + 'RankBar').style.width = Math.max(rankPctEff, 1) + '%';
+    const rankData = getGradeByPercent(rankPctEff);
+    $(prefix + 'RankDisplay').innerText = `${rankData.grade} (${rankPctEff.toFixed(1)})`;
+    $(prefix + 'RankDisplay').style.color = rankData.color;
+  } else {
+    $(prefix + 'RankRow').style.display = 'none';
+  }
 
   const radarData = [attPct, defPct, statPct, hasOdds ? oddsPct : 0, rankPctEff];
   const labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
-  const overallPct = hasOdds
-    ? (attPct + defPct + statPct + oddsPct + rankPctEff) / 5
-    : (attPct + defPct + statPct + rankPctEff) / 4;
-
+  
   const ovData = getGradeByPercent(overallPct);
   const ovEl = $(prefix + 'Overall');
-  ovEl.innerText = `戰力: ${ovData.grade} (${overallPct.toFixed(1)})`;
+  
+  let cmpText = '';
+  if (oppOverallPct > 0 && overallPct > 0) {
+     const pctDiff = ((overallPct / oppOverallPct) - 1) * 100;
+     const sign = pctDiff > 0 ? '+' : '';
+     const color = pctDiff > 0 ? '#4ade80' : (pctDiff < 0 ? '#ff4d4d' : '#888');
+     cmpText = `<span style="font-size:11px; color:${color}; margin-left:4px; font-weight:bold;">(${sign}${pctDiff.toFixed(0)}%)</span>`;
+  }
+
+  ovEl.innerHTML = `戰力: ${ovData.grade} (${overallPct.toFixed(1)})${cmpText}`;
   ovEl.style.color = ovData.color;
   ovEl.style.borderColor = ovData.color;
 
@@ -823,6 +833,17 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
     else if (status <= 2.5) { sb.innerText = "狀態良好"; sb.classList.add('status-glow-green'); }
     else                    { sb.innerText = "狀態極好"; sb.classList.add('status-glow-cyan'); }
   }
+}
+
+function calcOverall(gf, ga, status, rankPct, oddsPct, hasStatus, hasRank, hasOdds) {
+    const attPct = clamp((gf / 3) * 100, 0, 100);
+    const defPct = clamp(((3 - ga) / 3) * 100, 0, 100);
+    const statPct = hasStatus ? clamp((status / 3) * 100, 0, 100) : 50;
+    let sum = attPct + defPct + statPct;
+    let count = 3;
+    if (hasOdds) { sum += oddsPct; count++; }
+    if (hasRank) { sum += rankPct; count++; }
+    return sum / count;
 }
 
 /* ============================================================
@@ -1026,8 +1047,11 @@ function predict(skipScroll) {
       aRankBadge.style.display = 'none';
     }
 
-    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
-    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
+    const hOverall = calcOverall(R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
+    const aOverall = calcOverall(R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus, R.hasRank, R.hasOdds);
+
+    updateTeamUI('h', R.hGF, R.hGA, R.hStatus, R.hRankPct, R.hOddsPct, R.hasStatus, R.hasRank, R.hasOdds, hOverall, aOverall);
+    updateTeamUI('a', R.aGF, R.aGA, R.aStatus, R.aRankPct, R.aOddsPct, R.hasStatus, R.hasRank, R.hasOdds, aOverall, hOverall);
 
     $('capture3').style.display = 'block';
     $('btnSave3').style.display = '';
