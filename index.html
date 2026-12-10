@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 v1.0.6 · 四選特化版</title>
+<title>專屬預測器 v1.0.7 · 四選特化版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -280,7 +280,7 @@ svg { width: 140px; height: 140px; }
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">v1.0.6 · 四選特化版</span></h1>
+  <h1>專屬預測器 <span class="version-tag">v1.0.7 · 四選特化版</span></h1>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -374,7 +374,6 @@ svg { width: 140px; height: 140px; }
             <span class="badge-r" id="hStyle">-</span>
             <span class="badge-r" id="hStatusBadge" style="display:none;">-</span>
             <div class="badge-group">
-              <span class="badge-r" id="hOddsBadge" style="display:none;">-</span>
               <span class="badge-r" id="hRankBadge" style="display:none;">-</span>
             </div>
           </div>
@@ -393,7 +392,6 @@ svg { width: 140px; height: 140px; }
             <span class="badge-r" id="aStyle">-</span>
             <span class="badge-r" id="aStatusBadge" style="display:none;">-</span>
             <div class="badge-group">
-              <span class="badge-r" id="aOddsBadge" style="display:none;">-</span>
               <span class="badge-r" id="aRankBadge" style="display:none;">-</span>
             </div>
           </div>
@@ -417,9 +415,9 @@ svg { width: 140px; height: 140px; }
 <script>
 /* ============================================================
  *  ⚠️⚠️⚠️  版本更新規則  ⚠️⚠️⚠️
- *  當前版本：v1.0.6
+ *  當前版本：v1.0.7
  *  每次修改此檔案 → 版本號 +0.0.1
- *  （v1.0.5 → v1.0.6 → v1.0.7 ...）
+ *  （v1.0.6 → v1.0.7 → v1.0.8 ...）
  *  同步更新 <h1> 內的 version-tag 與 <title>
  * ============================================================ */
 
@@ -792,9 +790,13 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
     $(prefix + 'RankRow').style.display = 'none';
   }
 
-  const radarData = [attPct, defPct, statPct, hasOdds ? oddsPct : 0, rankPctEff];
-  const labels = ['ATK', 'DEF', 'STA', 'ODD', 'RNK'];
-  
+  /* 動態軸：ATK/DEF/STA 固定；有賠率加 ODD；有排名加 RNK
+     沒填排名時 → 四角（有賠率）或三角（無賠率） */
+  const radarData = [attPct, defPct, statPct];
+  const labels = ['ATK', 'DEF', 'STA'];
+  if (hasOdds) { radarData.push(oddsPct); labels.push('ODD'); }
+  if (hasRank) { radarData.push(rankPctEff); labels.push('RNK'); }
+
   const ovData = getGradeByPercent(overallPct);
   const ovEl = $(prefix + 'Overall');
   
@@ -1002,27 +1004,6 @@ function predict(skipScroll) {
   `;
 
   if (R.showRating) {
-    const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
-    if (R.hasOdds) {
-      if (R.oddH < R.oddA) {
-        hOddsBadge.style.display = 'inline-block';
-        hOddsBadge.innerText = "上盤"; hOddsBadge.style.color = "#bbf7d0"; hOddsBadge.style.backgroundColor = "#15803d";
-        aOddsBadge.style.display = 'inline-block';
-        aOddsBadge.innerText = "下盤"; aOddsBadge.style.color = "#ccc"; aOddsBadge.style.backgroundColor = "#333";
-      } else if (R.oddH > R.oddA) {
-        hOddsBadge.style.display = 'inline-block';
-        hOddsBadge.innerText = "下盤"; hOddsBadge.style.color = "#ccc"; hOddsBadge.style.backgroundColor = "#333";
-        aOddsBadge.style.display = 'inline-block';
-        aOddsBadge.innerText = "上盤"; aOddsBadge.style.color = "#bbf7d0"; aOddsBadge.style.backgroundColor = "#15803d";
-      } else {
-        hOddsBadge.style.display = 'none';
-        aOddsBadge.style.display = 'none';
-      }
-    } else {
-      hOddsBadge.style.display = 'none';
-      aOddsBadge.style.display = 'none';
-    }
-
     const hRankBadge = $('hRankBadge'), aRankBadge = $('aRankBadge');
     if (R.hasRank) {
       hRankBadge.style.display = 'inline-block';
