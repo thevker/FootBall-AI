@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>專屬預測器 v1.1.1 · 初尾盤加成版</title>
+<title>專屬預測器 v1.0.2 · 雙選特化版</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{
@@ -37,6 +37,21 @@ h1{font-size:22px;margin:0 0 18px;letter-spacing:.5px;display:flex;align-items:c
 }
 .seg button.active{background:linear-gradient(135deg,#3ddc97,#4da3ff);color:#06231a}
 
+/* 開關 */
+.toggle{position:relative;display:inline-block;width:46px;height:26px;flex:none;}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.toggle .slider{
+  position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;
+  background:#444;border-radius:26px;transition:.2s;
+}
+.toggle .slider:before{
+  position:absolute;content:"";height:20px;width:20px;
+  left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s;
+}
+.toggle input:checked + .slider{background:linear-gradient(135deg,#3ddc97,#4da3ff);}
+.toggle input:checked + .slider:before{transform:translateX(20px);}
+.toggle-label{font-size:12px;color:var(--muted);min-width:auto;}
+
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}}
 .team{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -57,11 +72,9 @@ input { font-size: 16px !important; outline: none; transition: border-color 0.15
 .panel-title { font-size: 14px; color: var(--accent); margin-bottom: 12px; font-weight: 700; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .panel-title .pt-hint { font-size: 11px; color: var(--muted); font-weight: normal; text-align: right; }
 
-.odds-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.odds-row:last-child { margin-bottom: 0; }
-.odds-label { flex: 0 0 36px; font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 1px; }
-.odds-row input { flex: 1; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #151515; color: var(--txt); text-align: center; }
-.odds-row input:focus { border-color: var(--accent); }
+.odds-inputs { display: flex; gap: 8px; }
+.odds-inputs input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #151515; color: var(--txt); text-align: center; }
+.odds-inputs input:focus { border-color: var(--accent); }
 
 .actions{display:flex;gap:12px;margin-top:20px}
 button{padding:14px;border:0;border-radius:14px;cursor:pointer;font-size:16px;font-weight:800;color:#06231a;background:linear-gradient(135deg,#3ddc97,#4da3ff);flex:1; -webkit-tap-highlight-color: transparent;}
@@ -89,6 +102,40 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 .capture-block .panel h3 {
   margin: 0 0 12px; font-size: 13px; color: var(--muted);
   font-weight: 600; letter-spacing: 1px;
+}
+
+/* ===== 信心評分卡 ===== */
+.confidence-card {
+  display: flex; align-items: center; gap: 14px;
+  background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
+  border: 2px solid var(--line);
+  border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+}
+.conf-grade {
+  font-size: 34px; font-weight: 900; line-height: 1; min-width: 92px;
+  text-align: center; letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+.conf-body { flex: 0 0 auto; }
+.conf-score { font-size: 15px; font-weight: 700; color: var(--txt); line-height: 1.15; }
+.conf-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin-top: 4px; font-weight: 600; }
+.conf-mid { flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.conf-metrics { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: flex-end; font-size: 11px; color: var(--muted); }
+.conf-metrics b { color: var(--txt); font-weight: 700; }
+
+.conf-action {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px; border-radius: 8px;
+  font-size: 13px; font-weight: 800; letter-spacing: .5px;
+  border: 1px solid; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media(max-width:520px){
+  .confidence-card { flex-wrap: wrap; gap: 10px; }
+  .conf-mid { flex: 1 1 100%; align-items: flex-start; }
+  .conf-metrics { justify-content: flex-start; }
+  .conf-grade { font-size: 28px; min-width: 78px; }
 }
 
 /* 比分卡片 */
@@ -158,9 +205,6 @@ button.ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);c
 
 .lam{display:flex;justify-content:center;gap:22px;font-size:12px;color:var(--muted);margin-top:14px;flex-wrap:wrap}
 .lam b{color:var(--txt)}
-.lam .k-line{flex-basis:100%;text-align:center;font-size:11px;color:var(--muted);margin-top:4px;}
-.lam .k-line .up{color:var(--accent);}
-.lam .k-line .down{color:var(--error);}
 
 .result-bar-wrap { position: relative; margin: 28px 0 8px; padding-top: 34px; }
 .result-bar {
@@ -275,11 +319,21 @@ svg { width: 140px; height: 140px; }
   cursor: pointer; flex-shrink: 0; transform: none !important; -webkit-tap-highlight-color: transparent;
 }
 .modal-close:active { transform: none !important; opacity: 0.9; }
+
+/* 集中度說明 */
+.conf-legend {
+  font-size: 11px; color: var(--muted); line-height: 1.65;
+  margin-top: 8px; margin-bottom: 14px; padding-top: 10px;
+  border-top: 1px dashed var(--line); text-align: center;
+}
+.conf-legend .k-eq { color: var(--accent); font-weight: 700; }
+.conf-legend .k-hi { color: var(--accent2); font-weight: 700; }
+.conf-legend .k-lo { color: var(--warn); font-weight: 700; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>專屬預測器 <span class="version-tag">v1.1.1 · 初尾盤加成版</span></h1>
+  <h1>專屬預測器 <span class="version-tag">v1.0.2 · 雙選特化版</span></h1>
 
   <div class="mode-switch">
     <span class="label">模式</span>
@@ -287,6 +341,12 @@ svg { width: 140px; height: 140px; }
       <button type="button" class="active" id="modeStandard" onclick="setMode('standard')">標準模式</button>
       <button type="button" id="modeSimple" onclick="setMode('simple')">簡易模式</button>
     </div>
+    <span class="label" style="min-width:auto;margin-left:auto;">評分系統</span>
+    <label class="toggle">
+      <input type="checkbox" id="confToggle" checked>
+      <span class="slider"></span>
+    </label>
+    <span class="toggle-label" id="confToggleLabel">開啟</span>
   </div>
 
   <div class="grid">
@@ -316,18 +376,11 @@ svg { width: 140px; height: 140px; }
   </div>
 
   <div class="odds-panel">
-    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">尾盤為主；初盤用於初尾盤加成</span></div>
-    <div class="odds-row">
-      <span class="odds-label">初盤</span>
-      <input type="text" inputmode="decimal" class="num-input" id="openH" aria-label="主勝初盤賠率">
-      <input type="text" inputmode="decimal" class="num-input" id="openD" aria-label="和局初盤賠率">
-      <input type="text" inputmode="decimal" class="num-input" id="openA" aria-label="客勝初盤賠率">
-    </div>
-    <div class="odds-row">
-      <span class="odds-label">尾盤</span>
-      <input type="text" inputmode="decimal" class="num-input" id="oddH" aria-label="主勝尾盤賠率">
-      <input type="text" inputmode="decimal" class="num-input" id="oddD" aria-label="和局尾盤賠率">
-      <input type="text" inputmode="decimal" class="num-input" id="oddA" aria-label="客勝尾盤賠率">
+    <div class="panel-title"><span>市場 1X2 賠率</span><span class="pt-hint">選填；有填則計算 λ 校準與市場一致性提示</span></div>
+    <div class="odds-inputs">
+      <input type="text" inputmode="decimal" class="num-input" id="oddH" aria-label="主勝賠率">
+      <input type="text" inputmode="decimal" class="num-input" id="oddD" aria-label="和局賠率">
+      <input type="text" inputmode="decimal" class="num-input" id="oddA" aria-label="客勝賠率">
     </div>
   </div>
 
@@ -347,6 +400,14 @@ svg { width: 140px; height: 140px; }
     </div>
 
     <div id="capture1" class="capture-block">
+      <div id="confBox"></div>
+      <div class="conf-legend" id="confLegend">
+        集中度指數 = 100 × 前二比分機率 ÷ 同 λ 下均衡比賽的前二比分機率<br>
+        <span class="k-eq">100</span> = 與均衡比賽相當 ·
+        <span class="k-hi">&gt;100</span> 更集中 ·
+        <span class="k-lo">&lt;100</span> 更分散
+      </div>
+
       <div class="scores" id="scores"></div>
       <div class="extra-box">
         <div class="extra-title">雙選球隊入球數 / 雙選總入球數</div>
@@ -423,8 +484,9 @@ svg { width: 140px; height: 140px; }
 <script>
 /* ============================================================
  *  ⚠️⚠️⚠️  版本更新規則  ⚠️⚠️⚠️
- *  當前版本：v1.1.1
+ *  當前版本：v1.0.2
  *  每次修改此檔案 → 版本號 +0.0.1
+ *  （v1.0.1 → v1.0.2 → v1.0.3 ...）
  *  同步更新 <h1> 內的 version-tag 與 <title>
  * ============================================================ */
 
@@ -434,9 +496,8 @@ const STAR_GOLD    = 0.20;
 const STAR_SILVER  = 0.15;
 const STAR_BRONZE  = 0.10;
 
-const LAM_MIN = 0.05, LAM_MAX = 6;  // λ 夾限
-
 let currentMode = 'standard';
+let confEnabled = true;
 const AMP_MODE = 'draw';
 
 /* ============================================================
@@ -467,7 +528,7 @@ function normalizeTo100(a, b, c) {
 }
 
 /* ============================================================
- *  Engine（含初尾盤加成）
+ *  Engine
  * ============================================================ */
 const Engine = {
   compute(p) {
@@ -482,59 +543,30 @@ const Engine = {
     const hRank = hasRank ? hRankRaw : 0;
     const aRank = hasRank ? aRankRaw : 0;
 
-    /* ---- 尾盤 ---- */
     let oddH = p.oddH, oddD = p.oddD, oddA = p.oddA;
     if (isFinite(oddH) && oddH < 1) oddH = 1;
     if (isFinite(oddD) && oddD < 1) oddD = 1;
     if (isFinite(oddA) && oddA < 1) oddA = 1;
+
     const hasAnyOdd = isFinite(oddH) || isFinite(oddD) || isFinite(oddA);
     const hasOdds = isFinite(oddH) && oddH >= 1 && isFinite(oddD) && oddD >= 1 && isFinite(oddA) && oddA >= 1;
     const partialOdds = hasAnyOdd && !hasOdds;
-
-    /* ---- 初盤 ---- */
-    let openH = p.openH, openD = p.openD, openA = p.openA;
-    if (isFinite(openH) && openH < 1) openH = 1;
-    if (isFinite(openD) && openD < 1) openD = 1;
-    if (isFinite(openA) && openA < 1) openA = 1;
-    const hasAnyOpen = isFinite(openH) || isFinite(openD) || isFinite(openA);
-    const hasOpen = isFinite(openH) && openH >= 1 && isFinite(openD) && openD >= 1 && isFinite(openA) && openA >= 1;
-    const partialOpen = hasAnyOpen && !hasOpen;
-    const hasOpenRatio = hasOpen && hasOdds;   // 初尾比僅在兩組都完整時啟用
-
     const showRating = !isSimple;
 
-    const baseLH = clamp((p.hGF + p.aGA) / 2, LAM_MIN, LAM_MAX);
-    const baseLA = clamp((p.aGF + p.hGA) / 2, LAM_MIN, LAM_MAX);
+    const baseLH = clamp((p.hGF + p.aGA) / 2, 0.05, 6);
+    const baseLA = clamp((p.aGF + p.hGA) / 2, 0.05, 6);
 
-    /* ---- λ 計算（層 1：市場絕對校準） ---- */
     let lH = baseLH, lA = baseLA;
-    let marketSrc = 'none';   // 'none' | 'open' | 'close'
     let hLambdaRatio = 1, aLambdaRatio = 1;
 
     if (hasOdds) {
-      marketSrc = 'close';
       const base = oddD;
-      hLambdaRatio = Math.sqrt(base / Math.max(oddH, 1.01));
-      aLambdaRatio = Math.sqrt(base / Math.max(oddA, 1.01));
-      lH = clamp(baseLH * hLambdaRatio, LAM_MIN, LAM_MAX);
-      lA = clamp(baseLA * aLambdaRatio, LAM_MIN, LAM_MAX);
-    } else if (hasOpen) {
-      marketSrc = 'open';
-      const base = openD;
-      hLambdaRatio = Math.sqrt(base / Math.max(openH, 1.01));
-      aLambdaRatio = Math.sqrt(base / Math.max(openA, 1.01));
-      lH = clamp(baseLH * hLambdaRatio, LAM_MIN, LAM_MAX);
-      lA = clamp(baseLA * aLambdaRatio, LAM_MIN, LAM_MAX);
-    }
-
-    /* ---- 層 2：初尾盤加成（kH = openH/oddH, kA = openA/oddA） ---- */
-    let kH = 1, kA = 1, kD = 1;
-    if (hasOpenRatio) {
-      kH = openH / Math.max(oddH, 1.01);
-      kA = openA / Math.max(oddA, 1.01);
-      kD = openD / Math.max(oddD, 1.01);   // 僅顯示
-      lH = clamp(lH * kH, LAM_MIN, LAM_MAX);
-      lA = clamp(lA * kA, LAM_MIN, LAM_MAX);
+      const ratioH = Math.sqrt(base / Math.max(oddH, 1.01));
+      const ratioA = Math.sqrt(base / Math.max(oddA, 1.01));
+      lH = clamp(baseLH * ratioH, 0.05, 6);
+      lA = clamp(baseLA * ratioA, 0.05, 6);
+      hLambdaRatio = lH / baseLH;
+      aLambdaRatio = lA / baseLA;
     }
 
     const pH = poissonRow(lH, MAXG);
@@ -604,13 +636,10 @@ const Engine = {
     const prob = normalizeTo100(homeWin, draw, awayWin);
 
     return {
-      isSimple, hasStatus, hasRank,
-      hasOdds, partialOdds, hasOpen, partialOpen, hasOpenRatio,
-      marketSrc, showRating,
+      isSimple, hasStatus, hasRank, hasOdds, partialOdds, showRating,
       hGF: p.hGF, hGA: p.hGA, aGF: p.aGF, aGA: p.aGA,
       hStatus, aStatus, hRank, aRank,
-      oddH, oddD, oddA, openH, openD, openA,
-      kH, kA, kD,
+      oddH, oddD, oddA,
       baseLH, baseLA, lH, lA, hLambdaRatio, aLambdaRatio,
       homeWin, draw, awayWin, prob,
       final_lH, final_lA,
@@ -620,6 +649,111 @@ const Engine = {
     };
   }
 };
+
+/* ============================================================
+ *  雙選評分：連續集中度指數（零閾值）
+ * ============================================================
+ *  1) 均衡基準 balancedP12(mu)：
+ *     在「兩隊 λ 相同、各為 mu/2」的虛擬比賽下，前二比分機率之和。
+ *     純由 Poisson 分佈算出，無任何人工常數。
+ *
+ *  2) 集中度指數 CI = P12 / balancedP12(mu)
+ *     - CI = 1  → 與均衡比賽一樣集中
+ *     - CI > 1  → 比同 λ 的均衡比賽更集中（模型更有把握）
+ *     - CI < 1  → 更分散
+ *     完全連續，無分級、無切點、無 clamp。
+ *
+ *  3) 顏色：hue = 120 × CI / (CI + 1)
+ *     純連續單調映射，值域 (0, 120)，永遠不會越界。
+ *
+ *  4) 首選領先度 lead = (P1 - P2) / P1 ∈ [0, 1]
+ *     純連續，衡量首選對次選的碾壓程度。
+ * ============================================================ */
+function balancedP12(mu) {
+  if (!isFinite(mu) || mu <= 0) return NaN;
+  const lb = mu / 2;
+  const p = poissonRow(lb, MAXG);
+  const arr = [];
+  for (let i = 0; i <= MAXG; i++) {
+    for (let j = 0; j <= MAXG; j++) {
+      arr.push(p[i] * p[j]);
+    }
+  }
+  arr.sort((a, b) => b - a);
+  return arr[0] + arr[1];
+}
+
+function calcScores(R) {
+  const P1 = R.topScores[0] ? R.topScores[0].p : 0;
+  const P2 = R.topScores[1] ? R.topScores[1].p : 0;
+  const P12 = P1 + P2;
+  const mu = R.lH + R.lA;
+  const base = balancedP12(mu);
+  const ci = (base > 0 && isFinite(base)) ? P12 / base : 0;
+  const lead = P1 > 0 ? (P1 - P2) / P1 : 0;
+  const hue = 120 * ci / (ci + 1);
+  const sat = 72;
+  const lit = 55;
+  return {
+    P1, P2, P12, mu, base, ci, lead,
+    color: `hsl(${hue.toFixed(1)}, ${sat}%, ${lit}%)`,
+    colorSoft: `hsla(${hue.toFixed(1)}, ${sat}%, ${lit}%, 0.12)`,
+    colorGlow: `hsla(${hue.toFixed(1)}, ${sat}%, ${lit}%, 0.55)`
+  };
+}
+
+/* ============================================================
+ *  評分系統開關
+ * ============================================================ */
+function setConfEnabled(on) {
+  confEnabled = !!on;
+  const toggle = $('confToggle');
+  if (toggle) toggle.checked = confEnabled;
+  const label = $('confToggleLabel');
+  if (label) {
+    label.innerText = confEnabled ? '開啟' : '關閉';
+    label.style.color = confEnabled ? 'var(--accent)' : 'var(--muted)';
+  }
+  const box = $('confBox');
+  if (box) box.style.display = confEnabled ? '' : 'none';
+  const legend = $('confLegend');
+  if (legend) legend.style.display = confEnabled ? 'block' : 'none';
+}
+
+/* ============================================================
+ *  渲染：信心卡（連續指數，無等級）
+ * ============================================================ */
+function renderConfidence(R, CF) {
+  const ciDisp = CF.ci.toFixed(2);
+  const leadPct = (CF.lead * 100).toFixed(1);
+  const p1Pct = (CF.P1 * 100).toFixed(1);
+  const p2Pct = (CF.P2 * 100).toFixed(1);
+  const p12Pct = (CF.P12 * 100).toFixed(1);
+  const basePct = (CF.base * 100).toFixed(1);
+
+  $('confBox').innerHTML = `
+    <div class="confidence-card" style="border-color:${CF.color}; box-shadow:0 0 20px -8px ${CF.color};">
+      <div class="conf-grade" style="color:${CF.color}; text-shadow:0 0 18px ${CF.colorGlow};">×${ciDisp}</div>
+      <div class="conf-body">
+        <div class="conf-score">均衡基準倍數</div>
+        <div class="conf-label">前二比分集中度</div>
+      </div>
+      <div class="conf-mid">
+        <div class="conf-metrics">
+          <span>首選 <b>${p1Pct}%</b></span>
+          <span>次選 <b>${p2Pct}%</b></span>
+          <span>P12 <b>${p12Pct}%</b></span>
+          <span>均衡 <b>${basePct}%</b></span>
+          <span>領先度 <b>${leadPct}%</b></span>
+        </div>
+        <div class="conf-action" style="color:${CF.color}; border-color:${CF.color}; background:${CF.colorSoft};">
+          集中度 ×${ciDisp}
+        </div>
+      </div>
+    </div>
+  `;
+  $('confBox').style.display = confEnabled ? '' : 'none';
+}
 
 /* ============================================================
  *  模式切換
@@ -641,8 +775,6 @@ function setMode(mode) {
 /* ============================================================
  *  輸入控制
  * ============================================================ */
-const ODDS_IDS = new Set(['openH','openD','openA','oddH','oddD','oddA']);
-
 function restrictInput(el) {
   const originalValue = el.value;
   const start = el.selectionStart;
@@ -662,7 +794,7 @@ function restrictInput(el) {
 function normalizeInput(el) {
   let v = el.value.trim();
   if (v === '') return;
-  const isOdds = ODDS_IDS.has(el.id);
+  const isOdds = (el.id === 'oddH' || el.id === 'oddD' || el.id === 'oddA');
   const originalValue = v;
   if (/^0\d+$/.test(v)) { v = (parseInt(v, 10) / 100).toFixed(2); }
   else if (/^\d+$/.test(v)) { const n = parseInt(v, 10); if (n >= 100) v = (n / 100).toFixed(2); }
@@ -679,6 +811,8 @@ document.querySelectorAll('input').forEach(el => {
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { normalizeInput(el); predict(); } });
   if (el.classList.contains('num-input')) el.addEventListener('blur', () => normalizeInput(el));
 });
+
+$('confToggle').addEventListener('change', e => setConfEnabled(e.target.checked));
 
 $('clear').addEventListener('click', () => {
   document.querySelectorAll('input[type=text]').forEach(el => {
@@ -870,8 +1004,7 @@ function updateTeamUI(prefix, gf, ga, status, rankPct, oddsPct, hasStatus, hasRa
  *  主流程
  * ============================================================ */
 function predict(skipScroll) {
-  ['hGF','hGA','aGF','aGA','hStatus','aStatus','hRank','aRank',
-   'openH','openD','openA','oddH','oddD','oddA'].forEach(id => {
+  ['hGF','hGA','aGF','aGA','hStatus','aStatus','hRank','aRank','oddH','oddD','oddA'].forEach(id => {
     const el = $(id);
     if (el && el.value.trim() !== '') normalizeInput(el);
   });
@@ -902,12 +1035,6 @@ function predict(skipScroll) {
     const v = parseFloat(el.value);
     return isFinite(v) ? Math.round(v) : NaN;
   };
-  const parseNum = id => {
-    const el = $(id);
-    if (!el || el.value.trim() === '') return NaN;
-    const v = parseFloat(el.value);
-    return isFinite(v) ? v : NaN;
-  };
 
   const input = {
     hGF: parseFloat($('hGF').value),
@@ -918,24 +1045,23 @@ function predict(skipScroll) {
     aStatus: isSimple ? NaN : parseFloat($('aStatus').value),
     hRank:  parseRank('hRank'),
     aRank:  parseRank('aRank'),
-    openH: parseNum('openH'),
-    openD: parseNum('openD'),
-    openA: parseNum('openA'),
-    oddH: parseNum('oddH'),
-    oddD: parseNum('oddD'),
-    oddA: parseNum('oddA'),
+    oddH: parseFloat($('oddH').value),
+    oddD: parseFloat($('oddD').value),
+    oddA: parseFloat($('oddA').value),
     ampMode: AMP_MODE,
     isSimple
   };
 
   const R = Engine.compute(input);
+  const CF = calcScores(R);
 
   const getTop2 = arr => arr.map((p, val) => ({ val, p })).sort((a, b) => b.p - a.p).slice(0, 2);
   const top2H = getTop2(R.hGoalProbs);
   const top2A = getTop2(R.aGoalProbs);
   const top2Total = getTop2(R.totalGoalProbs);
 
-  /* ---- 比分卡片 ---- */
+  renderConfidence(R, CF);
+
   const labels = ['首選比分','次選比分'];
   const getStar = s => {
     if (s.p >= STAR_GOLD)   return `<div class="star gold">★</div>`;
@@ -959,7 +1085,7 @@ function predict(skipScroll) {
     </div>
   `).join('');
 
-  /* ---- 雙選入球卡片 ---- */
+  /* 雙選球隊入球數 + 雙選總入球數 */
   $('teamGoals').innerHTML = `
     <div class="tg-card ${top2H[0].val >= top2H[1].val ? 'one' : ''}">
       <div class="tag">主首選</div><div class="val">${top2H[0].val}</div><div class="pct">${pct(top2H[0].p)}</div>
@@ -981,35 +1107,15 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* ---- λ 顯示（含初尾加成細節） ---- */
-  const hParts = [];
-  const aParts = [];
-  if (R.marketSrc === 'close') { hParts.push(`尾校 x${R.hLambdaRatio.toFixed(2)}`); aParts.push(`尾校 x${R.aLambdaRatio.toFixed(2)}`); }
-  else if (R.marketSrc === 'open') { hParts.push(`初校 x${R.hLambdaRatio.toFixed(2)}`); aParts.push(`初校 x${R.aLambdaRatio.toFixed(2)}`); }
-  if (R.hasOpenRatio) { hParts.push(`初尾 x${R.kH.toFixed(2)}`); aParts.push(`初尾 x${R.kA.toFixed(2)}`); }
-
-  const hAmp = hParts.length ? ` (${hParts.join(' · ')})` : '';
-  const aAmp = aParts.length ? ` (${aParts.join(' · ')})` : '';
+  const hAmp = R.hasOdds ? ` (x${R.hLambdaRatio.toFixed(2)})` : '';
+  const aAmp = R.hasOdds ? ` (x${R.aLambdaRatio.toFixed(2)})` : '';
   const totalExpGoals = R.final_lH + R.final_lA;
-
-  let kDLine = '';
-  if (R.hasOpenRatio) {
-    const up = R.kD > 1.02;
-    const down = R.kD < 0.98;
-    const arrow = up ? '<span class="up">▲ 和局傾向升</span>' : (down ? '<span class="down">▼ 和局傾向降</span>' : '和局穩定');
-    kDLine = `<div class="k-line">初尾和局 k = <b>${R.kD.toFixed(2)}</b> ${arrow}（僅提示，不影響 λ）</div>`;
-  } else if (R.partialOpen || R.partialOdds) {
-    kDLine = `<div class="k-line">初盤 / 尾盤需三項完整，才會啟用初尾盤加成</div>`;
-  }
-
   $('lam').innerHTML = `
     <div>主隊期望入球 <b>${R.final_lH.toFixed(2)}</b>${hAmp}</div>
     <div>客隊期望入球 <b>${R.final_lA.toFixed(2)}</b>${aAmp}</div>
     <div style="flex-basis:100%;text-align:center;">期望總入球 <b>${totalExpGoals.toFixed(2)}</b></div>
-    ${kDLine}
   `;
 
-  /* ---- 賽果條 ---- */
   const prob = R.prob;
   let predName = '和局';
   if (prob.h > 50) predName = '主勝';
@@ -1034,7 +1140,6 @@ function predict(skipScroll) {
     </div>
   `;
 
-  /* ---- Top 10 ---- */
   const filteredList = R.list.filter(s => s.p >= 0.01).slice(0, 10);
   $('topList').innerHTML = `
     <table aria-label="完整比分機率分佈">
@@ -1053,7 +1158,6 @@ function predict(skipScroll) {
     </table>
   `;
 
-  /* ---- 戰力區 ---- */
   if (R.showRating) {
     const hOddsBadge = $('hOddsBadge'), aOddsBadge = $('aOddsBadge');
     if (R.hasOdds) {
@@ -1113,6 +1217,9 @@ function predict(skipScroll) {
   $('result').classList.add('show');
   if (!skipScroll) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+/* 初始化 */
+setConfEnabled(true);
 </script>
 </body>
 </html>
