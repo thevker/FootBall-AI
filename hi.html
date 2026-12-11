@@ -16,13 +16,17 @@
     .champion-title { font-size:28px;font-weight:bold;color:#fff;text-shadow:0 0 20px rgba(0,229,255,.5);margin-bottom:10px;line-height:1.1; }
     .skill-badge { display:inline-flex;align-items:center;gap:10px;background:rgba(10,15,20,.8);border:1px solid #333;padding:8px 15px;border-radius:4px;backdrop-filter:blur(10px);box-shadow:0 4px 15px rgba(0,0,0,.6); }
     .skill-badge.combo-mode { border-color:#ff3366;box-shadow:0 0 15px rgba(255,51,102,.3); }
+    .skill-badge.summoner-mode { border-color:#ffaa00;box-shadow:0 0 15px rgba(255,170,0,.3); }
     .skill-badge .key { width:35px;height:35px;border-radius:50%;border:2px solid #00e5ff;display:flex;justify-content:center;align-items:center;font-weight:bold;font-size:16px;color:#00e5ff; }
     .skill-badge.combo-mode .key { border-color:#ff3366;color:#ff3366; }
+    .skill-badge.summoner-mode .key { border-color:#ffaa00;color:#ffaa00; }
     .skill-badge .name { font-size:16px;font-weight:bold;color:#fff; }
     .skill-desc-panel { position:absolute;bottom:12%;right:3%;width:40%;max-width:380px;background:rgba(10,15,20,.85);border-right:3px solid #00e5ff;padding:15px;border-radius:4px;backdrop-filter:blur(10px);opacity:0;transform:translateX(20px);transition:all .6s cubic-bezier(.16,1,.3,1); }
     .skill-desc-panel.combo-mode { border-right-color:#ff3366; }
+    .skill-desc-panel.summoner-mode { border-right-color:#ffaa00; }
     .skill-desc-panel.active { opacity:1;transform:translateX(0); }
-    .skill-desc-panel p { font-size:12px;line-height:1.6;color:#ccc;margin:0 0 10px 0; }
+    .skill-desc-panel p { font-size:12px;line-height:1.7;color:#ccc;margin:0 0 10px 0; }
+    .skill-desc-panel b { font-weight:600; }
     .combo-keys { display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #333; }
     .combo-key { width:30px;height:30px;border-radius:6px;border:1px solid #555;display:flex;justify-content:center;align-items:center;font-size:12px;font-weight:bold;color:#aaa;background:#111;transition:all .2s; }
     .combo-key.active { border-color:#00e5ff;color:#000;background:#00e5ff;box-shadow:0 0 10px #00e5ff;transform:scale(1.1); }
@@ -393,9 +397,7 @@ function playSound(type){
     else if(type==='ignite'){
         const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
         const data = buf.getChannelData(0);
-        for(let i=0;i<data.length;i++){
-            data[i] = (Math.random()*2-1) * Math.pow(1 - i/data.length, 1.3);
-        }
+        for(let i=0;i<data.length;i++){ data[i] = (Math.random()*2-1) * Math.pow(1 - i/data.length, 1.3); }
         const src = audioCtx.createBufferSource(); src.buffer = buf;
         const flt = audioCtx.createBiquadFilter(); flt.type='lowpass';
         flt.frequency.setValueAtTime(900, t);
@@ -511,6 +513,7 @@ const ctx = canvas.getContext('2d');
 let currentToken = 0;
 let joystickActive = false;
 let joystickVector = { x:0, y:0 };
+let heldActions = new Set();
 
 let state = {
     mode: 'demo', phase: 'idle',
@@ -528,7 +531,7 @@ let state = {
 };
 
 function createFighter(x, y, team, idx, diff){
-    const f = {
+    return {
         x, y, team, index: idx,
         isPlayer: team === 'A',
         isPlayerControlled: false,
@@ -554,8 +557,9 @@ function createFighter(x, y, team, idx, diff){
         _orbitDir: Math.random() < 0.5 ? 1 : -1,
         _idleDir: null,
         _prevX: x, _prevY: y, _vx: 0, _vy: 0,
+        _moveDirTimer: 0, _cachedMoveDir: null,
+        _flashIntentTimer: 0,
     };
-    return f;
 }
 
 function spawnTeam(team, size, diff){
@@ -593,6 +597,7 @@ function resetState(){
     }
     state.effects = []; state.projectiles = [];
     state.shake = 0; state.flash = 0;
+    heldActions.clear();
 }
 
 /* =========================================================
@@ -653,6 +658,7 @@ function killFighter(f){
     const bAlive = state.teamB.filter(u => !u.dead).length;
     if (aAlive === 0 || bAlive === 0){
         state.phase = 'over';
+        heldActions.clear();
         const rt = document.getElementById('result-text');
         if (state.battleMode === 'aivai'){
             if (aAlive > 0) { rt.innerText = '藍方 AI 勝利'; rt.className = 'win'; }
@@ -716,6 +722,7 @@ function castFlash(actor, dx, dy){
     ty = Math.max(55, Math.min(canvas.height-55, ty));
     state.effects.push({ type:'flash', startX: actor.x, startY: actor.y, endX: tx, endY: ty, life: 420, maxLife: 420 });
     actor.x = tx; actor.y = ty;
+    actor._prevX = tx; actor._prevY = ty;
     if(dx > 0.1) actor.facing = 1;
     else if(dx < -0.1) actor.facing = -1;
     actor.summonerCd.F = SUMMONER.F.cd;
@@ -1278,16 +1285,69 @@ function renderCanvas(){
 function renderLoop(){ renderCanvas(); requestAnimationFrame(renderLoop); }
 
 /* =========================================================
-   Demo 時間軸
+   Demo 時間軸（完整技能說明）
 ========================================================= */
 const timeline = [
-    { start:0, end:4, scene:'INTRO', title:'墨咒影語', sub:'— 痕 —', key:'—', name:'英雄聚光燈', desc:'能量型刺客 / 印記斬殺。<br>18 級滿級，血量 2249 / 物防 98 / 魔防 66。<br><span style="color:#00e5ff">目前配置：技能冷卻 -40%、攻速 +50%。</span>' },
-    { start:4, end:14, scene:'PASSIVE', title:'被動：三重咒印', sub:'引爆機制', key:'被', name:'三重咒印', desc:'普攻命中帶有印記的敵人時引爆印記。<br>• <span style="color:#ffff00">瞬印</span>：62 魔法傷害。<br>• <span style="color:#008b8b">墨印</span>：102 物理傷害 + 15 能量。<br>• <span style="color:#ff0000">弒印</span>：9% 已損生命物理傷害。<br>• 三印齊爆：16% 已損生命真實傷害 + 破甲 30% 持續 3 秒。' },
-    { start:14, end:22, scene:'Q', title:'Q：咒刃擲射', sub:'45 能量 | 0.6秒冷卻 / 4.8秒充能', key:'Q', name:'咒刃擲射', desc:'投擲咒刃，230 (+0.8額外AD) 物理傷害，附加瞬印與墨印。<br>最多 2 次充能，施放後 0.6 秒內無法再施放。' },
-    { start:22, end:32, scene:'W', title:'W：潛影咒備', sub:'55 能量 | 8.4秒冷卻', key:'W', name:'潛影咒備', desc:'潛隱 1.25 秒。<br>下一次普攻：160 (+0.4額外AD) 物理傷害，先引爆印記，再附加弒印與瞬印。<br><strong>W 重置普攻。</strong>' },
-    { start:32, end:39, scene:'E', title:'E：瞬步襲殺', sub:'35 能量 | 6秒冷卻', key:'E', name:'瞬步襲殺', desc:'衝刺造成 200 (+0.7額外AD) 物理傷害。<br>命中瞬印刷新 E，回復 25 能量。<br>刷新後命中附加弒印與墨印。' },
-    { start:39, end:46, scene:'R', title:'R：墨咒終印', sub:'42秒冷卻', key:'R', name:'墨咒終印', desc:'<strong>吟唱 0.5 秒，期間無指定狀態（閃避所有傷害）。</strong><br>瞬移造成 350 (+1.1額外AD) 物理傷害，附加終印。' },
-    ...generateComboTimeline(46),
+    { start:0, end:5, scene:'INTRO', title:'墨咒影語', sub:'— 痕 —', key:'—', name:'英雄聚光燈',
+      desc:`<b style="color:#00e5ff">定位：</b>能量型刺客 / 印記斬殺<br>
+            <b style="color:#ff8c00">18 級攻擊：</b>266（基礎 116 + 額外 150）<br>
+            <b style="color:#00ff88">血量：</b>2249　<b style="color:#ff8c00">能量：</b>200<br>
+            <b style="color:#8fd8ff">物防：</b>98　<b style="color:#c8c8ff">魔防：</b>66<br>
+            <b style="color:#ffaa00">測試配置：</b>技能冷卻 -40%、攻速 +50%<br>
+            <span style="color:#888">本示範將展示完整技能組與 25 套連技。</span>` },
+    { start:5, end:17, scene:'PASSIVE', title:'被動：三重咒印', sub:'印記引爆機制', key:'被', name:'三重咒印',
+      desc:`<b style="color:#00e5ff">觸發：</b>普攻命中帶印記者引爆印記<br>
+            <b style="color:#ffff00">瞬印：</b>62 <span style="color:#00bfff">魔法傷害</span><br>
+            <b style="color:#008b8b">墨印：</b>102 <span style="color:#ff8c00">物理傷害</span> + 15 能量<br>
+            <b style="color:#ff0000">弒印：</b>9% 已損生命 <span style="color:#ff8c00">物理傷害</span><br>
+            <b style="color:#ffd700">三印齊爆：</b>16% 已損生命 <span style="color:#b0b0b0">真實傷害</span><br>
+            <span style="color:#ffd700">　　　　　</span>+ 破甲 30% 持續 3 秒<br>
+            <span style="color:#888">印記持續 3 秒，不同種類可疊加。</span>` },
+    { start:17, end:26, scene:'Q', title:'Q：咒刃擲射', sub:'45 能量 · 2 次充能', key:'Q', name:'咒刃擲射',
+      desc:`<b style="color:#00e5ff">能量消耗：</b>45<br>
+            <b style="color:#00e5ff">冷卻：</b>0.6 秒（充能 4.8 秒，最多 2 層）<br>
+            <b style="color:#00e5ff">射程：</b>約 720<br>
+            <b style="color:#ff8c00">物理傷害：</b>230 + 0.8 額外AD<br>
+            <b style="color:#ffff00">附加印記：</b>瞬印 + <span style="color:#008b8b">墨印</span>（各 3 秒）<br>
+            <span style="color:#888">投擲巨大咒刃，命中首個敵人後引爆印記。</span>` },
+    { start:26, end:36, scene:'W', title:'W：潛影咒備', sub:'55 能量 · 8.4 秒冷卻', key:'W', name:'潛影咒備',
+      desc:`<b style="color:#00e5ff">能量消耗：</b>55<br>
+            <b style="color:#00e5ff">冷卻：</b>8.4 秒<br>
+            <b style="color:#c8c8ff">潛隱時間：</b>1.25 秒（期間無法被瞄準）<br>
+            <b style="color:#ff8c00">強化普攻：</b>160 + 0.4 額外AD<br>
+            <b style="color:#ffd700">先引爆印記</b> → 附加 <span style="color:#ff0000">弒印</span> + <span style="color:#ffff00">瞬印</span><br>
+            <b style="color:#00e5ff">特殊：</b>W 重置普攻冷卻<br>
+            <span style="color:#888">潛隱期間可自由移動，普攻或時間到即解除。</span>` },
+    { start:36, end:44, scene:'E', title:'E：瞬步襲殺', sub:'35 能量 · 6 秒冷卻', key:'E', name:'瞬步襲殺',
+      desc:`<b style="color:#00e5ff">能量消耗：</b>35<br>
+            <b style="color:#00e5ff">冷卻：</b>6 秒<br>
+            <b style="color:#00e5ff">射程：</b>約 360<br>
+            <b style="color:#ff8c00">物理傷害：</b>200 + 0.7 額外AD<br>
+            <b style="color:#00e5ff">刷新條件：</b>命中帶 <span style="color:#ffff00">瞬印</span> 的敵人<br>
+            <span style="color:#00e5ff">　　　　　</span>→ 刷新 E 冷卻 + 回復 25 能量<br>
+            <b style="color:#008b8b">附加印記：</b>弒印 + 墨印（各 3 秒）` },
+    { start:44, end:52, scene:'R', title:'R：墨咒終印', sub:'終極技 · 42 秒冷卻', key:'R', name:'墨咒終印',
+      desc:`<b style="color:#00e5ff">冷卻：</b>42 秒<br>
+            <b style="color:#00e5ff">射程：</b>約 480<br>
+            <b style="color:#c8c8ff">吟唱：</b>0.5 秒（期間無指定，閃避所有傷害）<br>
+            <b style="color:#ff8c00">物理傷害：</b>350 + 1.1 額外AD<br>
+            <b style="color:#800080">附加印記：</b>終印（3 秒）<br>
+            <span style="color:#888">瞬移至目標，是痕的核心斬殺技能。</span>` },
+    { start:52, end:60, scene:'D', title:'D：點燃', sub:'召喚師技能 · 180 秒冷卻', key:'D', name:'點燃',
+      desc:`<b style="color:#ffaa00">類型：</b>召喚師技能<br>
+            <b style="color:#ffaa00">冷卻：</b>180 秒<br>
+            <b style="color:#ffaa00">射程：</b>600<br>
+            <b style="color:#b0b0b0">真實傷害：</b>410（5 秒內每 1 秒 82）<br>
+            <b style="color:#ffaa00">特性：</b>無視護甲與魔抗，斬殺期壓血線專用<br>
+            <span style="color:#888">PC 按 D；手機點 D（自動打當前目標或最近敵人）。</span>` },
+    { start:60, end:68, scene:'F', title:'F：閃現', sub:'召喚師技能 · 180 秒冷卻', key:'F', name:'閃現',
+      desc:`<b style="color:#ffaa00">類型：</b>召喚師技能<br>
+            <b style="color:#ffaa00">冷卻：</b>180 秒<br>
+            <b style="color:#ffaa00">距離：</b>400<br>
+            <b style="color:#00e5ff">操作：</b>PC 按 F；手機點 F<br>
+            <b style="color:#00e5ff">方向：</b>依搖桿方向；無搖桿時朝面向<br>
+            <span style="color:#888">可穿牆、可躲大招、可追擊或逃生。</span>` },
+    ...generateComboTimeline(68),
 ];
 
 function generateComboTimeline(startTime){
@@ -1350,7 +1410,7 @@ document.querySelectorAll('.mode-btn').forEach(btn=>{
 });
 
 /* =========================================================
-   迴圈控制（單一迴圈保證）
+   迴圈控制
 ========================================================= */
 function stopGameLoop(){
     if(state._rafId){ cancelAnimationFrame(state._rafId); state._rafId = null; }
@@ -1417,6 +1477,7 @@ function backToMenu(){
     state.teamA = [];
     state.teamB = [];
     state.playerUnit = null;
+    heldActions.clear();
     currentToken++;
 
     document.getElementById('result-overlay').style.display = 'none';
@@ -1516,8 +1577,13 @@ function updateVideoUI(){
         descText.innerHTML = cur.desc;
 
         const isCombo = cur.scene.startsWith('COMBO');
+        const isSummoner = (cur.scene === 'D' || cur.scene === 'F');
+        skillBadge.classList.remove('combo-mode','summoner-mode');
+        descPanel.classList.remove('combo-mode','summoner-mode');
+        if(isCombo){ skillBadge.classList.add('combo-mode'); descPanel.classList.add('combo-mode'); }
+        else if(isSummoner){ skillBadge.classList.add('summoner-mode'); descPanel.classList.add('summoner-mode'); }
+
         if(isCombo){
-            skillBadge.classList.add('combo-mode'); descPanel.classList.add('combo-mode');
             comboKeysContainer.style.display = 'flex';
             comboKeysContainer.innerHTML = cur.keys.map((k,i)=>{
                 const d = k==='A' ? '普攻' : k;
@@ -1525,7 +1591,6 @@ function updateVideoUI(){
             }).join('');
             playDemoCombo(cur.keys, localToken);
         } else {
-            skillBadge.classList.remove('combo-mode'); descPanel.classList.remove('combo-mode');
             comboKeysContainer.style.display='none'; comboKeysContainer.innerHTML='';
             if(cur.scene === 'PASSIVE'){
                 setTimeout(async ()=>{
@@ -1544,6 +1609,21 @@ function updateVideoUI(){
             }, 500);
             else if(cur.scene === 'E') setTimeout(()=>castAction(state.playerUnit, state.teamB[0], 'E', localToken, true), 1000);
             else if(cur.scene === 'R') setTimeout(()=>castAction(state.playerUnit, state.teamB[0], 'R', localToken, true), 1000);
+            else if(cur.scene === 'D') setTimeout(()=>{
+                if(localToken !== currentToken) return;
+                if(state.playerUnit && state.teamB[0] && !state.teamB[0].dead) castIgnite(state.playerUnit, state.teamB[0]);
+            }, 1200);
+            else if(cur.scene === 'F') setTimeout(()=>{
+                if(localToken !== currentToken) return;
+                if(!state.playerUnit) return;
+                const tgt = state.teamB[0];
+                let dx = 1, dy = 0;
+                if(tgt && !tgt.dead){
+                    dx = tgt.x - state.playerUnit.x;
+                    dy = tgt.y - state.playerUnit.y;
+                }
+                castFlash(state.playerUnit, dx, dy);
+            }, 1200);
         }
         header.classList.add('active'); descPanel.classList.add('active');
         subtitleEl.innerText = cur.sub; subtitleEl.classList.add('show');
@@ -1574,6 +1654,7 @@ function executeSceneLogic(dt){
             f.armorDebuffTimer = 0; f._regenTimer = 0;
         }
     } else f._regenTimer = 0;
+    // 玩家移動中施法邏輯在 demo 由 moveActorNear 自動處理，無需特殊處理
 }
 
 /* =========================================================
@@ -1636,14 +1717,42 @@ function updatePlayMode(dt){
         }
     }
 
+    // ★ 玩家移動：施法硬直期間不移動（前搖/命中/後搖）
     const p = state.playerUnit;
-    if(state.battleMode === 'pve' && p && !p.dead && p.state === 'idle' && !p.busy && joystickActive){
+    const pLocked = p && (p.state === 'windup' || p.state === 'active' || p.state === 'recovery');
+    if(state.battleMode === 'pve' && p && !p.dead && joystickActive && !p.untargetable && !pLocked){
         const speed = p.moveSpeed * dt / 1000;
         p.x += joystickVector.x * speed;
         p.y += joystickVector.y * speed;
         if(joystickVector.x > 0.1) p.facing = 1;
         else if(joystickVector.x < -0.1) p.facing = -1;
         clampActor(p);
+    }
+
+    // ★ 按住技能持續觸發（走 A 自動循環）
+    if(state.battleMode === 'pve' && p && !p.dead && !p.busy && heldActions.size > 0){
+        const order = ['AA','Q','E','W','R','D','F'];
+        for(const k of order){
+            if(!heldActions.has(k)) continue;
+            if(k === 'AA'){
+                if(p.attackCd > 0) continue;
+                if(!p.target || p.target.dead) p.target = pickTargetForPlayer();
+                if(!p.target) continue;
+                const d = Math.hypot(p.target.x - p.x, p.target.y - p.y);
+                if(d > p.attackRange + 35) continue;
+                performAction('AA');
+                break;
+            }
+            if(k === 'D' || k === 'F'){
+                if(p.summonerCd[k] > 0) continue;
+                performAction(k);
+                break;
+            }
+            if(canCast(p, k)){
+                performAction(k);
+                break;
+            }
+        }
     }
 
     for(const f of all){
@@ -1685,13 +1794,13 @@ function resolveCollisions(){
 }
 
 /* =========================================================
-   AI 極限智能系統
+   AI 終極智能系統
 ========================================================= */
 function getEnemies(f){ return f.team === 'A' ? state.teamB : state.teamA; }
 
 function predictTarget(f, travelMs){
-    let x = f.x + f._vx * travelMs * 0.5;
-    let y = f.y + f._vy * travelMs * 0.5;
+    let x = f.x + f._vx * travelMs * 0.55;
+    let y = f.y + f._vy * travelMs * 0.55;
     if(!isFinite(x)) x = f.x;
     if(!isFinite(y)) y = f.y;
     return {
@@ -1706,12 +1815,49 @@ function projectileThreat(actor, p){
     const dx = p.vx/pv, dy = p.vy/pv;
     const rx = actor.x - p.x, ry = actor.y - p.y;
     const proj = rx*dx + ry*dy;
-    if(proj < -20 || proj > 380) return null;
+    if(proj < -20 || proj > 400) return null;
     const perpX = rx - dx*proj, perpY = ry - dy*proj;
     const perp = Math.hypot(perpX, perpY);
-    if(perp > 52) return null;
+    if(perp > 58) return null;
     const timeToHit = proj / (pv * 15.36 / 16);
     return { dx, dy, proj, perp, timeToHit };
+}
+
+function positionDanger(actor, x, y){
+    const enemies = getEnemies(actor).filter(e => !e.dead && !e.untargetable);
+    let danger = 0;
+    for(const e of enemies){
+        const dist = Math.hypot(e.x - x, e.y - y);
+        if(e.cooldowns.R <= 0 && dist < 480) danger += (1 - dist/480) * 3.2;
+        if(e.cooldowns.E <= 0 && dist < 340) danger += (1 - dist/340) * 2.0;
+        if(e.energy >= 45 && e.qCharges > 0 && dist < 700) danger += (1 - dist/700) * 1.0;
+    }
+    const margin = 110;
+    if(x < margin) danger += (margin - x) / margin * 5;
+    if(x > canvas.width - margin) danger += (x - canvas.width + margin) / margin * 5;
+    if(y < margin) danger += (margin - y) / margin * 5;
+    if(y > canvas.height - margin) danger += (y - canvas.height + margin) / margin * 5;
+    const dcx = x - canvas.width/2, dcy = y - canvas.height/2;
+    danger += Math.hypot(dcx, dcy) / 320;
+    return danger;
+}
+
+function pickBestMoveDir(actor, baseX, baseY, enemies){
+    let bestScore = -Infinity;
+    let bestDir = { x: baseX, y: baseY };
+    const dirCount = 8;
+    for(let i=0;i<dirCount;i++){
+        const a = (i / dirCount) * Math.PI * 2;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        const nx = actor.x + dx * 75;
+        const ny = actor.y + dy * 75;
+        if(nx < 55 || nx > canvas.width-55 || ny < 55 || ny > canvas.height-55) continue;
+        const danger = positionDanger(actor, nx, ny);
+        const align = dx * baseX + dy * baseY;
+        const score = align * 1.7 - danger * 1.3;
+        if(score > bestScore){ bestScore = score; bestDir = { x: dx, y: dy }; }
+    }
+    return bestDir;
 }
 
 function pickTarget(actor){
@@ -1742,6 +1888,12 @@ function pickTarget(actor){
         score += mc * 0.4;
         score += (1 - e.armor/200) * 0.3;
         if(dist <= actor.attackRange) score += 0.5;
+        let threat = 0;
+        if(e.cooldowns.R <= 0) threat += 1.5;
+        if(e.cooldowns.E <= 0 && dist < 340) threat += 0.8;
+        if(e.energy >= 45 && e.qCharges > 0) threat += 0.3;
+        const myHpRatio = actor.hp / actor.maxHp;
+        score -= threat * (myHpRatio < 0.5 ? 1.5 : 0.4);
         if(score > bestScore){ bestScore = score; best = e; }
     }
     return best;
@@ -1751,32 +1903,18 @@ function estimateBurst(actor, target, dist){
     let dmg = 0;
     const armorMul = 100 / (100 + Math.max(0, target.armor * 0.7));
     const magicMul = 100 / (100 + Math.max(0, target.mr));
-
     if(actor.attackCd <= 0 && dist <= actor.attackRange + 20){
         dmg += (80 + actor.ad) * armorMul;
         if(target.marks.shun > 0) dmg += (40 + actor.extraAd*0.15) * magicMul;
         if(target.marks.mo > 0) dmg += (65 + actor.extraAd*0.25) * armorMul;
         if(target.marks.shi > 0) dmg += (target.maxHp - target.hp) * 0.09 * armorMul;
     }
-    if(canCast(actor, 'Q') && dist < 720){
-        dmg += (230 + actor.extraAd*0.8) * armorMul * 0.85;
-    }
-    if(canCast(actor, 'E') && dist < 360){
-        dmg += (200 + actor.extraAd*0.7) * armorMul;
-    }
-    if(canCast(actor, 'W')){
-        dmg += (160 + actor.extraAd*0.4) * armorMul;
-        dmg += (80 + actor.ad) * armorMul * 0.5;
-    }
-    if(canCast(actor, 'R') && dist < 480){
-        dmg += (350 + actor.extraAd*1.1) * armorMul;
-    }
-    if(actor.summonerCd.D <= 0 && dist < 600){
-        dmg += igniteDamage();
-    }
-    if(target.marks.shun > 0 && target.marks.mo > 0 && target.marks.shi > 0){
-        dmg += 150 + (target.maxHp - target.hp) * 0.16;
-    }
+    if(canCast(actor, 'Q') && dist < 720) dmg += (230 + actor.extraAd*0.8) * armorMul * 0.85;
+    if(canCast(actor, 'E') && dist < 360) dmg += (200 + actor.extraAd*0.7) * armorMul;
+    if(canCast(actor, 'W')){ dmg += (160 + actor.extraAd*0.4) * armorMul; dmg += (80 + actor.ad) * armorMul * 0.5; }
+    if(canCast(actor, 'R') && dist < 480) dmg += (350 + actor.extraAd*1.1) * armorMul;
+    if(actor.summonerCd.D <= 0 && dist < 600) dmg += igniteDamage();
+    if(target.marks.shun > 0 && target.marks.mo > 0 && target.marks.shi > 0) dmg += 150 + (target.maxHp - target.hp) * 0.16;
     return dmg * 0.85;
 }
 
@@ -1784,23 +1922,16 @@ function isComboUsable(actor, combo){
     let qUsed = 0, energy = actor.energy;
     const simCd = { W: actor.cooldowns.W, E: actor.cooldowns.E, R: actor.cooldowns.R };
     for(const k of combo.keys){
-        if(k === 'Q'){
-            qUsed++;
-            if(qUsed > actor.qCharges) return false;
-            energy -= 45;
-        } else if(k === 'W'){
-            if(simCd.W > 0) return false;
-            energy -= 55;
-        } else if(k === 'E'){
+        if(k === 'Q'){ qUsed++; if(qUsed > actor.qCharges) return false; energy -= 45; }
+        else if(k === 'W'){ if(simCd.W > 0) return false; energy -= 55; }
+        else if(k === 'E'){
             if(simCd.E > 0){
                 const idx = combo.keys.indexOf(k);
                 const prevHasQ = combo.keys.slice(0, idx).some(x => x === 'Q');
                 if(!prevHasQ) return false;
             }
             energy -= 35;
-        } else if(k === 'R'){
-            if(simCd.R > 0) return false;
-        }
+        } else if(k === 'R'){ if(simCd.R > 0) return false; }
     }
     return energy >= 0 || (energy + 20 >= 0);
 }
@@ -1818,10 +1949,8 @@ function selectComboV2(actor, target, dist){
         else if(first === 'W') reachOk = dist < 200;
         else reachOk = dist <= actor.attackRange + 20;
         if(!reachOk) continue;
-
         const hasR = combo.keys.includes('R');
         if(hasR && hpRatio > 0.5 && Math.random() > 0.3) continue;
-
         let score = 0;
         score -= combo.keys.length * 0.4;
         if(hasR && hpRatio < 0.45) score += 3;
@@ -1861,7 +1990,6 @@ function selectKillCombo(actor, target, dist){
 function chooseBestAction(actor, target, dist){
     const scores = [];
     const targetHp = target.hp;
-
     if(canCast(actor, 'D') && dist < 600){
         if(igniteDamage() >= targetHp) scores.push({ a:'D', s: 9999 });
         else if(targetHp < igniteDamage() * 1.8) scores.push({ a:'D', s: 160 });
@@ -1884,12 +2012,8 @@ function chooseBestAction(actor, target, dist){
         if(target.marks.shun === 0) s += 20;
         scores.push({ a:'Q', s });
     }
-    if(canCast(actor, 'W') && dist <= actor.attackRange + 60){
-        scores.push({ a:'W', s: 60 });
-    }
-    if(actor.attackCd <= 0 && dist <= actor.attackRange){
-        scores.push({ a:'AA', s: 70 });
-    }
+    if(canCast(actor, 'W') && dist <= actor.attackRange + 60) scores.push({ a:'W', s: 60 });
+    if(actor.attackCd <= 0 && dist <= actor.attackRange) scores.push({ a:'AA', s: 70 });
     if(!scores.length) return null;
     scores.sort((a,b)=> b.s - a.s);
     return scores[0].a;
@@ -1904,23 +2028,15 @@ function aiProgressCombo(actor, dt){
     const next = actor.comboQueue[0];
     const tgt = actor.comboTarget;
     const dist = Math.hypot(tgt.x - actor.x, tgt.y - actor.y);
-
     if(next === 'AA' && dist > actor.attackRange + 30) return true;
     if(next === 'Q' && dist > 760) return true;
     if(next === 'E' && dist > 380) return true;
-
     if(canCast(actor, next)){
         actor.comboQueue.shift();
         actor.comboWaitTimer = 80 + Math.random() * 60;
         const opts = {};
-        if(next === 'Q'){
-            const pred = predictTarget(tgt, dist / PROJ_SPEED_PER_MS);
-            opts.aimX = pred.x; opts.aimY = pred.y;
-        }
-        if(next === 'R'){
-            const pred = predictTarget(tgt, 450);
-            opts.aimX = pred.x;
-        }
+        if(next === 'Q'){ const pred = predictTarget(tgt, dist / PROJ_SPEED_PER_MS); opts.aimX = pred.x; opts.aimY = pred.y; }
+        if(next === 'R'){ const pred = predictTarget(tgt, 450); opts.aimX = pred.x; }
         castAction(actor, tgt, next, currentToken, false, opts);
         return true;
     }
@@ -1934,27 +2050,48 @@ function aiDecide(actor, diff){
     if(!target) return;
     const dist = Math.hypot(target.x - actor.x, target.y - actor.y);
     const hpRatio = actor.hp / actor.maxHp;
+    const enemies = getEnemies(actor).filter(e => !e.dead);
 
-    if(actor.summonerCd.F <= 0 && hpRatio < 0.3 && diff.kite > 0.3){
-        const enemies = getEnemies(actor).filter(e => !e.dead);
-        const close = enemies.filter(e => Math.hypot(e.x-actor.x, e.y-actor.y) < 260);
-        if(close.length >= 1 && Math.random() < diff.kite * 0.9){
+    for(const e of enemies){
+        if(e.untargetable && e.busy && e !== actor){
+            const distToE = Math.hypot(e.x - actor.x, e.y - actor.y);
+            if(distToE < 500 && actor.summonerCd.F <= 0 && diff.kite > 0.35 && Math.random() < diff.kite){
+                let dx = actor.x - e.x, dy = actor.y - e.y;
+                if(Math.hypot(dx, dy) < 1) dx = 1;
+                dx += (canvas.width/2 - actor.x) * 0.3;
+                dy += (canvas.height/2 - actor.y) * 0.3;
+                castFlash(actor, dx, dy);
+                return;
+            }
+        }
+    }
+
+    if(actor.summonerCd.F <= 0 && hpRatio < 0.28 && diff.kite > 0.4){
+        const close = enemies.filter(e => Math.hypot(e.x-actor.x, e.y-actor.y) < 280);
+        if(close.length >= 1 && Math.random() < diff.kite * 0.95){
             let ax = 0, ay = 0;
             for(const e of close){ ax += e.x; ay += e.y; }
             ax /= close.length; ay /= close.length;
             let dx = actor.x - ax, dy = actor.y - ay;
-            dx += (canvas.width/2 - actor.x) * 0.35;
-            dy += (canvas.height/2 - actor.y) * 0.35;
+            dx += (canvas.width/2 - actor.x) * 0.4;
+            dy += (canvas.height/2 - actor.y) * 0.4;
             castFlash(actor, dx, dy);
             return;
         }
     }
 
     const burst = estimateBurst(actor, target, dist);
-    if(burst >= target.hp && dist < 700){
-        if(actor.summonerCd.D <= 0 && dist < 600 && target.hp > igniteDamage() * 0.6){
-            castIgnite(actor, target);
+    if(burst >= target.hp){
+        if(canCast(actor, 'R') && dist > 480 && dist < 850 && actor.summonerCd.F <= 0 && diff.combo > 0.5){
+            const flashDist = 400;
+            const dirX = target.x - actor.x, dirY = target.y - actor.y;
+            const dd = Math.hypot(dirX, dirY);
+            if(dd > 0.01 && dd - flashDist < 420 && Math.random() < diff.combo * 0.6){
+                castFlash(actor, dirX/dd, dirY/dd);
+                return;
+            }
         }
+        if(actor.summonerCd.D <= 0 && dist < 600 && target.hp > igniteDamage() * 0.55) castIgnite(actor, target);
         const killCombo = selectKillCombo(actor, target, dist);
         if(killCombo){
             actor.comboQueue = killCombo;
@@ -1964,7 +2101,9 @@ function aiDecide(actor, diff){
         }
     }
 
-    if(dist < 520 && actor.energy >= 110 && Math.random() < diff.combo * 0.95){
+    const canKill = burst >= target.hp;
+    const energyThreshold = canKill ? 45 : 130;
+    if(dist < 520 && actor.energy >= energyThreshold && Math.random() < diff.combo * 0.95){
         const combo = selectComboV2(actor, target, dist);
         if(combo){
             actor.comboQueue = combo;
@@ -1977,14 +2116,8 @@ function aiDecide(actor, diff){
     const action = chooseBestAction(actor, target, dist);
     if(action){
         const opts = {};
-        if(action === 'Q'){
-            const pred = predictTarget(target, dist / PROJ_SPEED_PER_MS);
-            opts.aimX = pred.x; opts.aimY = pred.y;
-        }
-        if(action === 'R'){
-            const pred = predictTarget(target, 450);
-            opts.aimX = pred.x;
-        }
+        if(action === 'Q'){ const pred = predictTarget(target, dist / PROJ_SPEED_PER_MS); opts.aimX = pred.x; opts.aimY = pred.y; }
+        if(action === 'R'){ const pred = predictTarget(target, 450); opts.aimX = pred.x; }
         castAction(actor, target, action, currentToken, false, opts);
     }
 }
@@ -1993,55 +2126,45 @@ function updateAIFor(actor, dt){
     if(actor.dead) return;
     const diff = actor.difficulty;
     if(diff.name === '練習'){ updateAIMovement(actor, dt); return; }
-    if(actor.busy || ['windup','active','recovery'].includes(actor.state) || actor.untargetable){
-        updateAIMovement(actor, dt);
-        return;
-    }
-
-    if(!actor.target || actor.target.dead || actor.target.untargetable){
-        actor.target = pickTarget(actor);
-    }
-
+    if(actor.untargetable){ updateAIMovement(actor, dt); return; }
+    if(!actor.target || actor.target.dead || actor.target.untargetable) actor.target = pickTarget(actor);
     if(actor.comboQueue.length > 0){
-        if(aiProgressCombo(actor, dt)){
-            updateAIMovement(actor, dt);
-            return;
-        }
+        if(aiProgressCombo(actor, dt)){ updateAIMovement(actor, dt); return; }
     }
-
+    if(actor.busy){ updateAIMovement(actor, dt); return; }
     actor.aiTimer -= dt;
     if(actor.aiTimer > 0){ updateAIMovement(actor, dt); return; }
     actor.aiTimer = diff.interval * (0.7 + Math.random() * 0.55);
-
     if(Math.random() < diff.idle){ updateAIMovement(actor, dt); return; }
-
     aiDecide(actor, diff);
     updateAIMovement(actor, dt);
 }
 
 function updateAIMovement(actor, dt){
     if(actor.dead || actor.isPlayerControlled) return;
-    if(actor.busy || ['windup','active','recovery'].includes(actor.state) || actor.untargetable) return;
-
+    if(actor.untargetable) return;
     const W = canvas.width, H = canvas.height;
     const diff = actor.difficulty;
     const isPractice = diff.name === '練習';
+    // AI 後搖期間也暫停移動（與玩家一致）
+    const locked = actor.busy && (actor.state === 'windup' || actor.state === 'active' || actor.state === 'recovery');
+    if(locked) return;
     const speed = actor.moveSpeed * dt / 1000 * (isPractice ? 0.35 : 1);
     const target = actor.target;
 
-    let sx = 0, sy = 0;
+    let baseX = 0, baseY = 0;
     let faceByMove = true;
 
     if(!target || target.dead || !isFinite(target.x) || !isFinite(target.y)){
         const dcx = W/2 - actor.x, dcy = H/2 - actor.y;
         const dc = Math.hypot(dcx, dcy);
-        if(dc > 130){ sx += dcx/dc; sy += dcy/dc; }
+        if(dc > 130){ baseX = dcx/dc; baseY = dcy/dc; }
         else {
             if(!actor._idleDir || Math.random() < 0.01){
                 const a = Math.random()*Math.PI*2;
                 actor._idleDir = { x:Math.cos(a), y:Math.sin(a) };
             }
-            sx += actor._idleDir.x * 0.5; sy += actor._idleDir.y * 0.5;
+            baseX = actor._idleDir.x * 0.5; baseY = actor._idleDir.y * 0.5;
         }
     } else if(target.stealth){
         if(!actor.wanderDir){
@@ -2055,10 +2178,10 @@ function updateAIMovement(actor, dt){
             actor.wanderDir = { x:Math.cos(a), y:Math.sin(a) };
             actor.wanderTimer = 600 + Math.random()*900;
         }
-        sx += actor.wanderDir.x * 0.7; sy += actor.wanderDir.y * 0.7;
+        baseX = actor.wanderDir.x * 0.7; baseY = actor.wanderDir.y * 0.7;
         const dcx = W/2 - actor.x, dcy = H/2 - actor.y;
         const dc = Math.hypot(dcx, dcy);
-        if(dc > 170){ sx += dcx/dc*0.6; sy += dcy/dc*0.6; }
+        if(dc > 170){ baseX += dcx/dc*0.6; baseY += dcy/dc*0.6; }
     } else {
         const dist = Math.hypot(target.x - actor.x, target.y - actor.y);
         const angleTo = Math.atan2(target.y - actor.y, target.x - actor.x);
@@ -2067,75 +2190,79 @@ function updateAIMovement(actor, dt){
 
         if(isPractice){
             const orbit = angleTo + Math.PI/2 * actor._orbitDir;
-            if(dist > actor.attackRange * 1.4){
-                sx += Math.cos(angleTo) * 0.9; sy += Math.sin(angleTo) * 0.9;
-            } else {
-                sx += Math.cos(orbit) * 0.6; sy += Math.sin(orbit) * 0.6;
-            }
+            if(dist > actor.attackRange * 1.4){ baseX = Math.cos(angleTo) * 0.9; baseY = Math.sin(angleTo) * 0.9; }
+            else { baseX = Math.cos(orbit) * 0.6; baseY = Math.sin(orbit) * 0.6; }
         } else if(target.untargetable){
-            if(dist > actor.attackRange * 0.8){
-                sx += Math.cos(angleTo); sy += Math.sin(angleTo);
-            } else {
-                const orbit = angleTo + Math.PI/2 * actor._orbitDir;
-                sx += Math.cos(orbit) * 0.7; sy += Math.sin(orbit) * 0.7;
-            }
+            if(dist > actor.attackRange * 0.8){ baseX = Math.cos(angleTo); baseY = Math.sin(angleTo); }
+            else { const orbit = angleTo + Math.PI/2 * actor._orbitDir; baseX = Math.cos(orbit) * 0.7; baseY = Math.sin(orbit) * 0.7; }
         } else if(dist > actor.attackRange){
             const sway = Math.sin(performance.now()/650 + actor.index*2.1) * 0.35;
-            sx += Math.cos(angleTo + sway);
-            sy += Math.sin(angleTo + sway);
+            baseX = Math.cos(angleTo + sway); baseY = Math.sin(angleTo + sway);
         } else {
             const idealDist = actor.attackRange * 0.72;
             if(dist < idealDist){
                 const back = angleTo + Math.PI;
                 const side = ((performance.now()/500 + actor.index) % 1 > 0.5) ? 0.5 : -0.5;
-                sx += Math.cos(back + side);
-                sy += Math.sin(back + side);
+                baseX = Math.cos(back + side); baseY = Math.sin(back + side);
             } else {
                 const orbit = angleTo + Math.PI/2 * actor._orbitDir;
-                sx += Math.cos(orbit) * 0.85;
-                sy += Math.sin(orbit) * 0.85;
-                if(dist > idealDist + 15){
-                    sx += Math.cos(angleTo) * 0.4;
-                    sy += Math.sin(angleTo) * 0.4;
-                }
+                baseX = Math.cos(orbit) * 0.85;
+                baseY = Math.sin(orbit) * 0.85;
+                if(dist > idealDist + 15){ baseX += Math.cos(angleTo) * 0.4; baseY += Math.sin(angleTo) * 0.4; }
             }
         }
     }
 
+    let finalX = baseX, finalY = baseY;
     if(!isPractice){
+        actor._moveDirTimer -= dt;
+        if(actor._moveDirTimer <= 0 || !actor._cachedMoveDir){
+            const enemies = getEnemies(actor).filter(e => !e.dead && !e.untargetable);
+            actor._cachedMoveDir = pickBestMoveDir(actor, baseX, baseY, enemies);
+            actor._moveDirTimer = 80;
+        }
+        if(actor._cachedMoveDir){ finalX = actor._cachedMoveDir.x; finalY = actor._cachedMoveDir.y; }
+
         for(const p of state.projectiles){
             if(p.team === actor.team) continue;
             const t = projectileThreat(actor, p);
             if(!t) continue;
+            if(t.proj < 100 && t.perp < 30 && actor.summonerCd.F <= 0 && diff.kite > 0.6 && Math.random() < 0.35){
+                let side = actor._orbitDir;
+                let px = -t.dy * side, py = t.dx * side;
+                if(actor.x + px*300 < 80 || actor.x + px*300 > W-80 || actor.y + py*300 < 80 || actor.y + py*300 > H-80){
+                    side = -side; px = -t.dy * side; py = t.dx * side;
+                }
+                castFlash(actor, px, py);
+                return;
+            }
             let side = actor._orbitDir;
             let px = -t.dy * side, py = t.dx * side;
-            if(actor.x + px*100 < 80 || actor.x + px*100 > W-80 ||
-               actor.y + py*100 < 80 || actor.y + py*100 > H-80){
+            if(actor.x + px*100 < 80 || actor.x + px*100 > W-80 || actor.y + py*100 < 80 || actor.y + py*100 > H-80){
                 side = -side; px = -t.dy * side; py = t.dx * side;
             }
-            const urgency = (1 - t.proj/380) * (0.15 + diff.kite * 1.9);
-            sx += px * urgency * 2.6;
-            sy += py * urgency * 2.6;
+            const urgency = (1 - t.proj/400) * (0.15 + diff.kite * 2.2);
+            finalX += px * urgency * 3.0;
+            finalY += py * urgency * 3.0;
         }
     }
 
-    const margin = 140;
-    if(actor.x < margin){ sx += ((margin - actor.x)/margin) * 2.8; }
-    if(actor.x > W - margin){ sx -= ((actor.x - (W - margin))/margin) * 2.8; }
-    if(actor.y < margin){ sy += ((margin - actor.y)/margin) * 2.8; }
-    if(actor.y > H - margin){ sy -= ((actor.y - (H - margin))/margin) * 2.8; }
+    const margin = 130;
+    if(actor.x < margin) finalX += ((margin - actor.x)/margin) * 3.2;
+    if(actor.x > W - margin) finalX -= ((actor.x - (W - margin))/margin) * 3.2;
+    if(actor.y < margin) finalY += ((margin - actor.y)/margin) * 3.2;
+    if(actor.y > H - margin) finalY -= ((actor.y - (H - margin))/margin) * 3.2;
 
-    if(!isFinite(sx) || !isFinite(sy)){ sx = 0; sy = 0; }
-    const mag = Math.hypot(sx, sy);
-    if(mag < 0.0001){ return; }
-    const nx = sx / mag, ny = sy / mag;
+    if(!isFinite(finalX) || !isFinite(finalY)){ finalX = 0; finalY = 0; }
+    const mag = Math.hypot(finalX, finalY);
+    if(mag < 0.0001) return;
+    const nx = finalX / mag, ny = finalY / mag;
     if(!isFinite(nx) || !isFinite(ny)){ return; }
 
     if(faceByMove){
         if(nx > 0.15) actor.facing = 1;
         else if(nx < -0.15) actor.facing = -1;
     }
-
     actor.x += nx * speed;
     actor.y += ny * speed;
     clampActor(actor);
@@ -2148,46 +2275,38 @@ function updateBattleHUD(){
     const p = state.playerUnit;
     const e = state.teamB[0];
     if(!p || !e) return;
-
     const pAlive = state.teamA.filter(f=>!f.dead).length;
     const eAlive = state.teamB.filter(f=>!f.dead).length;
-
     const pHp = Math.ceil(Math.max(0, p.hp));
     const pEn = Math.floor(p.energy);
-    const pAd = Math.round(p.ad);
-    const pArmorFinal = p.armorDebuffTimer > 0 ? Math.floor(p.armor * 0.7) : Math.round(p.armor);
-    const pMrFinal = Math.round(p.mr);
     document.getElementById('p-hp-stat').innerText = pHp;
     document.getElementById('p-en-stat').innerText = pEn;
-    document.getElementById('p-ad').innerText = pAd;
+    document.getElementById('p-ad').innerText = Math.round(p.ad);
+    const pArmorFinal = p.armorDebuffTimer > 0 ? Math.floor(p.armor * 0.7) : Math.round(p.armor);
     const pArmorEl = document.getElementById('p-armor');
     pArmorEl.innerText = pArmorFinal;
     pArmorEl.style.color = p.armorDebuffTimer > 0 ? '#ff8c00' : '#ddd';
-    document.getElementById('p-mr').innerText = pMrFinal;
+    document.getElementById('p-mr').innerText = Math.round(p.mr);
     document.getElementById('p-hp-fill').style.width = (Math.max(0,p.hp)/p.maxHp*100)+'%';
     document.getElementById('p-hp-text').innerText = `${pHp} / ${Math.ceil(p.maxHp)}`;
     document.getElementById('p-en-fill').style.width = (p.energy/p.maxEnergy*100)+'%';
     document.getElementById('p-en-text').innerText = `${pEn} / ${Math.ceil(p.maxEnergy)}`;
     document.getElementById('p-alive').innerText = `${pAlive}/${state.teamA.length}`;
 
-    let displayEnemy = e;
-    if (e.dead) displayEnemy = state.teamB.find(f=>!f.dead) || e;
-    const eHp = Math.ceil(Math.max(0, displayEnemy.hp));
-    const eEn = Math.floor(displayEnemy.energy);
-    const eAd = Math.round(displayEnemy.ad);
-    const eArmorFinal = displayEnemy.armorDebuffTimer > 0 ? Math.floor(displayEnemy.armor * 0.7) : Math.round(displayEnemy.armor);
-    const eMrFinal = Math.round(displayEnemy.mr);
+    let de = e;
+    if (e.dead) de = state.teamB.find(f=>!f.dead) || e;
+    const eHp = Math.ceil(Math.max(0, de.hp));
     document.getElementById('e-hp-stat').innerText = eHp;
-    document.getElementById('e-en-stat').innerText = eEn;
-    document.getElementById('e-ad').innerText = eAd;
+    document.getElementById('e-en-stat').innerText = Math.floor(de.energy);
+    document.getElementById('e-ad').innerText = Math.round(de.ad);
     const eArmorEl = document.getElementById('e-armor');
-    eArmorEl.innerText = eArmorFinal;
-    eArmorEl.style.color = displayEnemy.armorDebuffTimer > 0 ? '#ff8c00' : '#ddd';
-    document.getElementById('e-mr').innerText = eMrFinal;
-    document.getElementById('e-hp-fill').style.width = (Math.max(0,displayEnemy.hp)/displayEnemy.maxHp*100)+'%';
-    document.getElementById('e-hp-text').innerText = `${eHp} / ${Math.ceil(displayEnemy.maxHp)}`;
-    document.getElementById('e-en-fill').style.width = (displayEnemy.energy/displayEnemy.maxEnergy*100)+'%';
-    document.getElementById('e-en-text').innerText = `${eEn} / ${Math.ceil(displayEnemy.maxEnergy)}`;
+    eArmorEl.innerText = de.armorDebuffTimer > 0 ? Math.floor(de.armor * 0.7) : Math.round(de.armor);
+    eArmorEl.style.color = de.armorDebuffTimer > 0 ? '#ff8c00' : '#ddd';
+    document.getElementById('e-mr').innerText = Math.round(de.mr);
+    document.getElementById('e-hp-fill').style.width = (Math.max(0,de.hp)/de.maxHp*100)+'%';
+    document.getElementById('e-hp-text').innerText = `${eHp} / ${Math.ceil(de.maxHp)}`;
+    document.getElementById('e-en-fill').style.width = (de.energy/de.maxEnergy*100)+'%';
+    document.getElementById('e-en-text').innerText = `${Math.floor(de.energy)} / ${Math.ceil(de.maxEnergy)}`;
     document.getElementById('e-alive').innerText = `${eAlive}/${state.teamB.length}`;
 
     updateSkillBtn('pc', p);
@@ -2222,9 +2341,7 @@ function updateSkillBtn(prefix, actor){
             mask.style.display='block';
             mask.style.setProperty('--cd-deg', `${(cd/total)*360}deg`);
             text.style.display='block'; text.innerText = (cd/1000).toFixed(1);
-        } else {
-            mask.style.display='none'; text.style.display='none';
-        }
+        } else { mask.style.display='none'; text.style.display='none'; }
     });
     [['D',SUMMONER.D.cd],['F',SUMMONER.F.cd]].forEach(([k,total])=>{
         const mask = document.getElementById(prefix+'-cd-'+k);
@@ -2235,9 +2352,7 @@ function updateSkillBtn(prefix, actor){
             mask.style.display='block';
             mask.style.setProperty('--cd-deg', `${(cd/total)*360}deg`);
             text.style.display='block'; text.innerText = Math.ceil(cd/1000);
-        } else {
-            mask.style.display='none'; text.style.display='none';
-        }
+        } else { mask.style.display='none'; text.style.display='none'; }
     });
 }
 
@@ -2248,7 +2363,32 @@ window.addEventListener('keydown', e=>{
     if(state.mode !== 'play' || state.phase !== 'fighting') return;
     if(state.battleMode === 'aivai') return;
     const k = e.key.toUpperCase();
-    if(['Q','W','E','R','D','F'].includes(k)) performAction(k);
+    if(['Q','W','E','R','D','F'].includes(k)){
+        heldActions.add(k);
+        performAction(k);
+    }
+});
+window.addEventListener('keyup', e=>{
+    heldActions.delete(e.key.toUpperCase());
+});
+
+// 手機/PC 按鈕：改為 pointerdown 觸發 + 按住持續
+document.querySelectorAll('[onclick*="performAction"]').forEach(btn => {
+    const attr = btn.getAttribute('onclick');
+    const m = attr && attr.match(/performAction\('(\w+)'\)/);
+    if(!m) return;
+    const action = m[1];
+    btn.removeAttribute('onclick');
+    btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if(state.mode !== 'play' || state.phase !== 'fighting' || state.battleMode === 'aivai') return;
+        heldActions.add(action);
+        performAction(action);
+    });
+    const release = () => heldActions.delete(action);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
 });
 
 canvas.addEventListener('mousedown', e=>{
@@ -2264,9 +2404,11 @@ canvas.addEventListener('mousedown', e=>{
     }
     if(best){
         state.playerUnit.target = best;
+        heldActions.add('AA');
         performAction('AA');
     }
 });
+window.addEventListener('mouseup', ()=>{ heldActions.delete('AA'); });
 
 const joystickArea = document.getElementById('joystick-area');
 const joystickStick = document.getElementById('joystick-stick');
